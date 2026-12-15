@@ -53,7 +53,8 @@ var profileFailures = RunDalamudProfileTests();
 failures += profileFailures;
 
 Console.WriteLine();
-Console.WriteLine($"{failures == 0 ? "All safety/profile tests passed." : failures + " test(s) failed."}");
+var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
+Console.WriteLine(overallSummary);
 return failures == 0 ? 0 : 1;
 
 static int RunDalamudProfileTests()
