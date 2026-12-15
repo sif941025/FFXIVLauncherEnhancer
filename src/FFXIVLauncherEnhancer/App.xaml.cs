@@ -37,10 +37,10 @@ public partial class App : System.Windows.Application
         {
             WriteCrashLog("MainWindow startup failed", ex);
             MessageBox.Show(
-                "FFXIV Launcher Enhancer 無法完成啟動。\n\n" +
+                "FFXIV Launcher Enhancer Unable to complete startup.\n\n" +
                 ex.GetType().FullName + ": " + ex.Message + "\n\n" +
-                "錯誤紀錄已保存至：\n" + LogPath,
-                "FFXIV Launcher Enhancer 啟動失敗",
+                "Error log saved to:\n" + LogPath,
+                "FFXIV Launcher Enhancer Startup Failed",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(-1);
@@ -51,9 +51,9 @@ public partial class App : System.Windows.Application
     {
         WriteCrashLog("Dispatcher unhandled exception", e.Exception);
         MessageBox.Show(
-            "程式執行時發生未處理錯誤：\n\n" + e.Exception.Message +
-            "\n\n詳細紀錄：\n" + LogPath,
-            "FFXIV Launcher Enhancer 發生錯誤",
+            "An unhandled error occurred:\n\n" + e.Exception.Message +
+            "\n\nDetailed log:\n" + LogPath,
+            "FFXIV Launcher Enhancer An Error Occurred",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
         e.Handled = true;

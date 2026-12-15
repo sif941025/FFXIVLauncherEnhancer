@@ -15,6 +15,7 @@ public partial class LauncherSettingsWindow : Window
     private readonly LauncherLocator _launcherLocator = new();
     private readonly Func<Window, Task<LauncherCandidate?>>? _installLauncherAsync;
     private readonly Func<Window, Task>? _checkForUpdatesAsync;
+    private readonly Action? _syncAccounts;
     private readonly Func<Window, Task>? _installBetaAsync;
     private readonly Func<Window, Task>? _rollbackStableAsync;
     private readonly ObservableCollection<QuickLinkSetting> _builtInLinks = [];
@@ -34,6 +35,7 @@ public partial class LauncherSettingsWindow : Window
         IEnumerable<QuickLinkSetting>? customQuickLinks,
         Func<Window, Task<LauncherCandidate?>>? installLauncherAsync,
         Func<Window, Task>? checkForUpdatesAsync,
+        Action? syncAccounts = null,
         bool autoCheckForUpdates = true,
         bool focusQuickLinks = false,
         Func<Window, Task>? installBetaAsync = null,
@@ -56,10 +58,11 @@ public partial class LauncherSettingsWindow : Window
         BetaRollbackPanel.Visibility = isBetaBuild ? Visibility.Visible : Visibility.Collapsed;
         InstallBetaButton.IsEnabled = enableBetaChannel;
         RollbackBackupStatusTextBlock.Text = rollbackBackupStatus ??
-            "找不到有效的正式版備份。請先從正式版設定啟用測試版並完成備份。";
+            "No valid Stable backup was found. Enable Beta from Stable Settings and complete the backup first.";
         RollbackToStableButton.IsEnabled = hasRollbackBackup;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
+        _syncAccounts = syncAccounts;
         _installBetaAsync = installBetaAsync;
         _rollbackStableAsync = rollbackStableAsync;
 
@@ -102,7 +105,7 @@ public partial class LauncherSettingsWindow : Window
     {
         if (EnableBetaChannelCheckBox.IsChecked != true)
         {
-            MessageBox.Show(this, "請先勾選「啟用測試版開關」。", "測試版通道",
+            MessageBox.Show(this, "Enable the Beta channel first.", "測試版通道",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -151,13 +154,13 @@ public partial class LauncherSettingsWindow : Window
                         LauncherPathTextBox.Text = installed.ExecutablePath;
                     else
                         MessageBox.Show(this,
-                            "沒有找到 XIVLauncher。你可以稍後再試，或手動指定執行檔。",
-                            "自動偵測", MessageBoxButton.OK, MessageBoxImage.Information);
+                            "XIVLauncher was not found. Try again later or select the executable manually.",
+                            "Auto Detect", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 else
                 {
-                    MessageBox.Show(this, "沒有找到 XIVLauncher.exe。你可以使用「手動選擇」指定。",
-                        "自動偵測", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(this, "XIVLauncher.exe was not found. Use Browse to select it.",
+                        "Auto Detect", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
 
                 return;
@@ -167,8 +170,8 @@ public partial class LauncherSettingsWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"偵測失敗：{ex.Message}",
-                "自動偵測", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"Detection failed: {ex.Message}",
+                "Auto Detect", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -176,8 +179,8 @@ public partial class LauncherSettingsWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "選擇 XIVLauncher.exe",
-            Filter = "XIVLauncher (XIVLauncher.exe)|XIVLauncher.exe|執行檔 (*.exe)|*.exe",
+            Title = "Select XIVLauncher.exe",
+            Filter = "XIVLauncher (XIVLauncher.exe)|XIVLauncher.exe|Executable (*.exe)|*.exe",
             CheckFileExists = true,
             Multiselect = false,
             FileName = "XIVLauncher.exe"
@@ -193,7 +196,7 @@ public partial class LauncherSettingsWindow : Window
         var directory = File.Exists(path) ? Path.GetDirectoryName(path) : null;
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {
-            MessageBox.Show(this, "目前指定的位置不存在。", "開啟資料夾",
+            MessageBox.Show(this, "The specified location does not exist.", "開啟資料夾",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -204,6 +207,15 @@ public partial class LauncherSettingsWindow : Window
             Arguments = $"\"{directory}\"",
             UseShellExecute = true
         });
+    }
+
+    private void SyncAccountsNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncAccounts is null)
+            return;
+
+        _syncAccounts.Invoke();
+        SyncAccountsNowButton.Content = "Sync XIVLauncher Accounts";
     }
 
     private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
@@ -306,7 +318,7 @@ public partial class LauncherSettingsWindow : Window
 
             if (_customLinks.Any(x => string.Equals(x.Url, recommendation.Item2, StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "這個推薦捷徑已經新增過了。", "無法新增捷徑",
+                MessageBox.Show(this, "This recommended shortcut has already been added.", "Unable to Add Shortcut",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -321,7 +333,7 @@ public partial class LauncherSettingsWindow : Window
         {
             if (string.IsNullOrWhiteSpace(name))
             {
-                MessageBox.Show(this, "請輸入捷徑名稱。", "無法新增捷徑",
+                MessageBox.Show(this, "Enter a shortcut name.", "Unable to Add Shortcut",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 NewQuickLinkNameTextBox.Focus();
                 return;
@@ -329,8 +341,8 @@ public partial class LauncherSettingsWindow : Window
 
             if (!TryNormalizeWebUrl(urlText, out var normalizedUrl))
             {
-                MessageBox.Show(this, "請輸入有效的 http:// 或 https:// 網址。",
-                    "無法新增捷徑", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "Enter a valid http:// or https:// URL.",
+                    "Unable to Add Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
                 NewQuickLinkUrlTextBox.Focus();
                 return;
             }
@@ -380,8 +392,8 @@ public partial class LauncherSettingsWindow : Window
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) ||
             !string.Equals(Path.GetFileName(path), "XIVLauncher.exe", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show(this, "請先指定有效的 XIVLauncher.exe。若尚未安裝，請使用「自動偵測／安裝」。",
-                "無法儲存", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "請先指定有效的 XIVLauncher.exe。若尚未安裝，請使用「Auto Detect／安裝」。",
+                "Unable to Save", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -393,8 +405,8 @@ public partial class LauncherSettingsWindow : Window
             if (!new[] { "Default", "Custom", "Disabled" }.Contains(link.UrlMode) ||
                 (link.Id == "xivlauncher" && link.UrlMode == "Custom"))
             {
-                MessageBox.Show(this, "請為內建捷徑選擇有效的使用方式；XIVLauncher 不支援自訂網址。",
-                    "內建捷徑設定無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "Choose a valid mode for the built-in shortcut. The XIVLauncher entry does not support a custom URL.",
+                    "Invalid Built-in Shortcut Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -403,8 +415,8 @@ public partial class LauncherSettingsWindow : Window
                 if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
                     !TryNormalizeWebUrl(link.Url, out var normalizedUrl))
                 {
-                    MessageBox.Show(this, "自訂模式必須輸入有效的捷徑名稱（最多 36 個字）與 http:// 或 https:// 網址。",
-                        "內建捷徑資料無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this, "Custom mode requires a valid shortcut name (up to 36 characters) and an http:// or https:// URL.",
+                        "Invalid Built-in Shortcut Data", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 link.Name = link.Name.Trim();
@@ -424,8 +436,8 @@ public partial class LauncherSettingsWindow : Window
                 !TryNormalizeWebUrl(link.Url, out var normalizedUrl))
             {
                 MessageBox.Show(this,
-                    "自訂網站的名稱不可空白或超過 36 個字，網址也必須是有效的 http:// 或 https:// 網址。",
-                    "自訂網站資料無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "A custom website name must be 1–36 characters, and its URL must begin with http:// or https://.",
+                    "Invalid Custom Website", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

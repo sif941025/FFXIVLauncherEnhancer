@@ -68,8 +68,8 @@ public partial class DalamudProfileManagementWindow : Window
         ProfileDescriptionTextBox.Text = profile.Description;
         var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
         ProfileUsageTextBlock.Text = assignedCount == 0
-            ? "目前沒有帳號使用這個設定檔。"
-            : $"目前有 {assignedCount} 個帳號使用這個設定檔。";
+            ? "目前沒有Account使用這個設定檔。"
+            : $"目前有 {assignedCount} 個Account使用這個設定檔。";
     }
 
     private void ShowCreatePanelButton_Click(object sender, RoutedEventArgs e)
@@ -110,7 +110,7 @@ public partial class DalamudProfileManagementWindow : Window
             if (string.IsNullOrWhiteSpace(sourceId))
             {
                 MessageBox.Show(this, "請選擇空白設定檔或要複製的來源。",
-                    "無法建立設定檔", MessageBoxButton.OK, MessageBoxImage.Information);
+                    "無法Create Profile", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -124,7 +124,7 @@ public partial class DalamudProfileManagementWindow : Window
             if (copyFromId is not null && DalamudProfileService.IsAnyGameRunning())
             {
                 MessageBox.Show(this,
-                    "複製設定檔前，請先關閉所有 FFXIV 遊戲程序。這樣才能確保插件清單與設定檔案完整。",
+                    "複製設定檔前，Close all FFXIV game processes first.這樣才能確保插件清單與設定檔案完整。",
                     "目前有遊戲正在執行", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -142,7 +142,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法建立設定檔",
+            MessageBox.Show(this, ex.Message, "無法Create Profile",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -176,8 +176,8 @@ public partial class DalamudProfileManagementWindow : Window
             ProfilesListBox.Items.Refresh();
             var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
             ProfileUsageTextBlock.Text = assignedCount == 0
-                ? "目前沒有帳號使用這個設定檔。"
-                : $"目前有 {assignedCount} 個帳號使用這個設定檔。";
+                ? "目前沒有Account使用這個設定檔。"
+                : $"目前有 {assignedCount} 個Account使用這個設定檔。";
 
             RefreshSourceOptions();
             MessageBox.Show(this, "設定檔名稱與描述已更新。",
@@ -185,7 +185,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法儲存設定檔",
+            MessageBox.Show(this, ex.Message, "Unable to Save設定檔",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -214,7 +214,7 @@ public partial class DalamudProfileManagementWindow : Window
         if (DalamudProfileService.IsAnyGameRunning())
         {
             MessageBox.Show(this,
-                "為避免遊戲仍在讀寫插件資料，請先關閉所有 FFXIV 遊戲程序，再刪除設定檔。",
+                "為避免遊戲仍在讀寫插件資料，請先關閉所有 FFXIV 遊戲程序，再Delete Profile。",
                 "目前有遊戲正在執行", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -222,7 +222,7 @@ public partial class DalamudProfileManagementWindow : Window
         var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
         var answer = MessageBox.Show(this,
             $"確定要刪除「{profile.Name}」嗎？\n\n" +
-            $"目前有 {assignedCount} 個帳號使用它。刪除後，這些帳號會自動改回「{DalamudProfileService.SharedProfileName}」。\n\n" +
+            $"目前有 {assignedCount} 個Account使用它。刪除後，這些Account會自動改回「{DalamudProfileService.SharedProfileName}」。\n\n" +
             "資料夾會移入 Enhancer 的 .trash，不會立刻永久刪除。",
             "刪除 Dalamud 設定檔", MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
