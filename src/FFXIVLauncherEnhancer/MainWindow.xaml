@@ -111,12 +111,20 @@
                             <Button x:Name="SaveOtpButton" Content="保存 OTP 密鑰" Click="SaveOtpButton_Click" IsEnabled="False" Background="#5140A5"/>
                             <Button x:Name="DeleteOtpButton" Content="刪除密鑰" Click="DeleteOtpButton_Click" IsEnabled="False" Margin="0"/>
                         </WrapPanel>
-                        <Border Background="#111722" CornerRadius="8" Padding="12" Margin="0,18,0,0">
+                        <Border Background="#111722" BorderBrush="#343D51" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,18,0,0">
                             <StackPanel>
-                                <TextBlock Text="目前驗證碼預覽" Foreground="#8994A6" FontSize="11"/>
-                                <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="26" FontWeight="SemiBold" Margin="0,5,0,0"/>
-                                <TextBlock x:Name="OtpCountdownTextBlock" Text="尚未設定 OTP" Foreground="#8994A6" FontSize="11"/>
-                                <TextBlock Text="自動傳送需先在 XIVLauncher 設定中啟用 XL Authenticator app/OTP macro support。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="一次性驗證碼" Foreground="#AAB4C4" FontSize="12" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="36" FontWeight="Bold" CharacterSpacing="180" Margin="0,7,0,2" HorizontalAlignment="Center"/>
+                                <ProgressBar x:Name="OtpCountdownProgressBar" Minimum="0" Maximum="30" Value="0" Height="5" Margin="0,4,0,7" Foreground="#8069E8" Background="#30394A"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="OtpCountdownTextBlock" Text="尚未設定 OTP" Foreground="#AAB4C4" FontSize="11" VerticalAlignment="Center"/>
+                                    <Button x:Name="CopyOtpButton" Grid.Column="1" Content="複製驗證碼" Click="CopyOtpButton_Click" IsEnabled="False" Margin="8,0,0,0" Padding="10,5"/>
+                                </Grid>
+                                <TextBlock Text="驗證碼每 30 秒自動更新。多開時可複製後貼到對應的 XIVLauncher 視窗。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
