@@ -1,6 +1,6 @@
 #define MyAppName "FFXIV Launcher Enhancer"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.14"
+  #define MyAppVersion "0.1.15"
 #endif
 #define MyAppPublisher "SIF Shifts"
 #define MyAppExeName "FFXIVLauncherEnhancer.exe"
