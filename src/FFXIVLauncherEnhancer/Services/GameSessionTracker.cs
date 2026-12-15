@@ -15,7 +15,9 @@ public sealed record TrackedGameSession(
     string GameExecutablePath,
     int LauncherProcessId,
     LaunchMode LaunchMode,
-    DateTime StartedUtc);
+    DateTime StartedUtc,
+    DateTime LauncherStartUtc = default,
+    string LauncherExecutablePath = "");
 
 public sealed class GameSessionTracker
 {
@@ -39,15 +41,20 @@ public sealed class GameSessionTracker
         _sessionsPath = Path.Combine(directory, "game-sessions.json");
     }
 
+    public IReadOnlyList<TrackedGameSession> GetKnownSessions()
+    {
+        lock (_gate)
+            return Load();
+    }
+
     public IReadOnlyList<TrackedGameSession> GetActiveSessions(string? accountId = null)
     {
         lock (_gate)
         {
-            var all = Load();
-            var active = all.Where(IsSameRunningProcess).ToList();
-
-            if (active.Count != all.Count)
-                Save(active);
+            // Keep ended-session metadata. The launcher retirement manager needs
+            // the launcher PID/start time after FFXIV exits, when XL would otherwise
+            // restore its own main window.
+            var active = Load().Where(IsSameRunningProcess).ToList();
 
             return string.IsNullOrWhiteSpace(accountId)
                 ? active
@@ -55,9 +62,23 @@ public sealed class GameSessionTracker
         }
     }
 
+    public static bool IsGameSessionRunning(TrackedGameSession session)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(session.GameProcessId);
+            return IsExpectedGameProcess(process, session);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task<IReadOnlyList<TrackedGameSession>> WaitForAndTrackAsync(
         int launcherProcessId,
         DateTime launcherStartUtc,
+        string launcherExecutablePath,
         string accountId,
         string accountName,
         LaunchMode launchMode,
@@ -78,7 +99,7 @@ public sealed class GameSessionTracker
 
                 lock (_gate)
                 {
-                    var current = Load().Where(IsSameRunningProcess).ToList();
+                    var current = Load();
 
                     foreach (var game in gameProcesses)
                     {
@@ -94,7 +115,9 @@ public sealed class GameSessionTracker
                             game.ExecutablePath,
                             launcherProcessId,
                             launchMode,
-                            DateTime.UtcNow);
+                            DateTime.UtcNow,
+                            launcherStartUtc,
+                            launcherExecutablePath);
                         current.Add(session);
                         tracked.Add(session);
                     }
@@ -151,17 +174,8 @@ public sealed class GameSessionTracker
             }
         }
 
-        if (closed.Count > 0)
-        {
-            lock (_gate)
-            {
-                var closedKeys = closed.Select(x => (x.GameProcessId, x.GameStartUtc)).ToHashSet();
-                var remaining = Load().Where(x =>
-                    !closedKeys.Contains((x.GameProcessId, x.GameStartUtc)) &&
-                    IsSameRunningProcess(x)).ToList();
-                Save(remaining);
-            }
-        }
+        // Preserve historical rows so the matching XIVLauncher process can be
+        // retired when its game process exits and XL restores its main window.
 
         return closed;
     }
