@@ -407,6 +407,10 @@ public partial class MainWindow : Window
                 _sessionTracker.GetKnownSessions(),
                 _settings.LauncherExecutablePath);
         }
+        else
+        {
+            _launcherWindowRetirementManager.Clear();
+        }
 
         var active = _sessionTracker.GetActiveSessions();
         foreach (var account in _accounts)
