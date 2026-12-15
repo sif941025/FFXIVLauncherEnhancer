@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 0.1.25'
+        description: '正式版版本號（僅 stable 通道使用），例如 0.1.26'
         required: false
         type: string
 
@@ -54,7 +54,7 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '0.1.25'
+            $version = '0.1.26'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
