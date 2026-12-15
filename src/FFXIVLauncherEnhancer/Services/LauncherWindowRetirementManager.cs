@@ -158,6 +158,12 @@ public sealed class LauncherWindowRetirementManager : IDisposable
                 matchingSessions = current.Sessions;
             }
 
+            if (!IsExactLauncherProcess(
+                    session.LauncherProcessId,
+                    entry!.StartUtc,
+                    entry.ExecutablePath))
+                return;
+
             if (matchingSessions.Any(x => !GameSessionTracker.IsGameSessionDefinitelyEnded(x)))
                 return;
 
