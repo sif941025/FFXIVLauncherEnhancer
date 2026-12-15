@@ -85,14 +85,14 @@ public sealed class LauncherUiAutomationService
                     "The Login button was found, but the native launch-mode menu could not be opened. Enhancer did not fall back to Normal mode, to avoid loading Dalamud unexpectedly.");
             }
 
-            status?.Report($"Selecting "{launchMode.ToDisplayName()}」...");
+            status?.Report($"Selecting \"{launchMode.ToDisplayName()}\"...");
             var menuItem = await WaitForLaunchModeMenuItemAsync(
                 processId, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
             if (menuItem is null)
             {
                 return new LoginAutomationResult(false, false, true,
-                    $"XIVLauncher opened the launch-mode menu, but the option "{launchMode.ToDisplayName()}" was not found. Login was stopped to avoid launching in the wrong mode.");
+                    $"XIVLauncher opened the launch-mode menu, but the option \"{launchMode.ToDisplayName()}\" was not found. Login was stopped to avoid launching in the wrong mode.");
             }
 
             clicked = InvokeOrClick(menuItem, mainWindow);
@@ -162,14 +162,14 @@ public sealed class LauncherUiAutomationService
         if (optionsButton is null || !InvokeOrClick(optionsButton, mainWindow))
             return false;
 
-        status?.Report("Setting the launch mode to "" + launchMode.ToDisplayName() + "」...");
+        status?.Report($"Setting the launch mode to \"{launchMode.ToDisplayName()}\"...");
         var menuItem = await WaitForLaunchModeMenuItemAsync(
             launchedProcess.Id, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
         if (menuItem is null || !InvokeOrClick(menuItem, mainWindow))
             return false;
 
-        status?.Report("Selected "" + launchMode.ToDisplayName() + "". Enter your password, then click Login.");
+        status?.Report($"Selected \"{launchMode.ToDisplayName()}\". Enter your password, then click Login.");
         return true;
     }
 
