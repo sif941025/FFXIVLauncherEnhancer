@@ -9,26 +9,44 @@ namespace FFXIVLauncherEnhancer;
 public partial class LauncherSettingsWindow : Window
 {
     private readonly LauncherLocator _launcherLocator = new();
+    private readonly Func<Window, Task<LauncherCandidate?>>? _installLauncherAsync;
 
     public string? SelectedLauncherPath { get; private set; }
     public bool CloseLauncherAfterGameExit { get; private set; }
 
-    public LauncherSettingsWindow(string? currentPath, bool closeLauncherAfterGameExit)
+    public LauncherSettingsWindow(
+        string? currentPath,
+        bool closeLauncherAfterGameExit,
+        Func<Window, Task<LauncherCandidate?>>? installLauncherAsync)
     {
         InitializeComponent();
         LauncherPathTextBox.Text = currentPath ?? string.Empty;
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
+        _installLauncherAsync = installLauncherAsync;
     }
 
-    private void DetectButton_Click(object sender, RoutedEventArgs e)
+    private async void DetectButton_Click(object sender, RoutedEventArgs e)
     {
         try
         {
             var result = _launcherLocator.Detect(LauncherPathTextBox.Text);
             if (result.BestCandidate is null)
             {
-                MessageBox.Show(this, "沒有找到 XIVLauncher.exe。你可以使用「瀏覽」手動指定。",
-                    "自動偵測", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (_installLauncherAsync is not null)
+                {
+                    var installed = await _installLauncherAsync(this);
+                    if (installed is not null)
+                    {
+                        LauncherPathTextBox.Text = installed.ExecutablePath;
+                        return;
+                    }
+                }
+                else
+                {
+                    MessageBox.Show(this, "沒有找到 XIVLauncher.exe。你可以使用「瀏覽」手動指定。",
+                        "自動偵測", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+
                 return;
             }
 
