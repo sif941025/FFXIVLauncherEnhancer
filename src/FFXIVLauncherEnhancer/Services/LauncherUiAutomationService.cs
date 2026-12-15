@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
+using FFXIVLauncherEnhancer.Models;
 
 namespace FFXIVLauncherEnhancer.Services;
 
@@ -17,6 +18,7 @@ public sealed class LauncherUiAutomationService
     public async Task<LoginAutomationResult> ClickLoginAndHandleOtpAsync(
         Process launchedProcess,
         string? otpSecret,
+        LaunchMode launchMode,
         IProgress<string>? status = null,
         CancellationToken cancellationToken = default)
     {
@@ -65,12 +67,41 @@ public sealed class LauncherUiAutomationService
                 $"找不到可安全確認的登入按鈕，因此沒有代替你點擊。UI Automation 讀到的按鈕：{diagnostic}");
         }
 
-        status?.Report("已定位登入按鈕，正在自動提交登入...");
-        var clicked = InvokeOrClick(loginButton, mainWindow);
+        status?.Report(launchMode == LaunchMode.Normal
+            ? "已定位登入按鈕，正在自動提交一般模式登入..."
+            : "正在開啟 XIVLauncher 原生啟動模式選單...");
+
+        var clicked = false;
+        if (launchMode == LaunchMode.Normal)
+        {
+            clicked = InvokeOrClick(loginButton, mainWindow);
+        }
+        else
+        {
+            var optionsButton = FindLoginOptionsButton(root, loginButton);
+            if (optionsButton is null || !InvokeOrClick(optionsButton, mainWindow))
+            {
+                return new LoginAutomationResult(false, false, true,
+                    "已找到登入按鈕，但無法開啟旁邊的原生啟動模式選單。沒有退回一般模式，以免意外載入 Dalamud。");
+            }
+
+            status?.Report($"正在選擇「{launchMode.ToDisplayName()}」...");
+            var menuItem = await WaitForLaunchModeMenuItemAsync(
+                processId, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
+
+            if (menuItem is null)
+            {
+                return new LoginAutomationResult(false, false, true,
+                    $"XIVLauncher 已開啟啟動模式選單，但找不到「{launchMode.ToDisplayName()}」選項。為避免啟動錯誤模式，已停止登入。");
+            }
+
+            clicked = InvokeOrClick(menuItem, mainWindow);
+        }
+
         if (!clicked)
         {
             return new LoginAutomationResult(false, false, true,
-                "已定位登入按鈕，但 Windows 無法觸發它。請確認 Enhancer 與 XIVLauncher 的權限等級相同，然後重試。");
+                "已定位啟動控制項，但 Windows 無法觸發它。請確認 Enhancer 與 XIVLauncher 的權限等級相同，然後重試。");
         }
 
         if (string.IsNullOrWhiteSpace(otpSecret))
@@ -205,6 +236,147 @@ public sealed class LauncherUiAutomationService
         }
 
         return best;
+    }
+
+    private static AutomationElement? FindLoginOptionsButton(
+        AutomationElement root, AutomationElement loginButton)
+    {
+        var loginRect = loginButton.Current.BoundingRectangle;
+        if (loginRect.IsEmpty)
+            return null;
+
+        var all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+        AutomationElement? best = null;
+        var bestScore = double.MaxValue;
+
+        for (var i = 0; i < all.Count; i++)
+        {
+            var element = all[i];
+            try
+            {
+                if (!element.Current.IsEnabled || element.Equals(loginButton))
+                    continue;
+
+                var type = element.Current.ControlType;
+                if (type != ControlType.Button && type != ControlType.Custom &&
+                    type != ControlType.SplitButton && type != ControlType.Pane)
+                    continue;
+
+                var rect = element.Current.BoundingRectangle;
+                if (rect.IsEmpty || rect.Width < 14 || rect.Width > 55 ||
+                    rect.Height < 16 || rect.Height > 55)
+                    continue;
+
+                var verticalDistance = Math.Abs(
+                    (rect.Top + rect.Height / 2) - (loginRect.Top + loginRect.Height / 2));
+                var horizontalGap = rect.Left - loginRect.Right;
+
+                if (verticalDistance > 12 || horizontalGap < -2 || horizontalGap > 28)
+                    continue;
+
+                var score = verticalDistance + Math.Abs(horizontalGap - 4);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = element;
+                }
+            }
+            catch
+            {
+                // Ignore controls that disappear while querying the tree.
+            }
+        }
+
+        return best;
+    }
+
+    private static async Task<AutomationElement?> WaitForLaunchModeMenuItemAsync(
+        int processId,
+        AutomationElement mainRoot,
+        LaunchMode mode,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var roots = new List<AutomationElement> { mainRoot };
+
+            foreach (var handle in GetTopLevelWindows(processId))
+            {
+                try
+                {
+                    roots.Add(AutomationElement.FromHandle(handle));
+                }
+                catch
+                {
+                    // Ignore transient popup windows.
+                }
+            }
+
+            foreach (var root in roots)
+            {
+                AutomationElementCollection menuItems;
+                try
+                {
+                    menuItems = root.FindAll(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem));
+                }
+                catch
+                {
+                    continue;
+                }
+
+                for (var i = 0; i < menuItems.Count; i++)
+                {
+                    var name = menuItems[i].Current.Name ?? string.Empty;
+                    if (IsLaunchModeMenuLabel(name, mode) && IsUsable(menuItems[i]))
+                        return menuItems[i];
+                }
+
+                var texts = root.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
+                for (var i = 0; i < texts.Count; i++)
+                {
+                    if (!IsLaunchModeMenuLabel(texts[i].Current.Name ?? string.Empty, mode))
+                        continue;
+
+                    var parent = TreeWalker.ControlViewWalker.GetParent(texts[i]);
+                    while (parent is not null && parent != AutomationElement.RootElement)
+                    {
+                        if (parent.Current.ControlType == ControlType.MenuItem && IsUsable(parent))
+                            return parent;
+                        parent = TreeWalker.ControlViewWalker.GetParent(parent);
+                    }
+                }
+            }
+
+            await Task.Delay(200, cancellationToken);
+        }
+
+        return null;
+    }
+
+    private static bool IsLaunchModeMenuLabel(string name, LaunchMode mode)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
+
+        return mode switch
+        {
+            LaunchMode.WithoutDalamud =>
+                name.Contains("停用 Dalamud", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("Without Dalamud", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("Disable Dalamud", StringComparison.OrdinalIgnoreCase),
+            LaunchMode.WithoutAllPlugins =>
+                name.Contains("停用所有外掛程式", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("停用所有插件", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("Without All Plugins", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("Without Plugins", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("No Plugins", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
     }
 
     private static bool IsUsable(AutomationElement element)
