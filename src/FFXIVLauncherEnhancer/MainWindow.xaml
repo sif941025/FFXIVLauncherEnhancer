@@ -100,34 +100,35 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Column="1" Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="18">
-                    <StackPanel>
-                        <TextBlock Text="帳號 OTP 設定" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                        <TextBlock x:Name="SelectedAccountTextBlock" Text="請先選擇左側帳號" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                        <TextBlock Text="OTP Secret Key（Base32）" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
-                        <PasswordBox x:Name="OtpSecretPasswordBox" Height="38" Padding="9,7" Background="#111722" Foreground="#E5E7EB" BorderBrush="#374151"/>
-                        <TextBlock Text="密鑰只會保存於 Windows Credential Manager，不會寫入 XIVLauncher 或 Enhancer 設定檔。" Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,14"/>
-                        <WrapPanel>
-                            <Button x:Name="SaveOtpButton" Content="保存 OTP 密鑰" Click="SaveOtpButton_Click" IsEnabled="False" Background="#5140A5"/>
-                            <Button x:Name="DeleteOtpButton" Content="刪除密鑰" Click="DeleteOtpButton_Click" IsEnabled="False" Margin="0"/>
-                        </WrapPanel>
-                        <Border Background="#111722" BorderBrush="#343D51" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,18,0,0">
-                            <StackPanel>
-                                <TextBlock Text="一次性驗證碼" Foreground="#AAB4C4" FontSize="12" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="36" FontWeight="Bold" Margin="0,7,0,2" HorizontalAlignment="Center"/>
-                                <ProgressBar x:Name="OtpCountdownProgressBar" Minimum="0" Maximum="30" Value="0" Height="5" Margin="0,4,0,7" Foreground="#8069E8" Background="#30394A"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="OtpCountdownTextBlock" Text="尚未設定 OTP" Foreground="#AAB4C4" FontSize="11" VerticalAlignment="Center"/>
-                                    <Button x:Name="CopyOtpButton" Grid.Column="1" Content="複製驗證碼" Click="CopyOtpButton_Click" IsEnabled="False" Margin="8,0,0,0" Padding="10,5"/>
-                                </Grid>
-                                <TextBlock Text="驗證碼每 30 秒自動更新。多開時可複製後貼到對應的 XIVLauncher 視窗。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
+                <Border Grid.Column="1" Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="14">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="帳號 OTP 設定" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="SelectedAccountTextBlock" Text="請先選擇左側帳號" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <Border Background="#111722" BorderBrush="#5140A5" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="一次性驗證碼" Foreground="#AAB4C4" FontSize="12" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="36" FontWeight="Bold" Margin="0,5,0,2" HorizontalAlignment="Center"/>
+                                    <ProgressBar x:Name="OtpCountdownProgressBar" Minimum="0" Maximum="30" Value="0" Height="5" Margin="0,3,0,7" Foreground="#8069E8" Background="#30394A"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="OtpCountdownTextBlock" Text="請先設定 OTP Secret" Foreground="#AAB4C4" FontSize="11" VerticalAlignment="Center"/>
+                                        <Button x:Name="CopyOtpButton" Grid.Column="1" Content="複製驗證碼" Click="CopyOtpButton_Click" IsEnabled="False" Margin="8,0,0,0" Padding="10,5"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="OTP Secret Key（Base32）" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
+                            <PasswordBox x:Name="OtpSecretPasswordBox" Height="38" Padding="9,7" Background="#111722" Foreground="#E5E7EB" BorderBrush="#374151"/>
+                            <TextBlock Text="首次設定時輸入驗證器提供的 Base32 密鑰。保存後會自動顯示驗證碼；密鑰只會保存在 Windows Credential Manager。" Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                            <WrapPanel>
+                                <Button x:Name="SaveOtpButton" Content="保存 OTP 密鑰" Click="SaveOtpButton_Click" IsEnabled="False" Background="#5140A5"/>
+                                <Button x:Name="DeleteOtpButton" Content="刪除密鑰" Click="DeleteOtpButton_Click" IsEnabled="False" Margin="0"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Border>
             </Grid>
         </Grid>
