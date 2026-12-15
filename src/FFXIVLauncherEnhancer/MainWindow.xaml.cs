@@ -470,25 +470,29 @@ public partial class MainWindow : Window
 
     private static bool HasRunningGameProcess()
     {
+        Process[] dx11 = [];
+        Process[] legacy = [];
         try
         {
-            foreach (var process in Process.GetProcessesByName("ffxiv_dx11")
-                         .Concat(Process.GetProcessesByName("ffxiv")))
-            {
-                using (process)
-                {
-                    if (!process.HasExited)
-                        return true;
-                }
-            }
+            dx11 = Process.GetProcessesByName("ffxiv_dx11");
+            legacy = Process.GetProcessesByName("ffxiv");
 
-            return false;
+            return dx11.Concat(legacy).Any(process =>
+            {
+                try { return !process.HasExited; }
+                catch { return true; }
+            });
         }
         catch
         {
             // If process inspection fails, fail closed rather than snapshot files
             // while the game may still be writing into an active Dalamud profile.
             return true;
+        }
+        finally
+        {
+            foreach (var process in dx11.Concat(legacy))
+                process.Dispose();
         }
     }
 
