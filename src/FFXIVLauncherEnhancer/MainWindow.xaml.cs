@@ -183,26 +183,14 @@ public partial class MainWindow : Window
             }
         }
 
-        if (!_selectedAccount.SavePassword)
+        var manualPasswordRequired = !_selectedAccount.SavePassword;
+        if (manualPasswordRequired)
         {
             var answer = MessageBox.Show(this,
-                "XIVLauncher 沒有為這個帳號保存密碼。\n\nEnhancer 不會另外保存或讀取你的密碼。是否仍要開啟 XIVLauncher，讓你手動輸入密碼？",
+                "XIVLauncher 沒有為這個帳號保存密碼。\n\nEnhancer 不會另外保存或讀取你的密碼。是否仍要開啟指定帳號，讓你手動輸入密碼？",
                 "帳號沒有保存密碼", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
                 return;
-
-            try
-            {
-                using var process = _loginService.StartSelectedAccount(
-                    _selectedCandidate.ExecutablePath, _selectedAccount);
-                StatusTextBlock.Text = "已開啟指定帳號。請在 XIVLauncher 輸入密碼完成登入。";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, ex.Message, "無法啟動登入流程",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            return;
         }
 
         LoginSelectedAccountButton.IsEnabled = false;
@@ -211,14 +199,16 @@ public partial class MainWindow : Window
         {
             using var process = _loginService.StartSelectedAccount(
                 _selectedCandidate.ExecutablePath, _selectedAccount);
-            StatusTextBlock.Text = $"已使用帳號 {_selectedAccount.UserName} 啟動 XIVLauncher，正在等待登入流程...";
+            StatusTextBlock.Text = manualPasswordRequired
+                ? $"已開啟 {_selectedAccount.UserName}。請先在 XIVLauncher 手動輸入密碼。"
+                : $"已使用帳號 {_selectedAccount.UserName} 啟動 XIVLauncher，正在等待登入流程...";
 
             if (_selectedAccount.UseOtp)
             {
                 var progress = new Progress<string>(message => StatusTextBlock.Text = message);
                 var delivered = await _loginService.SendOtpWhenPromptIsReadyAsync(
                     _otpSecretStore.ReadSecret(_selectedAccount.Id)!,
-                    TimeSpan.FromSeconds(90),
+                    TimeSpan.FromMinutes(5),
                     progress);
 
                 if (delivered)
@@ -228,13 +218,15 @@ public partial class MainWindow : Window
                 else
                 {
                     MessageBox.Show(this,
-                        "在 90 秒內沒有偵測到 XIVLauncher 的 OTP 輸入視窗。\n\n可能原因：啟動器尚未進入 OTP 步驟、UID Cache 已略過 OTP、或登入流程尚未開始。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
+                        "在 5 分鐘內沒有偵測到 XIVLauncher 的 OTP 輸入視窗。\n\n可能原因：啟動器尚未進入 OTP 步驟、UID Cache 已略過 OTP、或登入流程尚未開始。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
                         "未能自動傳送 OTP", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
             else
             {
-                StatusTextBlock.Text = $"已使用 {_selectedAccount.UserName} 啟動 XIVLauncher 自動登入。";
+                StatusTextBlock.Text = manualPasswordRequired
+                    ? $"已開啟 {_selectedAccount.UserName}，請在 XIVLauncher 輸入密碼。"
+                    : $"已使用 {_selectedAccount.UserName} 啟動 XIVLauncher 自動登入。";
             }
         }
         catch (Exception ex)
