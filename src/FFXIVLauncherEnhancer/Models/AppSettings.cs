@@ -4,6 +4,6 @@ public sealed class AppSettings
 {
     public string? LauncherExecutablePath { get; set; }
 
-    // Default to the companion workflow: opening Enhancer also opens XIVLauncher.
-    public bool AutoStartLauncher { get; set; } = true;
+    // Account login must be initiated from Enhancer so the selected account arguments are applied.
+    public bool AutoStartLauncher { get; set; } = false;
 }
