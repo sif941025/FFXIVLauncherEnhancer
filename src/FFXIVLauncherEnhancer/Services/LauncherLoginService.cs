@@ -47,22 +47,20 @@ public sealed class LauncherLoginService
         var workingDirectory = Path.GetDirectoryName(executablePath)
             ?? Environment.CurrentDirectory;
 
+        // Launch the executable directly (not through ShellExecute) so the
+        // command-line switches are passed to this exact process instance.
         var startInfo = new ProcessStartInfo
         {
             FileName = executablePath,
             WorkingDirectory = workingDirectory,
-            UseShellExecute = true
+            UseShellExecute = false,
+            CreateNoWindow = false,
+            Arguments = $"--account=\\"{account.Id}\\" " +
+                        (account.SavePassword ? "--autologin" : "--noautologin")
         };
 
-        // XIVLauncher applies --account before showing its window. --autologin
-        // explicitly invokes its native saved-credential login flow; --noautologin
-        // prevents a previous global auto-login preference from selecting another account.
-        startInfo.ArgumentList.Add("--account");
-        startInfo.ArgumentList.Add(account.Id);
-        startInfo.ArgumentList.Add(account.SavePassword ? "--autologin" : "--noautologin");
-
         return Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Windows 無法啟動 XIVLauncher.");
+            ?? throw new InvalidOperationException("Windows 無法啟動 XIVLauncher。");
     }
 
     public async Task<bool> SendOtpWhenPromptIsReadyAsync(
