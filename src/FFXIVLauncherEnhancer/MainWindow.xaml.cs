@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowIconHelper.TryApply(this);
 
         Title = AppBuildChannel.DisplayName;
         BetaUpdateButton.Visibility = AppBuildChannel.IsBeta ? Visibility.Visible : Visibility.Collapsed;
