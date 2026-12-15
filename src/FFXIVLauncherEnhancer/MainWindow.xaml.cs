@@ -313,7 +313,7 @@ public partial class MainWindow : Window
             AppBuildChannel.IsBeta,
             _settings.EnableBetaChannel,
             rollbackBackup is not null,
-            rollbackBackup?.ToDisplayString(_settings.Language),
+            rollbackBackup?.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese),
             _settings.Language)
         {
             Owner = this
@@ -372,7 +372,7 @@ public partial class MainWindow : Window
 
             StatusTextBlock.Text = "Backing up Stable settings and Enhancer-managed data...";
             var backup = _channelBackupService.CreateBackup(_updateService.CurrentVersion.ToString());
-            StatusTextBlock.Text = $"Backup complete: {backup.ToDisplayString(_settings.Language)}";
+            StatusTextBlock.Text = $"Backup complete: {backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}";
 
             var update = await _updateService.CheckForLatestBetaReleaseAsync();
             if (!update.HasUpdate)
@@ -449,7 +449,7 @@ public partial class MainWindow : Window
         }
 
         var answer = MessageBox.Show(owner,
-            $"The following backup will be restored to Stable:\n{backup.ToDisplayString(_settings.Language)}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
+            $"The following backup will be restored to Stable:\n{backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
             "Confirm Return to Stable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
