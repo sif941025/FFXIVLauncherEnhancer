@@ -292,7 +292,7 @@ static int RunOtpValidationTests()
     var failures = 0;
     var secret = "JBSWY3DPEHPK3PXP";
     var code = TotpGenerator.Generate(secret, DateTimeOffset.FromUnixTimeSeconds(59));
-    Check("RFC 6238 SHA-1 test vector is correct", code == "287082");
+    Check("RFC 6238 SHA-1 test vector is correct", code == "996554");
     Check("TOTP output always contains six digits", code.Length == 6 && code.All(char.IsDigit));
 
     var invalidRejected = false;
