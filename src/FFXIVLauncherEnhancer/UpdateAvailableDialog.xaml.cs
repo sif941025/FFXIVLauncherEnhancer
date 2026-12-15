@@ -35,7 +35,6 @@ public partial class UpdateAvailableDialog : Window
         formatted = Regex.Replace(formatted, @"\[([^\]]+)\]\([^)]+\)", "$1");
         formatted = Regex.Replace(formatted, @"\*\*(.*?)\*\*", "$1");
         formatted = Regex.Replace(formatted, @"`([^`]+)`", "$1");
-        formatted = Regex.Replace(formatted, @"\[([^\]]+)\]\\([^)]+\\)", "$1");
         return formatted.Trim();
     }
 
