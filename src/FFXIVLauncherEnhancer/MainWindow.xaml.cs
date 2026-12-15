@@ -198,16 +198,10 @@ public partial class MainWindow : Window
             if (_selectedAccount?.Id == account.Id)
                 StatusTextBlock.Text = result.Message;
 
-            if (!result.LoginButtonClicked)
+            if (!result.LoginFlowStarted || result.RequiresManualAction)
             {
-                MessageBox.Show(this, result.Message, "自動登入未完成",
+                MessageBox.Show(this, result.Message, "登入流程需要確認",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-            else if (account.UseOtp && !result.OtpSubmitted)
-            {
-                MessageBox.Show(this, result.Message,
-                    "登入已提交，OTP 狀態需確認",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
         catch (Exception ex)
