@@ -118,6 +118,11 @@ public sealed class DalamudInjectionService
             : "已成功載入此帳號指定的 Dalamud 插件設定檔。");
     }
 
+    public void ValidatePrerequisites()
+    {
+        _ = ResolveOfficialInstall();
+    }
+
     private OfficialDalamudInstall ResolveOfficialInstall()
     {
         var addonRoot = Path.Combine(_launcherRoot, "addon", "Hooks");
