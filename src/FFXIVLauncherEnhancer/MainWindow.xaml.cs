@@ -482,15 +482,83 @@ public partial class MainWindow : Window
             }
         }
 
+        var profileId = _dalamudProfileService.GetAssignedProfileId(_settings, account.Id);
+        var usesIsolatedProfile = !string.IsNullOrWhiteSpace(profileId);
+        var profile = usesIsolatedProfile
+            ? _dalamudProfileService.FindProfile(_settings, profileId)
+            : null;
+
+        if (usesIsolatedProfile && profile is null)
+        {
+            MessageBox.Show(this, "指定的 Dalamud 設定檔不存在。請重新選擇設定檔。",
+                "設定檔不存在", MessageBoxButton.OK, MessageBoxImage.Warning);
+            RefreshDalamudProfileSelector();
+            return;
+        }
+
+        if (usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud)
+        {
+            try
+            {
+                _dalamudInjectionService.ValidatePrerequisites();
+                var profilePaths = _dalamudProfileService.ResolvePaths(profileId);
+                _dalamudProfileService.EnsureProfileDirectories(profilePaths);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this,
+                    "目前找不到完整的官方 Dalamud 安裝，無法啟用獨立設定檔。\n\n" +
+                    "請先在 XIVLauncher 使用一般模式成功啟動一次，讓它完成 Dalamud、Runtime 與 Assets 更新。\n\n" +
+                    ex.Message,
+                    "尚未準備好 Dalamud", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var sameProfileSessions = _sessionTracker.GetActiveSessions()
+                .Where(x => string.Equals(x.DalamudProfileId, profileId, StringComparison.Ordinal) &&
+                            !string.Equals(x.AccountId, account.Id, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (sameProfileSessions.Count > 0)
+            {
+                var details = string.Join("、", sameProfileSessions.Select(x =>
+                    x.AccountName + "（PID " + x.GameProcessId + "）"));
+                var answer = MessageBox.Show(this,
+                    "另一個遊戲程序目前也正在使用「" + profile!.Name + "」。\n\n" +
+                    details + "\n\n" +
+                    "同一設定檔的插件設定與 VFS 會由多個遊戲程序共用，可能發生同時寫入或設定互相覆蓋。\n\n仍要繼續使用同一設定檔嗎？若要完全隔離，請先複製一份設定檔。",
+                    "設定檔目前正在使用", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (answer != MessageBoxResult.Yes)
+                    return;
+            }
+        }
+
         var manualPasswordRequired = !account.SavePassword;
         if (manualPasswordRequired)
         {
-            var answer = MessageBox.Show(this,
-                "XIVLauncher 沒有為這個帳號保存密碼。\n\nEnhancer 不會另外保存或讀取你的密碼。是否仍要開啟指定帳號，讓你手動輸入密碼？",
+            var manualMessage =
+                "XIVLauncher 沒有為這個帳號保存密碼。\n\n" +
+                "Enhancer 不會另外保存或讀取你的密碼。是否仍要開啟指定帳號，讓你手動輸入密碼？";
+
+            if (usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud)
+            {
+                manualMessage += "\n\n此帳號使用獨立設定檔「" + profile!.Name + "」。" +
+                                 "請在 XIVLauncher 登入按鈕旁的選單手動選擇「停用 Dalamud」再登入；" +
+                                 "遊戲程序建立後，Enhancer 才會載入這份獨立設定檔，避免先載入共用設定。";
+            }
+
+            var answer = MessageBox.Show(this, manualMessage,
                 "帳號沒有保存密碼", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
                 return;
         }
+
+        // For an isolated profile, XIVLauncher starts the game without its
+        // shared Dalamud first. Enhancer then injects the selected profile into
+        // this exact tracked FFXIV PID using the official Injector already installed by XL.
+        var launcherUiMode = usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud
+            ? LaunchMode.WithoutDalamud
+            : launchMode;
 
         LoginSelectedAccountButton.IsEnabled = false;
         try
@@ -503,12 +571,20 @@ public partial class MainWindow : Window
 
             if (manualPasswordRequired)
             {
-                StatusTextBlock.Text = $"已開啟 {account.UserName}。請在 XIVLauncher 手動輸入密碼並登入；Enhancer 會持續辨識此帳號的遊戲程序。";
-                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc, candidate.ExecutablePath);
+                StatusTextBlock.Text = usesIsolatedProfile
+                    ? "已開啟 " + account.UserName + "。請輸入密碼，並在登入選單選擇「停用 Dalamud」；登入後 Enhancer 會載入「" + profile!.Name + "」。"
+                    : "已開啟 " + account.UserName + "。請在 XIVLauncher 手動輸入密碼並登入；Enhancer 會持續辨識此帳號的遊戲程序。";
+
+                StartGameSessionTracking(
+                    account, launchMode, launcherProcessId, launcherStartUtc,
+                    candidate.ExecutablePath, profileId);
                 return;
             }
 
-            StatusTextBlock.Text = $"正在開啟 {account.UserName}，啟動模式：{launchMode.ToDisplayName()}...";
+            StatusTextBlock.Text = usesIsolatedProfile
+                ? "正在開啟 " + account.UserName + "，準備套用獨立插件環境「" + profile!.Name + "」..."
+                : "正在開啟 " + account.UserName + "，啟動模式：" + launchMode.ToDisplayName() + "...";
+
             var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
@@ -516,16 +592,16 @@ public partial class MainWindow : Window
             });
 
             var result = await _launcherUiAutomationService.ClickLoginAndHandleOtpAsync(
-                launcherProcess, otpSecret, launchMode, progress);
+                launcherProcess, otpSecret, launcherUiMode, progress);
 
             if (_selectedAccount?.Id == account.Id)
                 StatusTextBlock.Text = result.Message;
 
             if (result.LoginFlowStarted)
             {
-                // Track the exact launcher process tree so separate accounts can
-                // retain separate FFXIV PIDs even when several game clients are open.
-                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc, candidate.ExecutablePath);
+                StartGameSessionTracking(
+                    account, launchMode, launcherProcessId, launcherStartUtc,
+                    candidate.ExecutablePath, profileId);
             }
             else
             {
@@ -542,7 +618,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _pendingTrackingAccounts.Remove(account.Id);
-            StatusTextBlock.Text = $"啟動失敗：{ex.Message}";
+            StatusTextBlock.Text = "啟動失敗：" + ex.Message;
             MessageBox.Show(this, ex.Message, "無法啟動遊戲",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -558,9 +634,12 @@ public partial class MainWindow : Window
         LaunchMode launchMode,
         int launcherProcessId,
         DateTime launcherStartUtc,
-        string launcherExecutablePath)
+        string launcherExecutablePath,
+        string? dalamudProfileId)
     {
-        _ = TrackGameSessionAsync(account, launchMode, launcherProcessId, launcherStartUtc, launcherExecutablePath);
+        _ = TrackGameSessionAsync(
+            account, launchMode, launcherProcessId, launcherStartUtc,
+            launcherExecutablePath, dalamudProfileId);
     }
 
     private async Task TrackGameSessionAsync(
@@ -568,7 +647,8 @@ public partial class MainWindow : Window
         LaunchMode launchMode,
         int launcherProcessId,
         DateTime launcherStartUtc,
-        string launcherExecutablePath)
+        string launcherExecutablePath,
+        string? dalamudProfileId)
     {
         try
         {
@@ -585,24 +665,74 @@ public partial class MainWindow : Window
                 account.Id,
                 account.UserName,
                 launchMode,
+                dalamudProfileId,
                 TimeSpan.FromMinutes(15),
                 progress);
 
             if (tracked.Count > 0)
             {
                 var pids = string.Join(", ", tracked.Select(x => x.GameProcessId));
+
+                if (!string.IsNullOrWhiteSpace(dalamudProfileId) &&
+                    launchMode != LaunchMode.WithoutDalamud)
+                {
+                    var profile = _dalamudProfileService.FindProfile(_settings, dalamudProfileId);
+                    var profilePaths = _dalamudProfileService.ResolvePaths(dalamudProfileId);
+                    _dalamudProfileService.EnsureProfileDirectories(profilePaths);
+
+                    foreach (var session in tracked)
+                    {
+                        if (!GameSessionTracker.IsGameSessionRunning(session))
+                            continue;
+
+                        try
+                        {
+                            await _dalamudInjectionService.InjectIntoSessionAsync(
+                                session,
+                                profilePaths,
+                                noPlugins: launchMode == LaunchMode.WithoutAllPlugins,
+                                progress: progress);
+                        }
+                        catch (Exception injectionError)
+                        {
+                            var message =
+                                "遊戲已啟動，但獨立 Dalamud 設定檔「" + (profile?.Name ?? dalamudProfileId) +
+                                "」載入失敗。\n\n" + injectionError.Message +
+                                "\n\n遊戲不會被自動關閉；請先確認遊戲內沒有載入共用 Dalamud，再檢查該設定檔的 logs 資料夾。";
+
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                if (_selectedAccount?.Id == account.Id)
+                                    StatusTextBlock.Text = "獨立 Dalamud 載入失敗：" + injectionError.Message;
+
+                                MessageBox.Show(this, message, "獨立插件環境載入失敗",
+                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                            });
+                        }
+                    }
+                }
+
                 if (_selectedAccount?.Id == account.Id)
-                    StatusTextBlock.Text = $"已記錄 {account.UserName} 的 FFXIV 遊戲程序（PID：{pids}，模式：{launchMode.ToDisplayName()}）。";
+                {
+                    var profileLabel = string.IsNullOrWhiteSpace(dalamudProfileId)
+                        ? "共用設定"
+                        : (_dalamudProfileService.FindProfile(_settings, dalamudProfileId)?.Name ?? "獨立設定檔");
+                    StatusTextBlock.Text =
+                        "已記錄 " + account.UserName + " 的 FFXIV 遊戲程序（PID：" + pids +
+                        "；插件環境：" + profileLabel + "；模式：" + launchMode.ToDisplayName() + "）。";
+                }
             }
             else if (_selectedAccount?.Id == account.Id)
             {
-                StatusTextBlock.Text = $"已啟動 {account.UserName} 的 XIVLauncher，但 15 分鐘內未能從該啟動器程序樹辨識 FFXIV.exe；為避免綁錯帳號，沒有建立程序紀錄。";
+                StatusTextBlock.Text =
+                    "已啟動 " + account.UserName +
+                    " 的 XIVLauncher，但 15 分鐘內未能從該啟動器程序樹辨識 FFXIV.exe；為避免綁錯帳號，沒有建立程序紀錄。";
             }
         }
         catch (Exception ex)
         {
             if (_selectedAccount?.Id == account.Id)
-                StatusTextBlock.Text = $"記錄 FFXIV 程序失敗：{ex.Message}";
+                StatusTextBlock.Text = "記錄 FFXIV 程序失敗：" + ex.Message;
         }
         finally
         {
