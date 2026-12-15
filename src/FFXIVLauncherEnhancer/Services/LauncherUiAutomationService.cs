@@ -229,8 +229,6 @@ public sealed class LauncherUiAutomationService
             if (!string.IsNullOrWhiteSpace(name))
                 return name;
 
-            if (element.TryGetCurrentPattern(LegacyIAccessiblePattern.Pattern, out var pattern))
-                return ((LegacyIAccessiblePattern)pattern).Current.Name ?? string.Empty;
         }
         catch
         {
@@ -266,12 +264,6 @@ public sealed class LauncherUiAutomationService
             if (button.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke))
             {
                 ((InvokePattern)invoke).Invoke();
-                return true;
-            }
-
-            if (button.TryGetCurrentPattern(LegacyIAccessiblePattern.Pattern, out var legacy))
-            {
-                ((LegacyIAccessiblePattern)legacy).DoDefaultAction();
                 return true;
             }
 
