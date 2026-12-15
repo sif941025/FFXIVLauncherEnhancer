@@ -187,24 +187,40 @@ public sealed class GameSessionTracker
                 return false;
 
             var actualStart = process.StartTime.ToUniversalTime();
-            if (Math.Abs((actualStart - session.GameStartUtc).TotalSeconds) > 2)
-                return false;
-
             var actualPath = process.MainModule?.FileName;
-            if (string.IsNullOrWhiteSpace(actualPath))
-                return false;
-
-            if (!string.Equals(Path.GetFileName(actualPath),
-                    Path.GetFileName(session.GameExecutablePath),
-                    StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            return GameExecutableNames.Contains(Path.GetFileName(actualPath));
+            return !string.IsNullOrWhiteSpace(actualPath) &&
+                   MatchesTrackedProcessIdentity(session, process.Id, actualStart, actualPath);
         }
         catch
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Pure identity guard used before displaying or terminating a tracked game process.
+    /// A PID alone is never sufficient because Windows can reuse process IDs.
+    /// </summary>
+    public static bool MatchesTrackedProcessIdentity(
+        TrackedGameSession expected,
+        int actualProcessId,
+        DateTime actualStartUtc,
+        string actualExecutablePath)
+    {
+        if (expected.GameProcessId != actualProcessId)
+            return false;
+
+        if (Math.Abs((expected.GameStartUtc - actualStartUtc.ToUniversalTime()).TotalSeconds) > 2)
+            return false;
+
+        var actualFileName = Path.GetFileName(actualExecutablePath);
+        var expectedFileName = Path.GetFileName(expected.GameExecutablePath);
+
+        if (string.IsNullOrWhiteSpace(actualFileName) ||
+            !string.Equals(actualFileName, expectedFileName, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return GameExecutableNames.Contains(actualFileName);
     }
 
     private static IReadOnlyList<DiscoveredGameProcess> FindGameProcessesInTree(
