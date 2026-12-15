@@ -465,7 +465,6 @@ public partial class MainWindow : Window
                 // The user may close XIVLauncher while OTP is pending. Do not
                 // leave this account locked in a phantom "login in progress" state.
                 _pendingTrackingAccounts.Remove(account.Id);
-            _pendingLaunchProcesses.Remove(account.Id);
                 _pendingLaunchProcesses.Remove(account.Id);
                 StatusTextBlock.Text = "偵測到先前的 XIVLauncher 已關閉，已解除等待狀態，準備重新啟動...";
                 RefreshAccountSessionStatuses();
@@ -602,6 +601,7 @@ public partial class MainWindow : Window
                     if (!prepared)
                     {
                         _pendingTrackingAccounts.Remove(account.Id);
+                        _pendingLaunchProcesses.Remove(account.Id);
                         RefreshAccountSessionStatuses();
                         MessageBox.Show(this,
                             "Enhancer 無法安全選擇 XIVLauncher 的「" + launcherUiMode.ToDisplayName() + "」模式。\n\n" +
@@ -647,6 +647,7 @@ public partial class MainWindow : Window
             else
             {
                 _pendingTrackingAccounts.Remove(account.Id);
+                _pendingLaunchProcesses.Remove(account.Id);
                 RefreshAccountSessionStatuses();
             }
 
@@ -659,6 +660,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _pendingTrackingAccounts.Remove(account.Id);
+            _pendingLaunchProcesses.Remove(account.Id);
             StatusTextBlock.Text = "啟動失敗：" + ex.Message;
             MessageBox.Show(this, ex.Message, "無法啟動遊戲",
                 MessageBoxButton.OK, MessageBoxImage.Error);
@@ -780,6 +782,7 @@ public partial class MainWindow : Window
             await Dispatcher.InvokeAsync(() =>
             {
                 _pendingTrackingAccounts.Remove(account.Id);
+                _pendingLaunchProcesses.Remove(account.Id);
                 RefreshAccountSessionStatuses();
             });
         }
