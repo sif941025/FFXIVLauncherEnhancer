@@ -714,7 +714,7 @@ public partial class MainWindow : Window
             var closedPids = closed.Count == 0
                 ? "Confirmed that previous processes have exited"
                 : string.Join(", ", closed.Select(x => x.GameProcessId));
-            StatusTextBlock.Text = $"Closed previous game processes ({closedPids}), preparing to relaunch using "{launchMode.ToDisplayName()}"...";
+            StatusTextBlock.Text = $"Closed previous game processes ({closedPids}), preparing to relaunch using \"{launchMode.ToDisplayName()}\"...";
             RefreshAccountSessionStatuses();
         }
         else
