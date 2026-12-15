@@ -798,7 +798,7 @@ public partial class MainWindow : Window
             if (sameProfileSessions.Count > 0)
             {
                 var details = string.Join("、", sameProfileSessions.Select(x =>
-                    x.AccountName + "（PID " + x.GameProcessId + " )"));
+                    x.AccountName + " (PID " + x.GameProcessId + ")"));
                 var answer = MessageBox.Show(this,
                     "Another game process is currently using "" + profile!.Name + "".\n\n" +
                     details + "\n\n" +
@@ -818,8 +818,8 @@ public partial class MainWindow : Window
 
             if (usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud)
             {
-                manualMessage += "\n\nThis account uses the isolated profile "" + profile!.Name + ""." +
-                                 "In XIVLauncher, select "Disable Dalamud" from the menu next to the Login button before logging in; " +
+                manualMessage += "\n\nThis account uses the isolated profile \"" + profile!.Name + "\"." +
+                                 "In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; " +
                                  "Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.";
             }
 
@@ -865,7 +865,7 @@ public partial class MainWindow : Window
                         _pendingLaunchProcesses.Remove(account.Id);
                         RefreshAccountSessionStatuses();
                         MessageBox.Show(this,
-                            "Enhancer could not safely select the "" + launcherUiMode.ToDisplayName() + "" mode in XIVLauncher.\n\n" +
+                            "Enhancer could not safely select the \"" + launcherUiMode.ToDisplayName() + "\" mode in XIVLauncher.\n\n" +
                             "To avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\n" +
                             "Before clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.",
                             "Unable to Prepare Launch Mode", MessageBoxButton.OK, MessageBoxImage.Warning);
