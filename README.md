@@ -29,7 +29,8 @@ Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另外�
 - 每個 XIVLauncher 帳號可獨立保存 OTP Secret。
 - OTP Secret 使用 Windows Credential Manager 保存，不會寫入 Enhancer 設定檔。
 - 顯示即時 TOTP 驗證碼與倒數。
-- 可透過 XIVLauncher 原生本機 OTP 接收介面自動傳送驗證碼。
+- 以醒目的六位數面板顯示即時 OTP，支援一鍵複製及 30 秒倒數。
+- 多開時保留每個帳號獨立 OTP；不會將驗證碼錯送至其他啟動器視窗。
 
 首次使用自動 OTP 前，請在 XIVLauncher：
 
