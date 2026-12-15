@@ -116,6 +116,7 @@
                                 <TextBlock Text="目前驗證碼預覽" Foreground="#8994A6" FontSize="11"/>
                                 <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="26" FontWeight="SemiBold" Margin="0,5,0,0"/>
                                 <TextBlock x:Name="OtpCountdownTextBlock" Text="尚未設定 OTP" Foreground="#8994A6" FontSize="11"/>
+                                <TextBlock Text="自動傳送需先在 XIVLauncher 設定中啟用 XL Authenticator app/OTP macro support。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -124,7 +125,8 @@
         </Grid>
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,18,0,0">
-            <Button x:Name="LaunchButton" Content="啟動 XIVLauncher" Background="#7256D8" BorderBrush="#8069E8" Click="LaunchButton_Click" IsEnabled="False"/>
+            <Button x:Name="LoginSelectedAccountButton" Content="使用選定帳號登入" Background="#7256D8" BorderBrush="#8069E8" Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+            <Button x:Name="LaunchButton" Content="開啟 XIVLauncher" Click="LaunchButton_Click" IsEnabled="False"/>
             <Button x:Name="UpdateButton" Content="檢查更新" Click="UpdateButton_Click"/>
             <Button Content="官方下載頁" Click="OfficialDownloadButton_Click" Margin="0"/>
         </StackPanel>
