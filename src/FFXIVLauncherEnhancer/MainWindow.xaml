@@ -230,6 +230,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ComboBox x:Name="DalamudProfileComboBox" Grid.Column="0" Height="40"
+                                          Style="{StaticResource LaunchModeComboBoxStyle}"
                                           DisplayMemberPath="Name" SelectedValuePath="Id"
                                           SelectionChanged="DalamudProfileComboBox_SelectionChanged"/>
                                 <Button Grid.Column="1" Content="管理..." Click="ManageDalamudProfilesButton_Click"
