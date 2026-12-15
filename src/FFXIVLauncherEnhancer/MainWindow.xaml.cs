@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly XivLauncherAccountService _accountService = new();
     private readonly OtpSecretStore _otpSecretStore = new();
     private readonly GameSessionTracker _sessionTracker = new();
+    private readonly LauncherWindowRetirementManager _launcherWindowRetirementManager = new();
     private readonly ObservableCollection<XivLauncherAccount> _accounts = [];
 
     private readonly DispatcherTimer _otpTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -50,6 +51,7 @@ public partial class MainWindow : Window
             _otpTimer.Stop();
             _sessionTimer.Stop();
             _restartConfirmTimer.Stop();
+            _launcherWindowRetirementManager.Dispose();
             _accountService.Dispose();
         };
 
@@ -103,7 +105,9 @@ public partial class MainWindow : Window
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new LauncherSettingsWindow(_settings.LauncherExecutablePath)
+        var window = new LauncherSettingsWindow(
+            _settings.LauncherExecutablePath,
+            _settings.CloseLauncherAfterGameExit)
         {
             Owner = this
         };
@@ -112,6 +116,7 @@ public partial class MainWindow : Window
             return;
 
         _settings.LauncherExecutablePath = window.SelectedLauncherPath;
+        _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
         SaveSettings();
         await DetectLauncherAsync();
     }
@@ -235,7 +240,7 @@ public partial class MainWindow : Window
             if (manualPasswordRequired)
             {
                 StatusTextBlock.Text = $"已開啟 {account.UserName}。請在 XIVLauncher 手動輸入密碼並登入；Enhancer 會持續辨識此帳號的遊戲程序。";
-                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc);
+                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc, candidate.ExecutablePath);
                 return;
             }
 
@@ -256,7 +261,7 @@ public partial class MainWindow : Window
             {
                 // Track the exact launcher process tree so separate accounts can
                 // retain separate FFXIV PIDs even when several game clients are open.
-                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc);
+                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc, candidate.ExecutablePath);
             }
             else
             {
@@ -288,16 +293,18 @@ public partial class MainWindow : Window
         XivLauncherAccount account,
         LaunchMode launchMode,
         int launcherProcessId,
-        DateTime launcherStartUtc)
+        DateTime launcherStartUtc,
+        string launcherExecutablePath)
     {
-        _ = TrackGameSessionAsync(account, launchMode, launcherProcessId, launcherStartUtc);
+        _ = TrackGameSessionAsync(account, launchMode, launcherProcessId, launcherStartUtc, launcherExecutablePath);
     }
 
     private async Task TrackGameSessionAsync(
         XivLauncherAccount account,
         LaunchMode launchMode,
         int launcherProcessId,
-        DateTime launcherStartUtc)
+        DateTime launcherStartUtc,
+        string launcherExecutablePath)
     {
         try
         {
@@ -310,6 +317,7 @@ public partial class MainWindow : Window
             var tracked = await _sessionTracker.WaitForAndTrackAsync(
                 launcherProcessId,
                 launcherStartUtc,
+                launcherExecutablePath,
                 account.Id,
                 account.UserName,
                 launchMode,
@@ -393,6 +401,13 @@ public partial class MainWindow : Window
 
     private void RefreshAccountSessionStatuses()
     {
+        if (_settings.CloseLauncherAfterGameExit)
+        {
+            _launcherWindowRetirementManager.RetireEndedLaunchers(
+                _sessionTracker.GetKnownSessions(),
+                _settings.LauncherExecutablePath);
+        }
+
         var active = _sessionTracker.GetActiveSessions();
         foreach (var account in _accounts)
         {
