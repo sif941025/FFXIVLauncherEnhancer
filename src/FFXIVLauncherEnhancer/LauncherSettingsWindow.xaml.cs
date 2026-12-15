@@ -15,15 +15,18 @@ public partial class LauncherSettingsWindow : Window
     private readonly LauncherLocator _launcherLocator = new();
     private readonly Func<Window, Task<LauncherCandidate?>>? _installLauncherAsync;
     private readonly Func<Window, Task>? _checkForUpdatesAsync;
+    private readonly ObservableCollection<QuickLinkSetting> _builtInLinks = [];
     private readonly ObservableCollection<QuickLinkSetting> _customLinks = [];
 
     public string? SelectedLauncherPath { get; private set; }
     public bool CloseLauncherAfterGameExit { get; private set; }
+    public IReadOnlyList<QuickLinkSetting> BuiltInQuickLinks { get; private set; } = [];
     public IReadOnlyList<QuickLinkSetting> CustomQuickLinks { get; private set; } = [];
 
     public LauncherSettingsWindow(
         string? currentPath,
         bool closeLauncherAfterGameExit,
+        IEnumerable<QuickLinkSetting>? builtInQuickLinks,
         IEnumerable<QuickLinkSetting>? customQuickLinks,
         Func<Window, Task<LauncherCandidate?>>? installLauncherAsync,
         Func<Window, Task>? checkForUpdatesAsync,
@@ -35,6 +38,15 @@ public partial class LauncherSettingsWindow : Window
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
+
+        var configuredBuiltIns = builtInQuickLinks?.ToList() ?? QuickLinkSetting.CreateBuiltInDefaults();
+        foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
+        {
+            var existing = configuredBuiltIns.FirstOrDefault(x => x.Id == defaultItem.Id);
+            _builtInLinks.Add(existing?.Clone() ?? defaultItem);
+        }
+
+        BuiltInLinksListBox.ItemsSource = _builtInLinks;
 
         if (customQuickLinks is not null)
         {
@@ -246,6 +258,29 @@ public partial class LauncherSettingsWindow : Window
             return;
         }
 
+        foreach (var link in _builtInLinks)
+        {
+            if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
+                !new[] { "Default", "Custom", "Disabled" }.Contains(link.UrlMode))
+            {
+                MessageBox.Show(this, "內建捷徑名稱不可空白或超過 36 個字，且必須選擇有效的使用方式。",
+                    "內建捷徑設定無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            link.Name = link.Name.Trim();
+            if (link.UrlMode == "Custom")
+            {
+                if (!TryNormalizeWebUrl(link.Url, out var normalizedUrl))
+                {
+                    MessageBox.Show(this, "內建捷徑選擇自訂網址時，必須輸入有效的 http:// 或 https:// 網址。",
+                        "內建捷徑網址無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                link.Url = normalizedUrl;
+            }
+        }
+
         foreach (var link in _customLinks)
         {
             if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
@@ -263,6 +298,7 @@ public partial class LauncherSettingsWindow : Window
 
         SelectedLauncherPath = path;
         CloseLauncherAfterGameExit = CloseLauncherAfterGameExitCheckBox.IsChecked == true;
+        BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();
         CustomQuickLinks = _customLinks.Select(x => x.Clone()).ToList();
         DialogResult = true;
     }
