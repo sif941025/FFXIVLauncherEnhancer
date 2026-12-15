@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: '填入版本號以發布正式版本，例如 0.1.5；留空只建置測試檔'
+        description: '填入版本號以發布正式版本，例如 0.1.6；留空只建置測試檔'
         required: false
         type: string
 
@@ -41,7 +41,7 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '0.1.5'
+            $version = '0.1.6'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
