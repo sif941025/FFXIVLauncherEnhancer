@@ -96,6 +96,7 @@ public partial class MainWindow : Window
             DetectionSourceTextBlock.Text =
                 "尚未找到 XIVLauncher。請確認已安裝，或使用「手動選擇」指定 XIVLauncher.exe。";
             LaunchButton.IsEnabled = false;
+            LoginSelectedAccountButton.IsEnabled = false;
             OpenFolderButton.IsEnabled = false;
             StatusTextBlock.Text = "找不到 XIVLauncher。";
             return;
@@ -104,6 +105,7 @@ public partial class MainWindow : Window
         LauncherPathTextBox.Text = _selectedCandidate.ExecutablePath;
         DetectionSourceTextBlock.Text = $"偵測方式：{_selectedCandidate.Source}";
         LaunchButton.IsEnabled = true;
+        LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null;
         OpenFolderButton.IsEnabled = true;
 
         StatusTextBlock.Text = _selectedCandidate.IsRunning
