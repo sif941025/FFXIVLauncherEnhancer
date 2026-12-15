@@ -39,7 +39,7 @@
                 Padding="14"
                 Margin="0,0,0,15">
             <StackPanel>
-                <TextBlock Text="本次Updates內容"
+                <TextBlock Text="What's New"
                            FontSize="14"
                            FontWeight="SemiBold"
                            Margin="0,0,0,9"/>
@@ -63,7 +63,7 @@
         </Border>
 
         <TextBlock Grid.Row="2"
-                   Text="你可以現在Updates，也可以略過目前版本。若選擇Never Remind，仍可隨時到「Settings → Updates」手動檢查。"
+                   Text="Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates."
                    Foreground="#8994A6"
                    FontSize="12"
                    TextWrapping="Wrap"
@@ -97,7 +97,7 @@
                     Click="SkipVersionButton_Click"/>
 
             <Button Grid.Column="3"
-                    Content="立即Updates"
+                    Content="Update Now"
                     Style="{StaticResource RefinedButtonStyle}"
                     Padding="19,10"
                     Background="#5140A5"
