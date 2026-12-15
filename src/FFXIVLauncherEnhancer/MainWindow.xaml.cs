@@ -32,7 +32,6 @@ public partial class MainWindow : Window
     private LauncherCandidate? _selectedCandidate;
     private XivLauncherAccount? _selectedAccount;
     private bool _isSyncingAccounts;
-    private bool _isInitializingLaunchMode = true;
     private string? _pendingRestartAccountId;
     private LaunchMode _pendingRestartMode;
     private DateTime _restartConfirmExpiresUtc;
