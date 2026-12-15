@@ -48,4 +48,116 @@ foreach (var test in cases)
 
 Console.WriteLine();
 Console.WriteLine($"{cases.Length - failures}/{cases.Length} process identity tests passed.");
+
+var profileFailures = RunDalamudProfileTests();
+failures += profileFailures;
+
+Console.WriteLine();
+Console.WriteLine($"{failures == 0 ? "All safety/profile tests passed." : failures + " test(s) failed."}");
 return failures == 0 ? 0 : 1;
+
+static int RunDalamudProfileTests()
+{
+    var failures = 0;
+    var root = Path.Combine(Path.GetTempPath(), "SIF-Shifts-ProfileTests", Guid.NewGuid().ToString("N"));
+
+    try
+    {
+        var service = new DalamudProfileService(root);
+        var settings = new AppSettings();
+
+        var options = service.GetOptions(settings);
+        Check("shared profile is available by default",
+            options.Count == 1 && options[0].Id == DalamudProfileService.SharedProfileId);
+
+        var shared = service.ResolvePaths(DalamudProfileService.SharedProfileId);
+        Directory.CreateDirectory(shared.PluginDirectory);
+        Directory.CreateDirectory(shared.PluginConfigsDirectory);
+        File.WriteAllText(shared.ConfigurationPath, "{\"profile\":\"shared\"}");
+        File.WriteAllText(shared.UiConfigurationPath, "shared-ui");
+        File.WriteAllText(shared.VfsDatabasePath, "shared-vfs");
+        File.WriteAllText(
+            Path.Combine(shared.PluginConfigsDirectory, "ExamplePlugin.json"),
+            "{\"value\":1}");
+
+        var pluginFolder = Path.Combine(shared.PluginDirectory, "ExamplePlugin");
+        Directory.CreateDirectory(pluginFolder);
+        File.WriteAllText(Path.Combine(pluginFolder, "manifest.json"), "{\"Name\":\"ExamplePlugin\"}");
+        File.WriteAllText(Path.Combine(pluginFolder, "debug.log"), "must not be copied");
+
+        var sharedClone = service.Create(
+            settings, "直播錄影", "只安裝錄影需要的插件", DalamudProfileService.SharedProfileId);
+        var clonePaths = service.ResolvePaths(sharedClone.Id);
+
+        Check("copying shared profile copies Dalamud configuration",
+            File.ReadAllText(clonePaths.ConfigurationPath).Contains("shared", StringComparison.Ordinal));
+        Check("copying shared profile copies installed plugins",
+            File.Exists(Path.Combine(clonePaths.PluginDirectory, "ExamplePlugin", "manifest.json")));
+        Check("copying shared profile copies plugin configs",
+            File.Exists(Path.Combine(clonePaths.PluginConfigsDirectory, "ExamplePlugin.json")));
+        Check("copying profile excludes log files",
+            !File.Exists(Path.Combine(clonePaths.PluginDirectory, "ExamplePlugin", "debug.log")));
+
+        var blank = service.Create(settings, "乾淨環境", "完全空白", copyFromProfileId: null);
+        var blankPaths = service.ResolvePaths(blank.Id);
+
+        Check("blank profile creates an empty Dalamud configuration",
+            File.ReadAllText(blankPaths.ConfigurationPath).Trim() == "{}");
+        Check("blank profile contains no installed plugins",
+            !Directory.EnumerateFiles(blankPaths.PluginDirectory, "*", SearchOption.AllDirectories).Any());
+        Check("blank profile contains no plugin configuration files",
+            !Directory.EnumerateFiles(blankPaths.PluginConfigsDirectory, "*", SearchOption.AllDirectories).Any());
+
+        var secondClone = service.Create(settings, "錄影副本", "複製自錄影設定", sharedClone.Id);
+        var secondPaths = service.ResolvePaths(secondClone.Id);
+        Check("copying a custom profile copies its installed plugins",
+            File.Exists(Path.Combine(secondPaths.PluginDirectory, "ExamplePlugin", "manifest.json")));
+
+        service.SetAssignedProfileId(settings, "test-account", blank.Id);
+        Check("account can be assigned to a custom profile",
+            service.GetAssignedProfileId(settings, "test-account") == blank.Id);
+
+        service.Delete(settings, blank.Id);
+        Check("deleting a profile returns its assigned account to shared",
+            service.GetAssignedProfileId(settings, "test-account") == DalamudProfileService.SharedProfileId);
+
+        var duplicateRejected = false;
+        try
+        {
+            service.Create(settings, "直播錄影", "duplicate", copyFromProfileId: null);
+        }
+        catch (InvalidOperationException)
+        {
+            duplicateRejected = true;
+        }
+
+        Check("duplicate profile names are rejected", duplicateRejected);
+
+        void Check(string name, bool passed)
+        {
+            Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+            if (!passed)
+                failures++;
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"FAIL  Dalamud profile test setup: {ex}");
+        failures++;
+    }
+    finally
+    {
+        try
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+        catch
+        {
+            // Test temporary files are best-effort cleanup.
+        }
+    }
+
+    Console.WriteLine($"{9 - failures}/{9} profile tests passed.");
+    return failures;
+}
