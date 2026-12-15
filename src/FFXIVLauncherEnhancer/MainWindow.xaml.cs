@@ -138,47 +138,29 @@ public partial class MainWindow : Window
 
     private async void LoginSelectedAccountButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedAccount is null || _selectedCandidate is null)
+        // Capture this launch's account. The user can select another account immediately.
+        var account = _selectedAccount;
+        var candidate = _selectedCandidate;
+        if (account is null || candidate is null)
         {
             MessageBox.Show(this, "請先選擇一個 XIVLauncher 帳號，並確認已找到啟動器。",
                 "無法登入", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        // Multiple XIVLauncher processes are supported by the launcher itself.
-        // Do not block account switching just because another launcher window is open.
-        if (_selectedAccount.UseOtp)
+        string? otpSecret = null;
+        if (account.UseOtp)
         {
-            var secret = _otpSecretStore.ReadSecret(_selectedAccount.Id);
-            if (string.IsNullOrWhiteSpace(secret))
+            otpSecret = _otpSecretStore.ReadSecret(account.Id);
+            if (string.IsNullOrWhiteSpace(otpSecret))
             {
                 MessageBox.Show(this, "這個帳號已啟用 OTP，但 Enhancer 尚未保存它的 OTP Secret。請先在右側設定密鑰。",
                     "尚未設定 OTP", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-
-            bool otpServerEnabled;
-            try
-            {
-                otpServerEnabled = _launcherSettingsReader.IsOtpServerEnabled();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, $"無法讀取 XIVLauncher 設定：{ex.Message}",
-                    "讀取設定失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (!otpServerEnabled)
-            {
-                MessageBox.Show(this,
-                    "請先在 XIVLauncher 開啟 OTP 本機接收功能：\n\n設定 → 遊戲 → 勾選「Enable XL Authenticator app/OTP macro support」→ 儲存。\n\n這是 XIVLauncher 原生提供的 OTP 介面；Enhancer 不會擅自修改你的啟動器設定。",
-                    "需要啟用 OTP 接收功能", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
         }
 
-        var manualPasswordRequired = !_selectedAccount.SavePassword;
+        var manualPasswordRequired = !account.SavePassword;
         if (manualPasswordRequired)
         {
             var answer = MessageBox.Show(this,
@@ -188,51 +170,26 @@ public partial class MainWindow : Window
                 return;
         }
 
-        LoginSelectedAccountButton.IsEnabled = false;
-        LaunchButton.IsEnabled = false;
         try
         {
-            using var process = _loginService.StartSelectedAccount(
-                _selectedCandidate.ExecutablePath, _selectedAccount);
+            using var process = _loginService.StartSelectedAccount(candidate.ExecutablePath, account);
             StatusTextBlock.Text = manualPasswordRequired
-                ? $"已另外開啟帳號 {_selectedAccount.UserName}。請在新開啟的 XIVLauncher 視窗輸入密碼。"
-                : $"已另外開啟帳號 {_selectedAccount.UserName} 的 XIVLauncher，正在等待登入流程...";
+                ? $"已另外開啟帳號 {account.UserName}。請在新視窗輸入密碼。"
+                : $"已另外開啟帳號 {account.UserName} 的 XIVLauncher。";
 
-            if (_selectedAccount.UseOtp)
+            if (account.UseOtp && otpSecret is not null)
             {
+                // XL uses a fixed localhost OTP port. In multi-instance mode,
+                // never risk routing one account's code into another account's window.
                 var runningInstances = _loginService.GetRunningLauncherCount();
                 if (runningInstances > 1)
                 {
-                    StatusTextBlock.Text = "已開啟新帳號視窗。偵測到多個 XIVLauncher，為避免把驗證碼送錯帳號，已停用本次自動 OTP 傳送。";
-                    MessageBox.Show(this,
-                        "已成功開啟指定帳號的 XIVLauncher。\n\n但目前有多個 XIVLauncher 程序同時執行。原版 XIVLauncher 的 OTP 本機接收服務固定使用 127.0.0.1:4646，無法指定要把驗證碼送到哪一個視窗。\n\n為避免把 A 帳號的 OTP 傳給 B 帳號，本次不會自動傳送。請使用 Enhancer 顯示的驗證碼，在新開啟的視窗手動輸入。",
-                        "多開模式：OTP 請手動輸入", MessageBoxButton.OK, MessageBoxImage.Information);
+                    if (_selectedAccount?.Id == account.Id)
+                        StatusTextBlock.Text = $"已開啟 {account.UserName}。多開模式：請使用右側 OTP 驗證碼並複製。";
+                    return;
                 }
-                else
-                {
-                    var progress = new Progress<string>(message => StatusTextBlock.Text = message);
-                    var delivered = await _loginService.SendOtpWhenPromptIsReadyAsync(
-                        _otpSecretStore.ReadSecret(_selectedAccount.Id)!,
-                        TimeSpan.FromMinutes(5),
-                        progress);
 
-                    if (delivered)
-                    {
-                        StatusTextBlock.Text = $"已將 {_selectedAccount.UserName} 的 OTP 傳送至本機 XIVLauncher OTP 接收端。";
-                    }
-                    else
-                    {
-                        MessageBox.Show(this,
-                            "在 5 分鐘內沒有偵測到可用的 XIVLauncher OTP 接收端。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
-                            "未能自動傳送 OTP", MessageBoxButton.OK, MessageBoxImage.Information);
-                    }
-                }
-            }
-            else
-            {
-                StatusTextBlock.Text = manualPasswordRequired
-                    ? $"已開啟 {_selectedAccount.UserName}，請在 XIVLauncher 輸入密碼。"
-                    : $"已使用 {_selectedAccount.UserName} 啟動 XIVLauncher 自動登入。";
+                _ = SendOtpInBackgroundAsync(account, otpSecret);
             }
         }
         catch (Exception ex)
@@ -241,10 +198,29 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "無法啟動登入流程",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
-        finally
+    }
+
+    private async Task SendOtpInBackgroundAsync(XivLauncherAccount account, string secret)
+    {
+        try
         {
-            LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null && _selectedCandidate is not null;
-            LaunchButton.IsEnabled = _selectedCandidate is not null;
+            var progress = new Progress<string>(message =>
+            {
+                if (_selectedAccount?.Id == account.Id)
+                    StatusTextBlock.Text = message;
+            });
+            var delivered = await _loginService.SendOtpWhenPromptIsReadyAsync(
+                secret, TimeSpan.FromMinutes(5), progress);
+
+            if (_selectedAccount?.Id == account.Id)
+                StatusTextBlock.Text = delivered
+                    ? $"已將 {account.UserName} 的 OTP 傳送至 XIVLauncher。"
+                    : $"未能自動傳送 {account.UserName} 的 OTP；請使用右側驗證碼手動輸入。";
+        }
+        catch (Exception ex)
+        {
+            if (_selectedAccount?.Id == account.Id)
+                StatusTextBlock.Text = $"OTP 傳送失敗：{ex.Message}";
         }
     }
 
