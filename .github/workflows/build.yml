@@ -97,6 +97,7 @@ jobs:
         run: choco install innosetup --no-progress -y
 
       - name: Build EXE installer
+        if: env.BUILD_CHANNEL == 'Stable'
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -109,7 +110,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build Beta EXE installer
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/beta' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -125,7 +126,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Beta installer artifact
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: FFXIVLauncherEnhancer-Beta-Setup-win-x64
@@ -133,7 +134,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Beta portable executable
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: FFXIVLauncherEnhancer-Beta-Portable-win-x64
