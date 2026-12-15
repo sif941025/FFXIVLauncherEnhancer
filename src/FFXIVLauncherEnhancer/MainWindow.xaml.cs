@@ -571,9 +571,33 @@ public partial class MainWindow : Window
 
             if (manualPasswordRequired)
             {
+                if (launcherUiMode != LaunchMode.Normal)
+                {
+                    var prepareProgress = new Progress<string>(message =>
+                    {
+                        if (_selectedAccount?.Id == account.Id)
+                            StatusTextBlock.Text = message;
+                    });
+
+                    var prepared = await _launcherUiAutomationService.SelectLaunchModeAsync(
+                        launcherProcess, launcherUiMode, prepareProgress);
+
+                    if (!prepared)
+                    {
+                        _pendingTrackingAccounts.Remove(account.Id);
+                        RefreshAccountSessionStatuses();
+                        MessageBox.Show(this,
+                            "Enhancer 無法安全選擇 XIVLauncher 的「" + launcherUiMode.ToDisplayName() + "」模式。\n\n" +
+                            "為避免先載入共用 Dalamud，再重複注入獨立設定檔，這次不會開始追蹤或注入。\n\n" +
+                            "請在 XIVLauncher 按下登入前，手動從登入按鈕旁的選單選擇正確模式。",
+                            "無法準備啟動模式", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                }
+
                 StatusTextBlock.Text = usesIsolatedProfile
-                    ? "已開啟 " + account.UserName + "。請輸入密碼，並在登入選單選擇「停用 Dalamud」；登入後 Enhancer 會載入「" + profile!.Name + "」。"
-                    : "已開啟 " + account.UserName + "。請在 XIVLauncher 手動輸入密碼並登入；Enhancer 會持續辨識此帳號的遊戲程序。";
+                    ? "已開啟 " + account.UserName + "，並預先選擇「停用 Dalamud」。請輸入密碼後登入；遊戲啟動後 Enhancer 會載入「" + profile!.Name + "」。"
+                    : "已開啟 " + account.UserName + "，並已準備「" + launcherUiMode.ToDisplayName() + "」。請在 XIVLauncher 手動輸入密碼並登入。";
 
                 StartGameSessionTracking(
                     account, launchMode, launcherProcessId, launcherStartUtc,
