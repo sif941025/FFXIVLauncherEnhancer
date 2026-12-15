@@ -651,13 +651,6 @@ public partial class MainWindow : Window
         RestartPromptTextBlock.Visibility = Visibility.Collapsed;
     }
 
-    private LaunchMode GetSelectedLaunchMode()
-    {
-        return Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode)
-            ? mode
-            : LaunchMode.Normal;
-    }
-
     private void RefreshAccountSessionStatuses()
     {
         if (_settings.CloseLauncherAfterGameExit)
