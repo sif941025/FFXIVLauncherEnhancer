@@ -218,7 +218,7 @@
                 <Border Grid.Column="1" Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="14">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <TextBlock Text="Account & OTP" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <TextBlock Text="Account &amp; OTP" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
                             <TextBlock x:Name="SelectedAccountTextBlock" Text="Select an account on the left" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <TextBlock x:Name="GameSessionTextBlock"
                                        Text="No game process tracked for this account."
