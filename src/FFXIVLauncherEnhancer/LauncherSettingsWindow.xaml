@@ -1,0 +1,49 @@
+<Window x:Class="FFXIVLauncherEnhancer.LauncherSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FFXIV Launcher Enhancer 設定"
+        Width="620" Height="300" MinWidth="580" MinHeight="260"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#10131B"
+        Foreground="#F3F4F6">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="#F9FAFB"/>
+            <Setter Property="Background" Value="#293244"/>
+            <Setter Property="BorderBrush" Value="#3B465B"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#111722"/>
+            <Setter Property="Foreground" Value="#E5E7EB"/>
+            <Setter Property="BorderBrush" Value="#374151"/>
+            <Setter Property="Padding" Value="9,7"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="設定" FontSize="24" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="1" Text="XIVLauncher 執行檔位置" Foreground="#CBD5E1" Margin="0,20,0,8"/>
+        <TextBox x:Name="LauncherPathTextBox" Grid.Row="2" Height="38" VerticalContentAlignment="Center"/>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Top">
+            <Button Content="自動偵測" Click="DetectButton_Click"/>
+            <Button Content="瀏覽..." Click="BrowseButton_Click"/>
+            <Button Content="開啟資料夾" Click="OpenFolderButton_Click"/>
+        </StackPanel>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="取消" Click="CancelButton_Click"/>
+            <Button Content="儲存" Click="SaveButton_Click" Margin="0" Background="#7256D8"/>
+        </StackPanel>
+    </Grid>
+</Window>
