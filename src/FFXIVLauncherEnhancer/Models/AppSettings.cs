@@ -27,4 +27,10 @@ public sealed class AppSettings
     // Maps the synced XIVLauncher account identity to a Dalamud profile ID; missing/empty means shared.
     public Dictionary<string, string> AccountDalamudProfileIds { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
+
+    // Startup update notifications can be disabled permanently by the user.
+    public bool AutoCheckForUpdates { get; set; } = true;
+
+    // When the user skips one version, only that exact version is suppressed.
+    public string? SkippedUpdateVersion { get; set; }
 }

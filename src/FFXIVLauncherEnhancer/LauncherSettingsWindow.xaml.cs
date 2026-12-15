@@ -20,6 +20,7 @@ public partial class LauncherSettingsWindow : Window
 
     public string? SelectedLauncherPath { get; private set; }
     public bool CloseLauncherAfterGameExit { get; private set; }
+    public bool AutoCheckForUpdates { get; private set; } = true;
     public IReadOnlyList<QuickLinkSetting> BuiltInQuickLinks { get; private set; } = [];
     public IReadOnlyList<QuickLinkSetting> CustomQuickLinks { get; private set; } = [];
 
@@ -30,6 +31,7 @@ public partial class LauncherSettingsWindow : Window
         IEnumerable<QuickLinkSetting>? customQuickLinks,
         Func<Window, Task<LauncherCandidate?>>? installLauncherAsync,
         Func<Window, Task>? checkForUpdatesAsync,
+        bool autoCheckForUpdates = true,
         bool focusQuickLinks = false)
     {
         InitializeComponent();
@@ -37,6 +39,8 @@ public partial class LauncherSettingsWindow : Window
 
         LauncherPathTextBox.Text = currentPath ?? string.Empty;
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
+        AutoCheckForUpdatesCheckBox.IsChecked = autoCheckForUpdates;
+        AutoCheckForUpdates = autoCheckForUpdates;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
 
@@ -62,6 +66,12 @@ public partial class LauncherSettingsWindow : Window
             if (focusQuickLinks)
                 SettingsScrollViewer.ScrollToEnd();
         };
+    }
+
+    public void SetAutoCheckForUpdates(bool enabled)
+    {
+        AutoCheckForUpdates = enabled;
+        AutoCheckForUpdatesCheckBox.IsChecked = enabled;
     }
 
     private async void DetectButton_Click(object sender, RoutedEventArgs e)
@@ -203,6 +213,8 @@ public partial class LauncherSettingsWindow : Window
             "Universalis" => ("Universalis", "https://universalis.app/"),
             "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
             "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+            "HuijiWiki" => ("灰機 Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
+            "FFLogs" => ("FFLogs", "https://www.fflogs.com/"),
             _ => (string.Empty, string.Empty)
         };
 
@@ -224,6 +236,8 @@ public partial class LauncherSettingsWindow : Window
                 "Universalis" => ("Universalis", "https://universalis.app/"),
                 "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
                 "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+            "HuijiWiki" => ("灰機 Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
+            "FFLogs" => ("FFLogs", "https://www.fflogs.com/"),
                 _ => (string.Empty, string.Empty)
             };
 
@@ -358,6 +372,7 @@ public partial class LauncherSettingsWindow : Window
 
         SelectedLauncherPath = path;
         CloseLauncherAfterGameExit = CloseLauncherAfterGameExitCheckBox.IsChecked == true;
+        AutoCheckForUpdates = AutoCheckForUpdatesCheckBox.IsChecked == true;
         BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();
         CustomQuickLinks = _customLinks.Select(x => x.Clone()).ToList();
         DialogResult = true;

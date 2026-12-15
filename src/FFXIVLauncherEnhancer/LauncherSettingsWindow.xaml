@@ -145,8 +145,13 @@
                         <TextBlock Text="更新" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="檢查 FFXIV Launcher Enhancer 是否有新版本。" Foreground="#8994A6"
                                    FontSize="11" Margin="0,5,0,10"/>
+                        <CheckBox x:Name="AutoCheckForUpdatesCheckBox"
+                                  Content="啟動程式時自動檢查更新並提醒我"
+                                  Foreground="#E5E7EB" FontSize="12" Margin="2,0,0,11"/>
                         <Button x:Name="CheckForUpdatesButton" Content="檢查更新" Click="CheckForUpdatesButton_Click"
                                 HorizontalAlignment="Left" Background="#5140A5" Margin="0"/>
+                        <TextBlock Text="選擇「永不提醒」後，可以在這裡重新開啟自動更新通知。"
+                                   Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
                     </StackPanel>
                 </Border>
 
@@ -292,6 +297,8 @@
                                 <ComboBoxItem Content="Universalis（市場價格）" Tag="Universalis"/>
                                 <ComboBoxItem Content="Garland Tools（資料庫）" Tag="GarlandTools"/>
                                 <ComboBoxItem Content="Teamcraft（製作工具）" Tag="Teamcraft"/>
+                                <ComboBoxItem Content="灰機 Wiki（中文資料庫）" Tag="HuijiWiki"/>
+                                <ComboBoxItem Content="FFLogs（戰鬥紀錄分析）" Tag="FFLogs"/>
                             </ComboBox>
                             <TextBox x:Name="NewQuickLinkNameTextBox" Grid.Column="1"
                                      Height="38" VerticalContentAlignment="Center"

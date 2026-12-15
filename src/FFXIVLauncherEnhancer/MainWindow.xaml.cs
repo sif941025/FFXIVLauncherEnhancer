@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Threading;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
@@ -56,6 +57,8 @@ public partial class MainWindow : Window
 
         _settings.CustomQuickLinks ??= [];
         _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
+        if (EnsureBuiltInQuickLinks())
+            SaveSettings();
         _dalamudProfileService.NormalizeSettings(_settings);
         RefreshCustomQuickLinks();
         RefreshDalamudProfileSelector();
@@ -83,11 +86,19 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        // Start the network request immediately while local launcher detection runs.
+        // The prompt itself is shown after startup detection has finished to avoid
+        // competing modal dialogs if XIVLauncher needs user attention.
+        var startupUpdateCheck = CheckForUpdatesInBackgroundAsync();
+
         await DetectLauncherAsync();
         SyncAccountsFromDisk();
         _accountService.StartWatching();
         RefreshAccountSessionStatuses();
-        _ = CheckForUpdatesInBackgroundAsync();
+
+        var startupUpdate = await startupUpdateCheck;
+        if (startupUpdate is not null)
+            await ShowUpdatePromptAsync(this, startupUpdate);
     }
 
     private async Task DetectLauncherAsync()
@@ -259,13 +270,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            StatusTextBlock.Text = $"發現測試版 {update.LatestVersion}，正在下載...";
-            var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"正在下載測試版 {update.LatestVersion}... {value:P0}");
-
-            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
-            StatusTextBlock.Text = "測試版下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
-            _updateService.StartSelfUpdateAndExit(updatePath);
+            await ShowUpdatePromptAsync(this, update);
         }
         catch (Exception ex)
         {
@@ -293,6 +298,7 @@ public partial class MainWindow : Window
             _settings.CustomQuickLinks,
             OfferAndInstallXivLauncherAsync,
             CheckForUpdatesAsync,
+            _settings.AutoCheckForUpdates,
             focusQuickLinks)
         {
             Owner = this
@@ -305,6 +311,7 @@ public partial class MainWindow : Window
         _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
         _settings.BuiltInQuickLinks = window.BuiltInQuickLinks.Select(x => x.Clone()).ToList();
         _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
+        _settings.AutoCheckForUpdates = window.AutoCheckForUpdates;
         SaveSettings();
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
@@ -340,6 +347,23 @@ public partial class MainWindow : Window
     {
         OtpSettingsPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         OtpVisibilityButton.Content = visible ? "隱藏 OTP" : "顯示 OTP";
+    }
+
+    private bool EnsureBuiltInQuickLinks()
+    {
+        _settings.BuiltInQuickLinks ??= [];
+        var changed = false;
+
+        foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
+        {
+            if (_settings.BuiltInQuickLinks.Any(x => string.Equals(x.Id, defaultItem.Id, StringComparison.Ordinal)))
+                continue;
+
+            _settings.BuiltInQuickLinks.Add(defaultItem.Clone());
+            changed = true;
+        }
+
+        return changed;
     }
 
     private void RefreshCustomQuickLinks()
@@ -1040,9 +1064,8 @@ public partial class MainWindow : Window
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
         RefreshDalamudProfileSelector();
-        OtpSecretPasswordBox.Clear();
         SetOtpPanelVisibility(false);
-        SaveOtpButton.IsEnabled = true;
+        AddOtpAccountButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
         RefreshOtpPreview();
         UpdateGameSessionDisplay(_selectedAccount);
@@ -1154,24 +1177,28 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveOtpButton_Click(object sender, RoutedEventArgs e)
+    private void AddOtpAccountButton_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedAccount is null)
             return;
 
+        var account = _selectedAccount;
+        var dialog = new AddOtpAccountDialog(account, _otpSecretStore.HasSecret(account.Id)) { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
         try
         {
-            _otpSecretStore.SaveSecret(_selectedAccount.Id, OtpSecretPasswordBox.Password);
-            OtpSecretPasswordBox.Clear();
-            _selectedAccount.OtpStatus = "已設定 OTP 密鑰";
+            _otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret);
+            account.OtpStatus = "已設定 OTP 密鑰";
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = true;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"已為 {_selectedAccount.UserName} 安全保存 OTP 密鑰。";
+            StatusTextBlock.Text = $"已為 {account.UserName} 保存帳號資訊，OTP 將自動產生。";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法保存 OTP 密鑰",
+            MessageBox.Show(this, ex.Message, "無法保存帳號資訊",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1181,21 +1208,43 @@ public partial class MainWindow : Window
         if (_selectedAccount is null)
             return;
 
+        const ModifierKeys requiredModifiers = ModifierKeys.Control | ModifierKeys.Shift;
+        if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
+        {
+            StatusTextBlock.Text = "防誤觸：必須持續按住 Ctrl + Shift，並在按住期間點擊刪除按鈕。";
+            return;
+        }
+
+        // Snapshot the target so the destructive action stays attached to the
+        // account shown when the user initiated deletion.
+        var account = _selectedAccount;
+        var accountId = account.Id;
+        var accountName = account.UserName;
+
         var answer = MessageBox.Show(this,
-            $"確定要刪除帳號 {_selectedAccount.UserName} 的 OTP 密鑰嗎？",
-            "刪除 OTP 密鑰", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            $"即將永久刪除帳號 {accountName} 的 OTP 密鑰。\n\n此操作不會刪除 XIVLauncher 帳號或密碼。\n\n確定繼續？",
+            "確認刪除 OTP 帳號資訊", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
+        // Re-check after confirmation: Ctrl+Shift must still be held when
+        // the deletion is actually executed.
+        if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
+        {
+            StatusTextBlock.Text = "已取消刪除：執行刪除前必須持續按住 Ctrl + Shift。";
+            return;
+        }
+
         try
         {
-            _otpSecretStore.DeleteSecret(_selectedAccount.Id);
-            _selectedAccount.OtpStatus = _selectedAccount.UseOtp
+            _otpSecretStore.DeleteSecret(accountId);
+            account.OtpStatus = account.UseOtp
                 ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
             AccountsListBox.Items.Refresh();
-            DeleteOtpButton.IsEnabled = false;
+            if (_selectedAccount?.Id == accountId)
+                DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
-            StatusTextBlock.Text = "已刪除該帳號的 OTP 密鑰。";
+            StatusTextBlock.Text = $"已刪除帳號 {accountName} 的 OTP 密鑰。";
         }
         catch (Exception ex)
         {
@@ -1209,12 +1258,11 @@ public partial class MainWindow : Window
         _selectedAccount = null;
         SelectedAccountTextBlock.Text = "請先選擇左側帳號";
         GameSessionTextBlock.Text = "尚未選擇帳號。";
-        OtpSecretPasswordBox.Clear();
         OtpCodeTextBlock.Text = "------";
         OtpCountdownTextBlock.Text = "尚未設定 OTP";
         OtpCountdownProgressBar.Value = 0;
         CopyOtpButton.IsEnabled = false;
-        SaveOtpButton.IsEnabled = false;
+        AddOtpAccountButton.IsEnabled = false;
         DeleteOtpButton.IsEnabled = false;
         LoginSelectedAccountButton.IsEnabled = false;
         RefreshDalamudProfileSelector();
@@ -1255,22 +1303,33 @@ public partial class MainWindow : Window
             OtpCountdownTextBlock.Text = ex.Message;
             OtpCountdownProgressBar.Value = 0;
             CopyOtpButton.IsEnabled = false;
+            DeleteOtpButton.IsEnabled = false;
         }
     }
 
-    private async Task CheckForUpdatesInBackgroundAsync()
+    private async Task<UpdateCheckResult?> CheckForUpdatesInBackgroundAsync()
     {
+        if (!_settings.AutoCheckForUpdates)
+            return null;
+
         try
         {
             var update = await _updateService.CheckForUpdateAsync();
-            if (update.HasUpdate)
-            {
-                StatusTextBlock.Text = $"發現 Enhancer 新版本 v{update.LatestVersion}，請到「設定」執行檢查更新。";
-            }
+            if (!update.HasUpdate)
+                return null;
+
+            if (string.Equals(
+                _settings.SkippedUpdateVersion,
+                update.LatestVersion.ToString(),
+                StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return update;
         }
         catch
         {
-            // Background update checks must never prevent the launcher companion from working.
+            // Network or GitHub failures must never prevent the launcher companion from working.
+            return null;
         }
     }
 
@@ -1289,16 +1348,53 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var answer = MessageBox.Show(
-                owner,
-                $"發現新版本 v{update.LatestVersion}。\n\n目前版本：v{update.CurrentVersion}\n最新版本：v{update.LatestVersion}\n\n要立即下載並安裝更新嗎？",
-                "發現新版本",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information);
+            await ShowUpdatePromptAsync(owner, update);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"更新失敗：{ex.Message}";
+            MessageBox.Show(owner, $"更新失敗，原有版本不受影響。\n\n{ex.Message}",
+                "更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
-            if (answer != MessageBoxResult.Yes)
-                return;
+    private async Task ShowUpdatePromptAsync(Window owner, UpdateCheckResult update)
+    {
+        var dialog = new UpdateAvailableDialog(update) { Owner = owner };
+        dialog.ShowDialog();
 
+        switch (dialog.Choice)
+        {
+            case UpdatePromptChoice.UpdateNow:
+                await DownloadAndInstallUpdateAsync(owner, update);
+                break;
+
+            case UpdatePromptChoice.SkipThisVersion:
+                _settings.SkippedUpdateVersion = update.LatestVersion.ToString();
+                SaveSettings();
+                if (owner is LauncherSettingsWindow skipSettingsWindow)
+                    skipSettingsWindow.SetAutoCheckForUpdates(_settings.AutoCheckForUpdates);
+                StatusTextBlock.Text = $"已略過 v{update.LatestVersion}；有更新版本時仍會再次提醒。";
+                break;
+
+            case UpdatePromptChoice.NeverRemind:
+                _settings.AutoCheckForUpdates = false;
+                SaveSettings();
+                if (owner is LauncherSettingsWindow neverSettingsWindow)
+                    neverSettingsWindow.SetAutoCheckForUpdates(false);
+                StatusTextBlock.Text = "已關閉啟動時的自動更新提醒；仍可到設定手動檢查更新。";
+                break;
+
+            default:
+                StatusTextBlock.Text = $"保留目前版本 v{update.CurrentVersion}。";
+                break;
+        }
+    }
+
+    private async Task DownloadAndInstallUpdateAsync(Window owner, UpdateCheckResult update)
+    {
+        try
+        {
             StatusTextBlock.Text = "正在下載更新...";
             var progress = new Progress<double>(value =>
                 StatusTextBlock.Text = $"正在下載更新... {value:P0}");

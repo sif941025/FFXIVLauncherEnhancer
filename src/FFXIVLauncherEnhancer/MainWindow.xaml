@@ -268,13 +268,46 @@
                                     </Grid>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="OTP Secret Key（Base32）" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
-                            <PasswordBox x:Name="OtpSecretPasswordBox" Height="38" Padding="9,7" Background="#111722" Foreground="#E5E7EB" BorderBrush="#374151"/>
-                            <TextBlock Text="OTP 密鑰為選填。保存密鑰可讓 Enhancer 自動產生並填入驗證碼；若不想保存密鑰，登入時可直接在 XIVLauncher 的 OTP 視窗手動輸入當次驗證碼。" Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,12"/>
-                            <WrapPanel>
-                                <Button x:Name="SaveOtpButton" Content="保存 OTP 密鑰" Click="SaveOtpButton_Click" IsEnabled="False" Background="#5140A5"/>
-                                <Button x:Name="DeleteOtpButton" Content="刪除密鑰" Click="DeleteOtpButton_Click" IsEnabled="False" Margin="0"/>
-                            </WrapPanel>
+                            <Button x:Name="AddOtpAccountButton"
+                                    Content="＋ 新增帳號資訊"
+                                    Click="AddOtpAccountButton_Click"
+                                    HorizontalAlignment="Stretch"
+                                    Height="42"
+                                    Margin="0,0,0,8"
+                                    Background="#5140A5"
+                                    BorderBrush="#8069E8"
+                                    IsEnabled="False"/>
+                            <TextBlock Text="為目前選取的 XIVLauncher 帳號新增或更新 OTP Secret Key。資料會安全儲存在 Windows Credential Manager，不會修改 XIVLauncher 的登入資料。"
+                                       Foreground="#8994A6"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,14"/>
+                            <Border Background="#211922"
+                                    BorderBrush="#65404C"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="11">
+                                <StackPanel>
+                                    <TextBlock Text="已保存的帳號資訊"
+                                               Foreground="#F0C2CC"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"/>
+                                    <TextBlock Text="刪除目前帳號的 OTP 密鑰時，必須按住 Ctrl + Shift 再點擊下方按鈕，避免誤觸。"
+                                               Foreground="#A997A1"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,10"/>
+                                    <Button x:Name="DeleteOtpButton"
+                                            Content="刪除目前帳號資訊（Ctrl + Shift）"
+                                            Click="DeleteOtpButton_Click"
+                                            IsEnabled="False"
+                                            HorizontalAlignment="Stretch"
+                                            Margin="0"
+                                            Padding="12,8"
+                                            Background="#3A252E"
+                                            BorderBrush="#88505E"/>
+                                </StackPanel>
+                            </Border>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
