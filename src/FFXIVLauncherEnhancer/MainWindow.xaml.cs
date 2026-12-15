@@ -239,7 +239,38 @@ public partial class MainWindow : Window
         if (!AppBuildChannel.IsBeta)
             return;
 
-        await CheckForUpdatesAsync(this);
+        BetaUpdateButton.IsEnabled = false;
+        try
+        {
+            StatusTextBlock.Text = "正在檢查最新測試版...";
+            var update = await _updateService.CheckForUpdateAsync();
+            if (!update.HasUpdate)
+            {
+                StatusTextBlock.Text = $"測試版已是最新版本（{update.CurrentVersion}）。";
+                MessageBox.Show(this,
+                    $"目前測試版 {update.CurrentVersion} 已是最新版本。",
+                    "測試版更新", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            StatusTextBlock.Text = $"發現測試版 {update.LatestVersion}，正在下載...";
+            var progress = new Progress<double>(value =>
+                StatusTextBlock.Text = $"正在下載測試版 {update.LatestVersion}... {value:P0}");
+
+            var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
+            StatusTextBlock.Text = "測試版下載完成，SHA-256 驗證成功，正在更新...";
+            _updateService.StartInstallerAndExit(installerPath);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"測試版更新失敗：{ex.Message}";
+            MessageBox.Show(this, $"測試版更新失敗，現有版本不受影響。\n\n{ex.Message}",
+                "測試版更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            BetaUpdateButton.IsEnabled = true;
+        }
     }
 
     private async void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
