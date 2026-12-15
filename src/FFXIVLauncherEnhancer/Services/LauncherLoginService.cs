@@ -79,12 +79,22 @@ public sealed class LauncherLoginService
                     new Uri(endpoint, code), cancellationToken);
                 if (response.IsSuccessStatusCode)
                 {
-                    status?.Report("XIVLauncher 已接收 OTP 驗證碼。");
-                    return true;
-                }
+                    var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+                    using var document = System.Text.Json.JsonDocument.Parse(payload);
+                    if (document.RootElement.TryGetProperty("app", out var appName) &&
+                        string.Equals(appName.GetString(), "XIVLauncher", StringComparison.Ordinal))
+                    {
+                        status?.Report("XIVLauncher 已接收 OTP 驗證碼。");
+                        return true;
+                    }
 
-                lastError = new HttpRequestException(
-                    $"XIVLauncher OTP listener returned HTTP {(int)response.StatusCode}.");
+                    lastError = new InvalidDataException("127.0.0.1:4646 並非 XIVLauncher OTP 服務。");
+                }
+                else
+                {
+                    lastError = new HttpRequestException(
+                        $"XIVLauncher OTP listener returned HTTP {(int)response.StatusCode}.");
+                }
             }
             catch (Exception ex) when (
                 (ex is HttpRequestException or TaskCanceledException) &&
