@@ -249,7 +249,6 @@ public partial class MainWindow : Window
         if (window.ShowDialog() != true)
             return;
 
-        var oldLauncherPath = _settings.LauncherExecutablePath;
         _settings.LauncherExecutablePath = window.SelectedLauncherPath;
         _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
         _settings.LaunchMode = window.SelectedLaunchMode;
@@ -261,8 +260,7 @@ public partial class MainWindow : Window
         var selectedModeLabel = _settings.LaunchMode.ToDisplayName();
         StatusTextBlock.Text = $"設定已儲存。啟動模式：{selectedModeLabel}。";
 
-        if (!string.Equals(oldLauncherPath, _settings.LauncherExecutablePath, StringComparison.OrdinalIgnoreCase))
-            await DetectLauncherAsync();
+        await DetectLauncherAsync();
     }
 
     private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
