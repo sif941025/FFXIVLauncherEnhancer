@@ -257,9 +257,9 @@ public partial class MainWindow : Window
             var progress = new Progress<double>(value =>
                 StatusTextBlock.Text = $"正在下載測試版 {update.LatestVersion}... {value:P0}");
 
-            var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
-            StatusTextBlock.Text = "測試版下載完成，SHA-256 驗證成功，正在更新...";
-            _updateService.StartInstallerAndExit(installerPath);
+            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
+            StatusTextBlock.Text = "測試版下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
+            _updateService.StartSelfUpdateAndExit(updatePath);
         }
         catch (Exception ex)
         {
