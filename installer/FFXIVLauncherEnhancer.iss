@@ -6,6 +6,7 @@
 #define MyAppExeName "FFXIVLauncherEnhancer.exe"
 
 [Setup]
+SetupIconFile=..\src\FFXIVLauncherEnhancer\Assets\FFXIVLauncherEnhancer.ico
 AppId={{C6F2B9B7-4D4A-4D2B-9D36-4D7F4B1B0A11}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
