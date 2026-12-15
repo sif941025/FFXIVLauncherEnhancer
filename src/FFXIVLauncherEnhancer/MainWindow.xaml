@@ -81,23 +81,10 @@
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"/>
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="38"/>
-                                </Grid.ColumnDefinitions>
-                                <ContentPresenter x:Name="SelectionPresenter"
-                                                  Grid.Column="0"
-                                                  Margin="{TemplateBinding Padding}"
-                                                  IsHitTestVisible="False"
-                                                  Content="{TemplateBinding SelectionBoxItem}"
-                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                                  ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
-                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  RecognizesAccessKey="True"
-                                                  TextElement.Foreground="#F3F4F6"/>
+                                <!-- The toggle covers the entire ComboBox, not only the arrow hit target. -->
                                 <ToggleButton x:Name="DropDownToggle"
-                                              Grid.Column="1"
+                                              Grid.ColumnSpan="2"
+                                              Panel.ZIndex="0"
                                               Focusable="False"
                                               ClickMode="Press"
                                               Background="Transparent"
@@ -111,13 +98,27 @@
                                                           Fill="#F3F4F6"
                                                           Width="9" Height="5"
                                                           Stretch="Fill"
-                                                          HorizontalAlignment="Center"
-                                                          VerticalAlignment="Center"/>
+                                                          HorizontalAlignment="Right"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,14,0"
+                                                          IsHitTestVisible="False"/>
                                                 </Grid>
                                             </Border>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
                                 </ToggleButton>
+                                <ContentPresenter x:Name="SelectionPresenter"
+                                                  Grid.ColumnSpan="2"
+                                                  Panel.ZIndex="1"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  IsHitTestVisible="False"
+                                                  Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  RecognizesAccessKey="True"
+                                                  TextElement.Foreground="#F3F4F6"/>
                             </Grid>
                             <Popup x:Name="PART_Popup"
                                    Placement="Bottom"
@@ -222,7 +223,12 @@
                             <Border Background="#111722" BorderBrush="#34425B" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,12">
                                 <TextBlock x:Name="GameSessionTextBlock" Text="尚未追蹤此帳號啟動的遊戲程序。" Foreground="#9BA8BC" FontSize="11" TextWrapping="Wrap"/>
                             </Border>
-                            <Border Background="#111722" BorderBrush="#5140A5" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                            <Button x:Name="OtpVisibilityButton" Content="顯示 OTP" Click="OtpVisibilityButton_Click"
+                                    HorizontalAlignment="Stretch" Margin="0,0,0,10" Padding="12,9"
+                                    Background="#252D3C" BorderBrush="#5140A5"/>
+                            <Border x:Name="OtpPanelBorder" Background="#111722" BorderBrush="#5140A5"
+                                    BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12"
+                                    Visibility="Collapsed">
                                 <StackPanel>
                                     <TextBlock Text="一次性驗證碼" Foreground="#AAB4C4" FontSize="12" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="36" FontWeight="Bold" Margin="0,5,0,2" HorizontalAlignment="Center"/>
@@ -250,41 +256,38 @@
             </Grid>
         </Grid>
 
-        <Border Grid.Row="2" Margin="0,18,0,0" Padding="16" Background="#191F2B" BorderBrush="#34425B" BorderThickness="1" CornerRadius="12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.05*"/>
-                    <ColumnDefinition Width="1.35*"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-                    <TextBlock Text="啟動模式" Foreground="#AAB4C4" FontSize="12" Margin="0,0,0,7"/>
-                    <ComboBox x:Name="LaunchModeComboBox" Style="{StaticResource LaunchModeComboBoxStyle}"
-                              Height="50" SelectedValuePath="Tag"
-                              SelectionChanged="LaunchModeComboBox_SelectionChanged">
-                        <ComboBoxItem Style="{StaticResource LaunchModeComboBoxItemStyle}" Content="一般模式（載入 Dalamud）" Tag="Normal"/>
-                        <ComboBoxItem Style="{StaticResource LaunchModeComboBoxItemStyle}" Content="啟動時停用 Dalamud" Tag="WithoutDalamud"/>
-                        <ComboBoxItem Style="{StaticResource LaunchModeComboBoxItemStyle}" Content="啟動時停用所有外掛程式" Tag="WithoutAllPlugins"/>
-                    </ComboBox>
-                    <TextBlock Text="模式會套用到這次啟動，不會改動 XIVLauncher 的永久設定。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,7,0,0"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Button x:Name="LoginSelectedAccountButton" Content="啟動遊戲" FontSize="20" FontWeight="SemiBold"
-                            Height="68" Margin="0" Background="#7256D8" BorderBrush="#8069E8"
-                            Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
-                    <TextBlock x:Name="RestartPromptTextBlock" Visibility="Collapsed" Foreground="#F5C86B"
-                               FontSize="11" TextWrapping="Wrap" Margin="2,7,2,0"/>
-                </StackPanel>
-            </Grid>
+        <Border Grid.Row="2" Margin="0,18,0,0" Padding="12,12" Background="#191F2B" BorderBrush="#34425B" BorderThickness="1" CornerRadius="12">
+            <WrapPanel VerticalAlignment="Center">
+                <Button x:Name="MogStationButton" Content="Mog Station（莫古站）"
+                        Click="MogStationButton_Click" Padding="13,10"/>
+                <Button x:Name="CrystalStoreButton" Content="水晶商城"
+                        Click="CrystalStoreButton_Click" Padding="13,10"/>
+                <Button x:Name="OpenXivLauncherButton" Content="開啟 XIVLauncher（不登入）"
+                        Click="OpenXivLauncherButton_Click" Padding="13,10"/>
+                <ItemsControl x:Name="CustomQuickLinksItemsControl" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Name}" Tag="{Binding Url}"
+                                    Click="CustomQuickLinkButton_Click" Padding="13,10"
+                                    ToolTip="{Binding Url}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="AddQuickLinkButton" Content="＋" Width="42" Height="38"
+                        FontSize="21" FontWeight="SemiBold" Padding="0"
+                        Background="Transparent" BorderBrush="#8069E8" BorderThickness="1"
+                        Click="AddQuickLinkButton_Click" ToolTip="新增自訂網站"/>
+            </WrapPanel>
         </Border>
 
         <Border Grid.Row="3" Margin="0,14,0,0" Padding="12,10" Background="#191F2B" CornerRadius="8">
-            <DockPanel>
-                <TextBlock x:Name="StatusTextBlock" Text="正在檢查 XIVLauncher..." FontSize="12" Foreground="#AAB4C4" TextWrapping="Wrap"/>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="UpdateButton" Content="檢查更新" Click="UpdateButton_Click" Margin="0,0,8,0" Padding="10,6"/>
-                    <Button Content="官方下載頁" Click="OfficialDownloadButton_Click" Margin="0" Padding="10,6"/>
-                </StackPanel>
-            </DockPanel>
+            <TextBlock x:Name="StatusTextBlock" Text="正在檢查 XIVLauncher..." FontSize="12"
+                       Foreground="#AAB4C4" TextWrapping="Wrap"/>
         </Border>
     </Grid>
 </Window>
