@@ -66,14 +66,14 @@ public partial class LauncherSettingsWindow : Window
         _installBetaAsync = installBetaAsync;
         _rollbackStableAsync = rollbackStableAsync;
 
-        var configuredBuiltIns = builtInQuickLinks?.ToList() ?? QuickLinkSetting.CreateBuiltInDefaults();
+        // Built-in shortcuts are retired from the UI. Keep their settings disabled
+        // so only shortcuts explicitly added in the unified list appear on the main screen.
         foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
         {
-            var existing = configuredBuiltIns.FirstOrDefault(x => x.Id == defaultItem.Id);
-            _builtInLinks.Add(existing?.Clone() ?? defaultItem);
+            var retired = defaultItem.Clone();
+            retired.UrlMode = "Disabled";
+            _builtInLinks.Add(retired);
         }
-
-        BuiltInLinksListBox.ItemsSource = _builtInLinks;
 
         if (customQuickLinks is not null)
         {
@@ -284,6 +284,8 @@ public partial class LauncherSettingsWindow : Window
 
         var recommendation = preset switch
         {
+            "MogStation" => ("Mog Station", "https://www.mogstation.com"),
+            "CrystalStore" => ("FFXIV Online Store", "https://store.finalfantasyxiv.com/ffxivstore/en-gb/"),
             "Lodestone" => ("The Lodestone", "https://na.finalfantasyxiv.com/lodestone/"),
             "Universalis" => ("Universalis", "https://universalis.app/"),
             "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
@@ -307,6 +309,8 @@ public partial class LauncherSettingsWindow : Window
         {
             var recommendation = preset switch
             {
+                "MogStation" => ("Mog Station", "https://www.mogstation.com"),
+                "CrystalStore" => ("FFXIV Online Store", "https://store.finalfantasyxiv.com/ffxivstore/en-gb/"),
                 "Lodestone" => ("The Lodestone", "https://na.finalfantasyxiv.com/lodestone/"),
                 "Universalis" => ("Universalis", "https://universalis.app/"),
                 "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
