@@ -47,6 +47,10 @@ Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另存 
 
 XIVLauncher.exe 的自動偵測、手動選擇與資料夾位置，以及遊戲結束後自動關閉該次啟動器的選項，已收納於主畫面的「設定」視窗，日常使用不會占用主畫面空間。
 
+若啟動時找不到 XIVLauncher，Enhancer 會詢問是否從官方 `goatcorp/FFXIVQuickLauncher` GitHub Releases 安裝最新穩定版。下載前會顯示版本與檔案大小；安裝檔必須符合官方資產網址與 GitHub 公布的 SHA-256，驗證通過才會開啟官方安裝精靈。使用者取消或安裝失敗時，仍可手動指定執行檔。
+
+啟動模式下拉選單使用完整的深色 ControlTemplate，收合時的選取文字與展開清單都固定使用高對比文字色，不依賴 Windows 的預設 ComboBox 樣式。
+
 啟動模式下拉選單使用明確的深色項目模板，確保選取文字、下拉清單與滑過狀態都有足夠對比。
 
 ## 系統需求
