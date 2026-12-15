@@ -36,7 +36,7 @@ public sealed class XivLauncherAccountService : IDisposable
             return records
                 .Where(x => !string.IsNullOrWhiteSpace(x.UserName))
                 .Select(x => new XivLauncherAccount(
-                    x.UserName!,
+                    x.UserName!.ToLowerInvariant(),
                     x.SavePassword,
                     x.UseOtp,
                     x.UseSteamServiceAccount,
