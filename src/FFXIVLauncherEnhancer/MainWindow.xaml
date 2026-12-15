@@ -223,6 +223,22 @@
                             <Border Background="#111722" BorderBrush="#34425B" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,12">
                                 <TextBlock x:Name="GameSessionTextBlock" Text="尚未追蹤此帳號啟動的遊戲程序。" Foreground="#9BA8BC" FontSize="11" TextWrapping="Wrap"/>
                             </Border>
+                            <TextBlock Text="Dalamud 插件設定檔" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="DalamudProfileComboBox" Grid.Column="0" Height="40"
+                                          DisplayMemberPath="Name" SelectedValuePath="Id"
+                                          SelectionChanged="DalamudProfileComboBox_SelectionChanged"/>
+                                <Button Grid.Column="1" Content="管理..." Click="ManageDalamudProfilesButton_Click"
+                                        Margin="8,0,0,0" Padding="12,7"/>
+                            </Grid>
+                            <TextBlock x:Name="DalamudProfileHintTextBlock"
+                                       Text="共用設定會沿用 XIVLauncher 目前的插件與設定。"
+                                       Foreground="#8994A6" FontSize="10" TextWrapping="Wrap"
+                                       Margin="0,0,0,12"/>
                             <Button x:Name="OtpVisibilityButton" Content="顯示 OTP" Click="OtpVisibilityButton_Click"
                                     HorizontalAlignment="Stretch" Margin="0,0,0,10" Padding="12,9"
                                     Background="#252D3C" BorderBrush="#5140A5"/>
