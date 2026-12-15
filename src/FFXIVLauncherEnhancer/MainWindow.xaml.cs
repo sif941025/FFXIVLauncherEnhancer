@@ -43,6 +43,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        Title = AppBuildChannel.DisplayName;
+        BetaUpdateButton.Visibility = AppBuildChannel.IsBeta ? Visibility.Visible : Visibility.Collapsed;
+
         _settings = _settingsStore.Load();
         AccountsListBox.ItemsSource = _accounts;
 
@@ -229,6 +232,14 @@ public partial class MainWindow : Window
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         await OpenSettingsAsync(focusQuickLinks: false);
+    }
+
+    private async void BetaUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!AppBuildChannel.IsBeta)
+            return;
+
+        await CheckForUpdatesAsync(this);
     }
 
     private async void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
