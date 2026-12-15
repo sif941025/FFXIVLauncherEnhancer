@@ -263,7 +263,6 @@ public partial class MainWindow : Window
     }
 
     private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
-
     private void OtpVisibilityButton_Click(object sender, RoutedEventArgs e)
     {
         var show = OtpPanelBorder.Visibility != Visibility.Visible;
