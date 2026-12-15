@@ -1,0 +1,130 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http;
+
+namespace FFXIVLauncherEnhancer.Services;
+
+/// <summary>
+/// Starts the installed XIVLauncher with its native account-selection and
+/// autologin command-line options, then supplies TOTP through XL's localhost OTP listener.
+/// </summary>
+public sealed class LauncherLoginService
+{
+    private static readonly HttpClient Http = new()
+    {
+        Timeout = TimeSpan.FromSeconds(2)
+    };
+
+    public bool IsLauncherRunning()
+    {
+        foreach (var process in Process.GetProcessesByName("XIVLauncher"))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (!process.HasExited)
+                        return true;
+                }
+                catch
+                {
+                    // Ignore processes that exit while being inspected.
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public Process StartSelectedAccount(string executablePath, XivLauncherAccount account)
+    {
+        if (!File.Exists(executablePath))
+            throw new FileNotFoundException("找不到 XIVLauncher.exe。", executablePath);
+
+        var workingDirectory = Path.GetDirectoryName(executablePath)
+            ?? Environment.CurrentDirectory;
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = executablePath,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = true,
+            Arguments = $"--account=\"{account.Id}\"" +
+                        (account.SavePassword ? " --autologin" : string.Empty)
+        };
+
+        return Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Windows 無法啟動 XIVLauncher。");
+    }
+
+    public async Task<bool> SendOtpWhenPromptIsReadyAsync(
+        string secret,
+        TimeSpan timeout,
+        IProgress<string>? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var endpoint = new Uri("http://127.0.0.1:4646/ffxivlauncher/");
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        Exception? lastError = null;
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Generate at send time so a code that expires during launcher startup is never reused.
+            var code = TotpGenerator.Generate(secret);
+            try
+            {
+                using var response = await Http.GetAsync(
+                    new Uri(endpoint, code), cancellationToken);
+                if (response.IsSuccessStatusCode)
+                {
+                    status?.Report("XIVLauncher 已接收 OTP 驗證碼。");
+                    return true;
+                }
+
+                lastError = new HttpRequestException(
+                    $"XIVLauncher OTP listener returned HTTP {(int)response.StatusCode}.");
+            }
+            catch (Exception ex) when (
+                ex is HttpRequestException or TaskCanceledException &&
+                !cancellationToken.IsCancellationRequested)
+            {
+                lastError = ex;
+            }
+
+            status?.Report("等待 XIVLauncher 顯示 OTP 輸入視窗...");
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+
+        status?.Report(lastError is null
+            ? "等待 OTP 輸入視窗逾時。"
+            : $"無法連線至 XIVLauncher OTP 介面：{lastError.Message}");
+        return false;
+    }
+}
+
+/// <summary>
+/// Reads, but never changes, XIVLauncher's own OTP HTTP listener setting.
+/// </summary>
+public sealed class XivLauncherSettingsReader
+{
+    private readonly string _settingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "XIVLauncher", "launcher.json");
+
+    public bool IsOtpServerEnabled()
+    {
+        if (!File.Exists(_settingsPath))
+            return false;
+
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_settingsPath));
+        foreach (var property in document.RootElement.EnumerateObject())
+        {
+            if (string.Equals(property.Name, "OtpServerEnabled", StringComparison.OrdinalIgnoreCase))
+                return property.Value.ValueKind == System.Text.Json.JsonValueKind.True;
+        }
+
+        return false;
+    }
+}
