@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Windows;
 
 namespace FFXIVLauncherEnhancer;
@@ -25,7 +26,17 @@ public partial class UpdateAvailableDialog : Window
         var notes = update.ReleaseNotes?.Trim();
         ReleaseNotesTextBox.Text = string.IsNullOrWhiteSpace(notes)
             ? "這個版本尚未提供更新內容。"
-            : notes;
+            : FormatReleaseNotes(notes);
+    }
+
+    private static string FormatReleaseNotes(string notes)
+    {
+        var formatted = Regex.Replace(notes, @"(?m)^#{1,6}\\s*", string.Empty);
+        formatted = Regex.Replace(formatted, @"(?m)^\\s*[-*]\\s+", "• ");
+        formatted = Regex.Replace(formatted, @"\\*\\*(.*?)\\*\\*", "$1");
+        formatted = Regex.Replace(formatted, @"`([^`]+)`", "$1");
+        formatted = Regex.Replace(formatted, @"\\[([^\\]]+)\\]\\([^)]+\\)", "$1");
+        return formatted.Trim();
     }
 
     private void UpdateNowButton_Click(object sender, RoutedEventArgs e) =>
