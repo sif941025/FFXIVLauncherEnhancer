@@ -33,14 +33,17 @@ public sealed class LauncherStarter
         return false;
     }
 
+    /// <summary>
+    /// Always issues a new Windows process-start request, even if another
+    /// XIVLauncher process is already present. XIVLauncher's own single-instance
+    /// behavior remains outside the Enhancer's control.
+    /// </summary>
     public LauncherStartResult Start(string executablePath)
     {
-        if (IsRunning())
-            return new LauncherStartResult(AlreadyRunning: true);
-
         if (!File.Exists(executablePath))
             throw new FileNotFoundException("找不到 XIVLauncher.exe。", executablePath);
 
+        var existingProcessDetected = IsRunning();
         var workingDirectory = Path.GetDirectoryName(executablePath)
             ?? Environment.CurrentDirectory;
 
@@ -53,11 +56,15 @@ public sealed class LauncherStarter
 
         var process = Process.Start(startInfo);
         if (process is null)
-            throw new InvalidOperationException("Windows 未能啟動 XIVLauncher。");
+            throw new InvalidOperationException("Windows 未能送出 XIVLauncher 啟動要求。");
 
         process.Dispose();
-        return new LauncherStartResult(AlreadyRunning: false);
+        return new LauncherStartResult(
+            LaunchRequestIssued: true,
+            ExistingProcessDetected: existingProcessDetected);
     }
 }
 
-public sealed record LauncherStartResult(bool AlreadyRunning);
+public sealed record LauncherStartResult(
+    bool LaunchRequestIssued,
+    bool ExistingProcessDetected);
