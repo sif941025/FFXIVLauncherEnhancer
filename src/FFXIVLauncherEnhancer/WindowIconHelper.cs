@@ -16,8 +16,8 @@ internal static class WindowIconHelper
     private static extern uint ExtractIconEx(
         string lpszFile,
         int nIconIndex,
-        nint[]? phiconLarge,
-        nint[]? phiconSmall,
+        [Out] nint[]? phiconLarge,
+        [Out] nint[]? phiconSmall,
         uint nIcons);
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -26,8 +26,8 @@ internal static class WindowIconHelper
 
     public static void TryApply(Window window)
     {
-        nint[] largeIcons = [nint.Zero];
-        nint[] smallIcons = [nint.Zero];
+        nint[] largeIcons = new[] { nint.Zero };
+        nint[] smallIcons = new[] { nint.Zero };
 
         try
         {
