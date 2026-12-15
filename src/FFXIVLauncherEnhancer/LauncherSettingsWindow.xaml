@@ -166,7 +166,7 @@
                                            Foreground="#E5E7EB" FontSize="12" Margin="2,10,0,0"
                                            Checked="BetaChannelCheckBox_Changed"
                                            Unchecked="BetaChannelCheckBox_Changed"/>
-                                 <TextBlock Text="安裝測試版前，會先備份 Enhancer 的Settings、隔離插件Profile與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"
+                                 <TextBlock Text="安裝測試版前，會先備份 Enhancer 的Settings、隔離Plugin Profile與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="22,6,0,10"/>
                                  <Button x:Name="InstallBetaButton" Content="Back Up Data & Install Latest Beta"
@@ -185,7 +185,7 @@
                                             Text="No valid Stable backup was found."
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,7,0,10"/>
-                                 <TextBlock Text="執行後會還原切換測試版前的 Stable Settings與插件Profile，再啟動正式版。測試版資料會留在獨立資料夾，不會混入正式版。"
+                                 <TextBlock Text="執行後會還原切換測試版前的 Stable Settings與Plugin Profile，再啟動正式版。測試版資料會留在獨立資料夾，不會混入正式版。"
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,0,0,10"/>
                                  <Button x:Name="RollbackToStableButton"
@@ -352,7 +352,7 @@
                         <TextBox x:Name="NewQuickLinkUrlTextBox" Height="38" VerticalContentAlignment="Center"
                                  Margin="0,8,0,0" ToolTip="Custom Shortcut URL (https://...)"/>
 
-                        <TextBlock Text="只接受 http:// 或 https:// 網址；Custom Shortcut保存在本機Profile。"
+                        <TextBlock Text="Only http:// and https:// URLs are accepted. Custom shortcuts are saved locally."
                                    Foreground="#8994A6" FontSize="10" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
