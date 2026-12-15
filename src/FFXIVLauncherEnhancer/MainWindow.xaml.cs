@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _restartConfirmTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     private readonly HashSet<string> _pendingTrackingAccounts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (int ProcessId, DateTime StartUtc, string ExecutablePath)> _pendingLaunchProcesses = new(StringComparer.OrdinalIgnoreCase);
     private AppSettings _settings;
     private LauncherCandidate? _selectedCandidate;
     private XivLauncherAccount? _selectedAccount;
@@ -457,8 +458,23 @@ public partial class MainWindow : Window
 
         if (_pendingTrackingAccounts.Contains(account.Id))
         {
-            StatusTextBlock.Text = $"帳號 {account.UserName} 的登入流程仍在進行，正在等待遊戲程序建立。";
-            return;
+            if (_pendingLaunchProcesses.TryGetValue(account.Id, out var pending) &&
+                !GameSessionTracker.IsExpectedLauncherProcessRunning(
+                    pending.ProcessId, pending.StartUtc, pending.ExecutablePath))
+            {
+                // The user may close XIVLauncher while OTP is pending. Do not
+                // leave this account locked in a phantom "login in progress" state.
+                _pendingTrackingAccounts.Remove(account.Id);
+            _pendingLaunchProcesses.Remove(account.Id);
+                _pendingLaunchProcesses.Remove(account.Id);
+                StatusTextBlock.Text = "偵測到先前的 XIVLauncher 已關閉，已解除等待狀態，準備重新啟動...";
+                RefreshAccountSessionStatuses();
+            }
+            else
+            {
+                StatusTextBlock.Text = $"帳號 {account.UserName} 的登入流程仍在進行，正在等待遊戲程序建立。";
+                return;
+            }
         }
 
         await LaunchAccountAsync(account, candidate, launchMode);
@@ -568,6 +584,7 @@ public partial class MainWindow : Window
             var launcherStartUtc = launcherProcess.StartTime.ToUniversalTime();
 
             _pendingTrackingAccounts.Add(account.Id);
+            _pendingLaunchProcesses[account.Id] = (launcherProcessId, launcherStartUtc, candidate.ExecutablePath);
 
             if (manualPasswordRequired)
             {
