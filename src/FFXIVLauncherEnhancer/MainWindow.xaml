@@ -148,9 +148,13 @@
                     </ComboBox>
                     <TextBlock Text="模式會套用到這次啟動，不會改動 XIVLauncher 的永久設定。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,7,0,0"/>
                 </StackPanel>
-                <Button x:Name="LoginSelectedAccountButton" Grid.Column="1" Content="啟動遊戲" FontSize="20" FontWeight="SemiBold"
-                        Height="68" Margin="0" Background="#7256D8" BorderBrush="#8069E8"
-                        Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <Button x:Name="LoginSelectedAccountButton" Content="啟動遊戲" FontSize="20" FontWeight="SemiBold"
+                            Height="68" Margin="0" Background="#7256D8" BorderBrush="#8069E8"
+                            Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+                    <TextBlock x:Name="RestartPromptTextBlock" Visibility="Collapsed" Foreground="#F5C86B"
+                               FontSize="11" TextWrapping="Wrap" Margin="2,7,2,0"/>
+                </StackPanel>
             </Grid>
         </Border>
 
