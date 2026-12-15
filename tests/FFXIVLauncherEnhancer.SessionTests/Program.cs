@@ -158,6 +158,6 @@ static int RunDalamudProfileTests()
         }
     }
 
-    Console.WriteLine($"{9 - failures}/{9} profile tests passed.");
+    Console.WriteLine($"{12 - failures}/{12} profile tests passed.");
     return failures;
 }
