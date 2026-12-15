@@ -279,7 +279,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = $"Beta update failed: {ex.Message}";
             MessageBox.Show(this, $"Beta update failed. Your current version has not been changed.\n\n{ex.Message}",
-                "Beta Update失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Beta Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -874,8 +874,8 @@ public partial class MainWindow : Window
                 }
 
                 StatusTextBlock.Text = usesIsolatedProfile
-                    ? "Opened " + account.UserName + "，並預先選擇「停用 Dalamud".請輸入密碼後登入；遊戲啟動後 Enhancer 會載入「" + profile!.Name + ""."
-                    : "Opened " + account.UserName + "" and prepared "" + launcherUiMode.ToDisplayName() + "".請在 XIVLauncher 手動輸入密碼並登入。";
+                    ? "Opened " + account.UserName + " with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"" + profile!.Name + "\" after the game starts."
+                    : "Opened " + account.UserName + " and prepared \"" + launcherUiMode.ToDisplayName() + "\". Enter your password and log in through XIVLauncher."; 
 
                 StartGameSessionTracking(
                     account, launchMode, launcherProcessId, launcherStartUtc,
@@ -1284,13 +1284,13 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(profileId))
         {
             DalamudProfileHintTextBlock.Text =
-                "Shared settings：沿用 XIVLauncher 目前的插件、設定與共用資料夾。";
+                "Shared settings: use XIVLaunchers current plugins, settings, and shared folders."; 
             return;
         }
 
         var profile = _dalamudProfileService.FindProfile(_settings, profileId);
         DalamudProfileHintTextBlock.Text = profile is null
-            ? "找不到這個Profile，已回退至Shared settings。"
+            ? "This profile could not be found. Reverted to shared settings."
             : "Isolated environment: " + profile.Name +
               ". During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.";
     }
@@ -1524,8 +1524,8 @@ public partial class MainWindow : Window
 
             if (!update.HasUpdate)
             {
-                StatusTextBlock.Text = $"目前已Yes最新版本（v{update.CurrentVersion}.";
-                MessageBox.Show(owner, $"目前版本 v{update.CurrentVersion} is up to date.",
+                StatusTextBlock.Text = $"You are up to date (v{update.CurrentVersion}).";
+                MessageBox.Show(owner, $"Version v{update.CurrentVersion} is up to date.",
                     "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -1536,7 +1536,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = $"Update failed: {ex.Message}";
             MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
-                "更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -1564,7 +1564,7 @@ public partial class MainWindow : Window
                 SaveSettings();
                 if (owner is LauncherSettingsWindow neverSettingsWindow)
                     neverSettingsWindow.SetAutoCheckForUpdates(false);
-                StatusTextBlock.Text = "已關閉啟動時的自動更新提醒；仍可到設定手動Check for updates。";
+                StatusTextBlock.Text = "Automatic update notifications at startup have been disabled. You can still check for updates manually in Settings."; 
                 break;
 
             default:
@@ -1595,7 +1595,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = $"Update failed: {ex.Message}";
             MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
-                "更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
