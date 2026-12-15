@@ -142,20 +142,6 @@
 
                 <Border Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
                     <StackPanel>
-                        <TextBlock Text="遊戲啟動模式" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                        <TextBlock Text="這個設定只套用於 Enhancer 下一次啟動，不會修改 XIVLauncher 的永久設定。"
-                                   Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                        <ComboBox x:Name="LaunchModeComboBox" Style="{StaticResource SettingsLaunchModeComboStyle}"
-                                  Height="48" SelectedValuePath="Tag">
-                            <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="一般模式（載入 Dalamud）" Tag="Normal"/>
-                            <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="啟動時停用 Dalamud" Tag="WithoutDalamud"/>
-                            <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="啟動時停用所有外掛程式" Tag="WithoutAllPlugins"/>
-                        </ComboBox>
-                    </StackPanel>
-                </Border>
-
-                <Border Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
-                    <StackPanel>
                         <TextBlock Text="更新" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="檢查 FFXIV Launcher Enhancer 是否有新版本。" Foreground="#8994A6"
                                    FontSize="11" Margin="0,5,0,10"/>
