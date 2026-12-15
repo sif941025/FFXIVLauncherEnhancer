@@ -7,6 +7,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/LaunchMode.cs" Link="Models/LaunchMode.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Models/QuickLinkSetting.cs" Link="Models/QuickLinkSetting.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Models/DalamudProfile.cs" Link="Models/DalamudProfile.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Models/AppSettings.cs" Link="Models/AppSettings.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs" Link="Services/GameSessionTracker.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
   </ItemGroup>
 </Project>
