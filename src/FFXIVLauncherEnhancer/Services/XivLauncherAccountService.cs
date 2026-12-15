@@ -118,4 +118,5 @@ public sealed record XivLauncherAccount(
         !string.IsNullOrWhiteSpace(CharacterName) && !string.IsNullOrWhiteSpace(CharacterWorld)
             ? $"{CharacterName} @ {CharacterWorld}"
             : UserName;
+    public string OtpStatus { get; set; } = "尚未檢查 OTP 狀態";
 }
