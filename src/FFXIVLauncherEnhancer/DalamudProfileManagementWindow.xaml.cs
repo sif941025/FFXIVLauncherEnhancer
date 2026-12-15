@@ -68,8 +68,8 @@ public partial class DalamudProfileManagementWindow : Window
         ProfileDescriptionTextBox.Text = profile.Description;
         var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
         ProfileUsageTextBlock.Text = assignedCount == 0
-            ? "目前沒有Account使用這個設定檔。"
-            : $"目前有 {assignedCount} 個Account使用這個設定檔。";
+            ? "No accounts are using this profile."
+            : $"{assignedCount} account(s) are using this profile.";
     }
 
     private void ShowCreatePanelButton_Click(object sender, RoutedEventArgs e)
@@ -90,7 +90,7 @@ public partial class DalamudProfileManagementWindow : Window
     {
         var sources = new List<ProfileSourceOption>
         {
-            new(BlankSourceId, "完全空白（不複製任何插件或設定）"),
+            new(BlankSourceId, "Completely blank (do not copy any plugins or settings)"),
             new(SharedSourceId, DalamudProfileService.SharedProfileName)
         };
 
@@ -109,8 +109,8 @@ public partial class DalamudProfileManagementWindow : Window
             var sourceId = CopySourceComboBox.SelectedValue?.ToString();
             if (string.IsNullOrWhiteSpace(sourceId))
             {
-                MessageBox.Show(this, "請選擇空白設定檔或要複製的來源。",
-                    "無法Create Profile", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, "Select a blank profile or a source profile to copy.",
+                    "Unable to Create Profile", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -124,8 +124,8 @@ public partial class DalamudProfileManagementWindow : Window
             if (copyFromId is not null && DalamudProfileService.IsAnyGameRunning())
             {
                 MessageBox.Show(this,
-                    "複製設定檔前，Close all FFXIV game processes first.這樣才能確保插件清單與設定檔案完整。",
-                    "目前有遊戲正在執行", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "Close all FFXIV game processes before copying a profile. This ensures the plugin list and profile files are complete.",
+                    "A game is currently running", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -142,7 +142,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法Create Profile",
+            MessageBox.Show(this, ex.Message, "Unable to Create Profile",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -176,16 +176,16 @@ public partial class DalamudProfileManagementWindow : Window
             ProfilesListBox.Items.Refresh();
             var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
             ProfileUsageTextBlock.Text = assignedCount == 0
-                ? "目前沒有Account使用這個設定檔。"
-                : $"目前有 {assignedCount} 個Account使用這個設定檔。";
+                ? "No accounts are using this profile."
+                : $"{assignedCount} account(s) are using this profile.";
 
             RefreshSourceOptions();
-            MessageBox.Show(this, "設定檔名稱與描述已更新。",
-                "已儲存", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, "The profile name and description have been updated.",
+                "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Save設定檔",
+            MessageBox.Show(this, ex.Message, "Unable to Save Profile",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -201,7 +201,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法開啟設定檔資料夾",
+            MessageBox.Show(this, ex.Message, "Unable to Open Profile Folder",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -214,17 +214,17 @@ public partial class DalamudProfileManagementWindow : Window
         if (DalamudProfileService.IsAnyGameRunning())
         {
             MessageBox.Show(this,
-                "為避免遊戲仍在讀寫插件資料，請先關閉所有 FFXIV 遊戲程序，再Delete Profile。",
-                "目前有遊戲正在執行", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "To prevent changes while the game is reading or writing plugin data, close all FFXIV game processes before deleting the profile.",
+                "A game is currently running", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
         var answer = MessageBox.Show(this,
-            $"確定要刪除「{profile.Name}」嗎？\n\n" +
-            $"目前有 {assignedCount} 個Account使用它。刪除後，這些Account會自動改回「{DalamudProfileService.SharedProfileName}」。\n\n" +
-            "資料夾會移入 Enhancer 的 .trash，不會立刻永久刪除。",
-            "刪除 Dalamud 設定檔", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            $"Are you sure you want to delete "{profile.Name}"?\n\n" +
+            $"{assignedCount} account(s) are using this profile. They will automatically be switched back to "{DalamudProfileService.SharedProfileName}" after deletion.\n\n" +
+            "The folder will be moved to Enhancer's .trash folder and will not be permanently deleted immediately.",
+            "Delete Dalamud Profile", MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
         if (answer != MessageBoxResult.Yes)
             return;
@@ -252,8 +252,8 @@ public partial class DalamudProfileManagementWindow : Window
         if (_pendingDeleteIds.Count > 0 && DalamudProfileService.IsAnyGameRunning())
         {
             MessageBox.Show(this,
-                "目前仍有 FFXIV 遊戲程序正在執行。請先關閉所有遊戲程序，再完成刪除。",
-                "目前有遊戲正在執行", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "FFXIV game processes are still running. Close all game processes before completing deletion.",
+                "A game is currently running", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -270,7 +270,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法完成設定檔管理",
+            MessageBox.Show(this, ex.Message, "Unable to Complete Profile Management",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
