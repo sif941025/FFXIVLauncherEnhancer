@@ -1,5 +1,7 @@
 # FFXIV Launcher Enhancer
 
+> Latest development update: v0.1.20 detects when the exact XIVLauncher process is closed during OTP/login and releases the pending account lock immediately, allowing a clean retry.
+
 讓 XIVLauncher 的帳號切換、啟動模式、OTP 與遊戲程序管理更方便的 Windows 輔助工具。
 
 Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另存 XIVLauncher 的帳號密碼。
