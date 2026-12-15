@@ -196,7 +196,7 @@ jobs:
           }
 
           $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          foreach ($required in @("new AddOtpAccountDialog(account)", "_otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret)", "ModifierKeys.Control | ModifierKeys.Shift", "(Keyboard.Modifiers & requiredModifiers) != requiredModifiers")) {
+          foreach ($required in @("new AddOtpAccountDialog(account,", "_otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret)", "ModifierKeys.Control | ModifierKeys.Shift", "(Keyboard.Modifiers & requiredModifiers) != requiredModifiers")) {
             if (-not $mainCode.Contains($required)) { throw "Account OTP flow is missing: $required" }
           }
           if ($mainCode.Contains("OtpSecretPasswordBox") -or $mainCode.Contains("SaveOtpButton")) {
@@ -204,7 +204,7 @@ jobs:
           }
 
           $dialogXaml = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml" -Raw
-          foreach ($required in @('Title="新增帳號資訊"', 'AccountNameTextBlock', 'OtpSecretPasswordBox', '保存帳號資訊')) {
+          foreach ($required in @('Title="新增帳號資訊"', 'AccountNameTextBlock', 'OtpSecretPasswordBox', '保存帳號資訊', 'ReplaceWarningTextBlock')) {
             if (-not $dialogXaml.Contains($required)) { throw "Add-account dialog is missing: $required" }
           }
 
