@@ -121,6 +121,25 @@
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <TextBlock Text="Settings" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,18"/>
+                <Border Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="220"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Language" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Interface language. More languages may be added in future releases."
+                                       Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,4,8,0"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LanguageComboBox" Grid.Column="1" Height="38"
+                                  Style="{StaticResource SettingsLaunchModeComboStyle}"
+                                  SelectedValuePath="Tag" VerticalAlignment="Center">
+                            <ComboBoxItem Content="English" Tag="en-US"/>
+                            <ComboBoxItem Content="繁體中文" Tag="zh-TW"/>
+                        </ComboBox>
+                    </Grid>
+                </Border>
 
                 <Border Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="14">
                     <StackPanel>
