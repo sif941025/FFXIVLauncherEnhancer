@@ -269,7 +269,7 @@
                                 </StackPanel>
                             </Border>
                             <Button x:Name="AddOtpAccountButton"
-                                    Content="＋ 新增帳號"
+                                    Content="＋ 新增帳號資訊"
                                     Click="AddOtpAccountButton_Click"
                                     HorizontalAlignment="Stretch"
                                     Height="42"
@@ -298,7 +298,7 @@
                                                TextWrapping="Wrap"
                                                Margin="0,5,0,10"/>
                                     <Button x:Name="DeleteOtpButton"
-                                            Content="刪除目前帳號資訊"
+                                            Content="刪除目前帳號資訊（Ctrl + Shift）"
                                             Click="DeleteOtpButton_Click"
                                             IsEnabled="False"
                                             HorizontalAlignment="Stretch"
