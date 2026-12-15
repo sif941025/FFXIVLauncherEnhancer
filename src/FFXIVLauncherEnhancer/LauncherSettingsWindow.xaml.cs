@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
@@ -133,6 +134,43 @@ public partial class LauncherSettingsWindow : Window
         {
             CheckForUpdatesButton.IsEnabled = true;
         }
+    }
+
+    private void CustomLinksListBox_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        var listScrollViewer = FindVisualChild<ScrollViewer>(CustomLinksListBox);
+        if (listScrollViewer is null)
+            return;
+
+        // Keep the ListBox's own scrolling when its content actually overflows.
+        var canScrollList = e.Delta > 0
+            ? listScrollViewer.VerticalOffset > 0
+            : listScrollViewer.VerticalOffset < listScrollViewer.ScrollableHeight;
+
+        if (canScrollList)
+            return;
+
+        // The ListBox is empty or has reached its edge. Continue scrolling the page.
+        SettingsScrollViewer.ScrollToVerticalOffset(
+            SettingsScrollViewer.VerticalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+                return match;
+
+            var descendant = FindVisualChild<T>(child);
+            if (descendant is not null)
+                return descendant;
+        }
+
+        return null;
     }
 
     private void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
