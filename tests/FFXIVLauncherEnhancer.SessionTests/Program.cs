@@ -7,7 +7,7 @@ var expected = new TrackedGameSession(
     AccountName: "test-account",
     GameProcessId: 42000,
     GameStartUtc: started,
-    GameExecutablePath: @"C:\\Games\\FINAL FANTASY XIV - A Realm Reborn\\game\\ffxiv_dx11.exe",
+    GameExecutablePath: @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe",
     LauncherProcessId: 41000,
     LaunchMode: LaunchMode.Normal,
     StartedUtc: started);
@@ -15,23 +15,23 @@ var expected = new TrackedGameSession(
 var cases = new (string Name, int Pid, DateTime Start, string Path, bool Expected)[]
 {
     ("exact PID/start/path matches", 42000, started,
-        @"C:\\Games\\FINAL FANTASY XIV - A Realm Reborn\\game\\ffxiv_dx11.exe", true),
+        @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe", true),
     ("same PID with reused process start time is rejected", 42000, started.AddMinutes(5),
-        @"C:\\Games\\FINAL FANTASY XIV - A Realm Reborn\\game\\ffxiv_dx11.exe", false),
+        @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe", false),
     ("different PID is rejected", 42001, started,
-        @"C:\\Games\\FINAL FANTASY XIV - A Realm Reborn\\game\\ffxiv_dx11.exe", false),
+        @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe", false),
     ("different executable is rejected", 42000, started,
-        @"C:\\Games\\FINAL FANTASY XIV - A Realm Reborn\\game\\helper.exe", false),
+        @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\helper.exe", false),
     ("unexpected executable is rejected", 42000, started,
-        @"C:\\Games\\FINAL FANTASY XIV - A Realm Reborn\\game\\ffxiv.exe.bak", false),
+        @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv.exe.bak", false),
     ("same executable name in another folder is rejected", 42000, started,
-        @"D:\\DifferentFolder\\ffxiv_dx11.exe", false),
+        @"D:\DifferentFolder\ffxiv_dx11.exe", false),
     ("case differences in executable name are accepted", 42000, started,
-        @"C:\\Games\\FFXIV_DX11.EXE", true),
+        @"c:\games\final fantasy xiv - a realm reborn\game\FFXIV_DX11.EXE", true),
     ("start time within two-second tolerance is accepted", 42000, started.AddSeconds(1.9),
-        @"C:\\Games\\ffxiv_dx11.exe", true),
+        @"C:\Games\ffxiv_dx11.exe", true),
     ("start time outside two-second tolerance is rejected", 42000, started.AddSeconds(2.1),
-        @"C:\\Games\\ffxiv_dx11.exe", false)
+        @"C:\Games\ffxiv_dx11.exe", false)
 };
 
 var failures = 0;
