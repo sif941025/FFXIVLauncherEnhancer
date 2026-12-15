@@ -59,7 +59,7 @@ public sealed class UpdateService
             throw new InvalidDataException($"無法識別版本號：{release.TagName}");
 
         if (latestVersion <= CurrentVersion)
-            return new UpdateCheckResult(false, CurrentVersion, latestVersion, release.HtmlUrl, null, null);
+            return new UpdateCheckResult(false, CurrentVersion, latestVersion, release.HtmlUrl, null, null, release.Body);
 
 #if BETA_BUILD
         var updateAsset = release.Assets?.FirstOrDefault(asset =>
@@ -79,7 +79,7 @@ public sealed class UpdateService
 
         return new UpdateCheckResult(
             true, CurrentVersion, latestVersion, release.HtmlUrl,
-            updateAsset.BrowserDownloadUrl, expectedHash["sha256:".Length..]);
+            updateAsset.BrowserDownloadUrl, expectedHash["sha256:".Length..], release.Body);
     }
 
     public async Task<string> DownloadAndVerifyUpdateAsync(
@@ -269,6 +269,9 @@ try {
         [JsonPropertyName("assets")]
         public List<GitHubReleaseAsset>? Assets { get; set; }
 
+        [JsonPropertyName("body")]
+        public string? Body { get; set; }
+
         [JsonPropertyName("prerelease")]
         public bool Prerelease { get; set; }
 
@@ -298,4 +301,5 @@ public sealed record UpdateCheckResult(
     Version LatestVersion,
     string? ReleaseUrl,
     string? UpdateUrl,
-    string? Sha256);
+    string? Sha256,
+    string? ReleaseNotes);
