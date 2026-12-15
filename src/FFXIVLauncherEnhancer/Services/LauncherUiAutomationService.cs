@@ -107,7 +107,7 @@ public sealed class LauncherUiAutomationService
         if (string.IsNullOrWhiteSpace(otpSecret))
         {
             return new LoginAutomationResult(true, false, false,
-                "已自動按下登入，正在由 XIVLauncher 繼續登入遊戲。");
+                "已自動按下登入。若帳號啟用了 OTP，請在 XIVLauncher 顯示驗證視窗時手動輸入當次驗證碼。");
         }
 
         status?.Report("登入已提交，等待這個帳號的 OTP 對話框...");
