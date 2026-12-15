@@ -109,7 +109,7 @@ jobs:
           $stylePath = "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml"
           if (-not (Test-Path $stylePath)) { throw "Shared button style resource is missing." }
           $style = Get-Content $stylePath -Raw
-          foreach ($required in @('IsReadOnly="True"', 'IsReadOnlyCaretVisible="True"', 'SelectionBrush=', 'VerticalScrollBarVisibility="Auto"', 'CopyButton_Click')) {
+          foreach ($required in @("RefinedButtonStyle", "IsMouseOver", "IsPressed", "IsKeyboardFocused", "HoverWash", "PressShade", "DropShadowEffect", "DoubleAnimation")) {
             if (-not $style.Contains($required)) { throw "Button style is missing required interaction: $required" }
           }
 
@@ -136,7 +136,7 @@ jobs:
           $dialogCode = Get-Content "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml.cs" -Raw
           $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
 
-          foreach ($required in @("IsReadOnly=\"True\"", "IsReadOnlyCaretVisible=\"True\"", "SelectionBrush=", "VerticalScrollBarVisibility=\"Auto\"", "CopyButton_Click")) {
+          foreach ($required in @('IsReadOnly="True"', 'IsReadOnlyCaretVisible="True"', 'SelectionBrush=', 'VerticalScrollBarVisibility="Auto"', 'CopyButton_Click')) {
             if (-not $dialogXaml.Contains($required)) { throw "Selectable error dialog is missing: $required" }
           }
           if (-not $dialogCode.Contains("Clipboard.SetText(ErrorDetailsTextBox.Text)")) {
