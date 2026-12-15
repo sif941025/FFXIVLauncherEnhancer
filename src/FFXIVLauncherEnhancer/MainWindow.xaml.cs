@@ -1242,7 +1242,7 @@ public partial class MainWindow : Window
             _selectedAccount.DisplayName + "\nAccount: " + _selectedAccount.UserName + "\n" +
             "XIVLauncher password saved: " + (_selectedAccount.SavePassword ? "Yes" : "No") + "\n" +
             "XIVLauncher OTP: " + (_selectedAccount.UseOtp ? "Enabled" : "Disabled") + "\n" +
-            "Steam 服務Account: " + (_selectedAccount.UseSteamServiceAccount ? "Yes" : "No");
+            "Steam service account: " + (_selectedAccount.UseSteamServiceAccount ? "Yes" : "No");
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
         RefreshDalamudProfileSelector();
