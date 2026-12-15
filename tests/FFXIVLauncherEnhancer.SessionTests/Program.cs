@@ -98,7 +98,7 @@ static int RunDalamudProfileTests()
 
         // A stale modern folder must not override an existing legacy config.
         var legacyConfig = Path.Combine(expectedRoaming, "dalamudConfig.json");
-        File.WriteAllText(legacyConfig, "{\\"legacy\\":true}");
+        File.WriteAllText(legacyConfig, "{\"legacy\":true}");
         Directory.CreateDirectory(Path.Combine(modernDataRoot, "pluginConfigs"));
         shared = service.ResolvePaths(DalamudProfileService.SharedProfileId);
         Check("legacy config remains authoritative over stale modern pluginConfigs",
