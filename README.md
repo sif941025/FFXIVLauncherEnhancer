@@ -67,3 +67,14 @@ XIVLauncher.exe 的自動偵測、手動選擇與資料夾位置，以及遊戲�
 - Enhancer 更新檢查已移至「設定」。
 - 主畫面提供固定捷徑：Mog Station（莫古站）、水晶商城（EU/GBP Online Store）、開啟 XIVLauncher（不登入）。
 - 自訂網站可在設定中新增、編輯名稱與網址、刪除；主畫面會依序顯示自訂按鈕及「＋」入口。只允許 HTTP/HTTPS 網址。
+
+
+## Dalamud profile isolation (v0.1.19)
+
+Each synced XIVLauncher account can use either the built-in shared Dalamud environment or a named isolated profile. The shared option continues to use the user's existing XIVLauncher plugin setup. Isolated profiles are stored separately under the Enhancer application data directory and can be created completely blank or copied from the shared environment / another profile.
+
+A profile copy includes installed plugins, the standard `devPlugins` folder, `dalamudConfig.json`, plugin configurations, Dalamud UI state, and VFS data. When the source configuration contains standard dev-plugin paths, those paths and the matching per-DLL settings keys are rewritten to point to the copied profile's own `devPlugins` folder. This uses Dalamud's supported `DevPluginLoadLocations` and `DevPluginSettings` configuration fields; the official Injector does not provide a separate devPlugins command-line switch.
+
+Custom dev-plugin paths outside the standard profile folder remain external references and are not silently copied. These should be reviewed in the source profile before relying on strict isolation. Copying and deleting profiles is blocked while an FFXIV game process is running; profile changes apply to the next launch and do not hot-swap the current game session.
+
+The session test suite covers profile copying, blank profile creation, installed and dev plugin isolation, configuration-path rebasing, account assignment, deletion fallback, and duplicate-name validation.
