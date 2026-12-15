@@ -1183,7 +1183,7 @@ public partial class MainWindow : Window
             return;
 
         var account = _selectedAccount;
-        var dialog = new AddOtpAccountDialog(account) { Owner = this };
+        var dialog = new AddOtpAccountDialog(account, _otpSecretStore.HasSecret(account.Id)) { Owner = this };
         if (dialog.ShowDialog() != true)
             return;
 
