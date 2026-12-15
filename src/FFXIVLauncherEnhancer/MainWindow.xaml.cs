@@ -128,9 +128,9 @@ public partial class MainWindow : Window
         try
         {
             var result = _launcherStarter.Start(_selectedCandidate.ExecutablePath);
-            StatusTextBlock.Text = result.AlreadyRunning
-                ? "XIVLauncher 已經在執行。"
-                : "已成功啟動 XIVLauncher。";
+            StatusTextBlock.Text = result.ExistingProcessDetected
+                ? "已再次送出 XIVLauncher 啟動要求。若啟動器本身採用單一執行個體，可能會切回既有視窗。"
+                : "已送出 XIVLauncher 啟動要求。";
         }
         catch (Exception ex)
         {
