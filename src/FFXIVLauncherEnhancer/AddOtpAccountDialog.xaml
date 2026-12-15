@@ -62,6 +62,13 @@
                            FontSize="11"
                            TextWrapping="Wrap"
                            Margin="0,10,0,0"/>
+                <TextBlock x:Name="ReplaceWarningTextBlock"
+                           Text="此帳號已有 OTP 密鑰；保存新密鑰會取代舊密鑰。"
+                           Foreground="#F5C86B"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed"
+                           Margin="0,9,0,0"/>
                 <TextBlock x:Name="ValidationTextBlock"
                            Foreground="#F5C86B"
                            FontSize="11"
