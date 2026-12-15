@@ -224,7 +224,7 @@
                                        Text="No game process tracked for this account."
                                        Foreground="#A9B8D0" FontSize="13" FontWeight="SemiBold"
                                        TextWrapping="Wrap" Margin="0,0,0,16"/>
-                            <TextBlock Text="Dalamud 插件Settings檔" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
+                            <TextBlock Text="Dalamud 插件Profile" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -277,7 +277,7 @@
                                     Background="#5140A5"
                                     BorderBrush="#8069E8"
                                     IsEnabled="False"/>
-                            <TextBlock Text="為目前選取的 XIVLauncher Accounts新增或Updates OTP Secret Key。資料會安全儲存在 Windows Credential Manager，不會修改 XIVLauncher 的登入資料。"
+                            <TextBlock Text="Add or update the OTP secret for the selected XIVLauncher account. The secret is securely stored in Windows Credential Manager and does not modify XIVLauncher's login data."
                                        Foreground="#8994A6"
                                        FontSize="11"
                                        TextWrapping="Wrap"
@@ -364,7 +364,7 @@
         </Border>
 
         <Border Grid.Row="3" Margin="0,14,0,0" Padding="12,10" Background="#191F2B" CornerRadius="8">
-            <TextBlock x:Name="StatusTextBlock" Text="正在檢查 XIVLauncher..." FontSize="12"
+            <TextBlock x:Name="StatusTextBlock" Text="Checking XIVLauncher..." FontSize="12"
                        Foreground="#AAB4C4" TextWrapping="Wrap"/>
         </Border>
     </Grid>
