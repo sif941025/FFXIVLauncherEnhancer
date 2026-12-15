@@ -72,6 +72,12 @@ static int RunDalamudProfileTests()
             options.Count == 1 && options[0].Id == DalamudProfileService.SharedProfileId);
 
         var shared = service.ResolvePaths(DalamudProfileService.SharedProfileId);
+        var expectedRoaming = Path.Combine(root, "XIVLauncher");
+        Check("shared configuration uses the XIVLauncher roaming root",
+            shared.ConfigurationPath == Path.Combine(expectedRoaming, "dalamudConfig.json"));
+        Check("shared VFS and plugin configs use the same roaming root",
+            shared.VfsDatabasePath == Path.Combine(expectedRoaming, "dalamudVfs.db") &&
+            shared.PluginConfigsDirectory == Path.Combine(expectedRoaming, "pluginConfigs"));
         Directory.CreateDirectory(shared.PluginDirectory);
         Directory.CreateDirectory(shared.PluginConfigsDirectory);
         File.WriteAllText(shared.ConfigurationPath, "{\"profile\":\"shared\"}");
@@ -159,6 +165,6 @@ static int RunDalamudProfileTests()
         }
     }
 
-    Console.WriteLine($"{12 - failures}/{12} profile tests passed.");
+    Console.WriteLine($"{14 - failures}/{14} profile tests passed.");
     return failures;
 }
