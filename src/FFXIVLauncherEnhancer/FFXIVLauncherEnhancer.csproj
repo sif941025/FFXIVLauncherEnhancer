@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>FFXIVLauncherEnhancer</AssemblyName>
+    <RootNamespace>FFXIVLauncherEnhancer</RootNamespace>
+    <Version>0.1.0</Version>
+    <Authors>SIF Shifts</Authors>
+    <Description>Companion utility for XIVLauncher.</Description>
+  </PropertyGroup>
+</Project>
