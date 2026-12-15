@@ -15,7 +15,9 @@ Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另外�
 ## 帳號登入
 
 - 自動讀取 XIVLauncher 已保存的帳號清單。
-- 選擇帳號後，使用 XIVLauncher 原生 `--account` 參數切換帳號。
+- 選擇帳號後，使用 XIVLauncher 原生 `--account` 參數開啟指定帳號的新啟動器視窗。
+- 可在已有 XIVLauncher 執行時再次開啟其他帳號，不再要求先關閉現有視窗。
+- 多開時會避免將 OTP 傳送到錯誤的啟動器；多個程序同時執行時請手動輸入 OTP。
 - 若 XIVLauncher 已保存該帳號密碼，使用原生 `--autologin` 參數啟動自動登入。
 - 若帳號未保存密碼，可開啟指定帳號後在 XIVLauncher 手動輸入。
 - Enhancer 不會讀取、複製或另存 XIVLauncher 的密碼。
