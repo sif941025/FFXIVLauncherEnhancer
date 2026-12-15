@@ -422,7 +422,7 @@ static int RunAppDataBackupTests()
     }
 
     Console.WriteLine();
-    Console.WriteLine($"{7 - failures}/7 Stable-to-Beta backup tests passed.");
+    Console.WriteLine($"{9 - failures}/9 Stable-to-Beta backup tests passed.");
     return failures;
 
     void Check(string name, bool passed)
