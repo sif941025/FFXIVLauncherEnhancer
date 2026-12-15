@@ -70,6 +70,8 @@ static int RunDalamudProfileTests()
         var options = service.GetOptions(settings);
         Check("shared profile is available by default",
             options.Count == 1 && options[0].Id == DalamudProfileService.SharedProfileId);
+        Check("shared profile selector displays its readable name",
+            options[0].ToString() == DalamudProfileService.SharedProfileName);
 
         var shared = service.ResolvePaths(DalamudProfileService.SharedProfileId);
         var expectedRoaming = Path.Combine(root, "XIVLauncher");
@@ -142,6 +144,9 @@ static int RunDalamudProfileTests()
 
         var sharedClone = service.Create(
             settings, "直播錄影", "只安裝錄影需要的插件", DalamudProfileService.SharedProfileId);
+        var profileOption = service.GetOptions(settings).Single(x => x.Id == sharedClone.Id);
+        Check("custom profile selector displays the profile name",
+            profileOption.ToString() == "直播錄影");
         var clonePaths = service.ResolvePaths(sharedClone.Id);
 
         Check("copying shared profile copies Dalamud configuration",
@@ -229,6 +234,6 @@ static int RunDalamudProfileTests()
         }
     }
 
-    Console.WriteLine($"{24 - failures}/{24} profile tests passed.");
+    Console.WriteLine($"{26 - failures}/{26} profile tests passed.");
     return failures;
 }

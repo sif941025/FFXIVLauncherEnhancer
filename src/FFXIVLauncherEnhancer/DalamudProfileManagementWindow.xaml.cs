@@ -298,5 +298,10 @@ public partial class DalamudProfileManagementWindow : Window
         _createdProfileIds.Clear();
     }
 
-    private sealed record ProfileSourceOption(string Id, string Name);
+    private sealed record ProfileSourceOption(string Id, string Name)
+    {
+        // ComboBox selection presenters may fall back to ToString() when a
+        // custom ControlTemplate displays SelectionBoxItem directly.
+        public override string ToString() => Name;
+    }
 }
