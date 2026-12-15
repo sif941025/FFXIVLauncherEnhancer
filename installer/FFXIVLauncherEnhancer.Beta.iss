@@ -1,0 +1,41 @@
+#define MyAppName "FFXIV Launcher Enhancer Beta"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.1.19.0"
+#endif
+#define MyAppPublisher "SIF Shifts"
+#define MyAppExeName "FFXIVLauncherEnhancer.exe"
+
+[Setup]
+SetupIconFile=..\src\FFXIVLauncherEnhancer\Assets\FFXIVLauncherEnhancer.ico
+AppId={{7D86B6B7-3E7C-4E0B-9D1A-BA2E3A8D4C21}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+DefaultDirName={localappdata}\Programs\FFXIV Launcher Enhancer Beta
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir=..\installer-output
+OutputBaseFilename=FFXIVLauncherEnhancer-Beta-Setup-win-x64
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\{#MyAppExeName}
+ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64
+CloseApplications=yes
+RestartApplications=yes
+SetupLogging=yes
+
+[Tasks]
+Name: "desktopicon"; Description: "建立 Beta 桌面捷徑"; GroupDescription: "額外捷徑："; Flags: unchecked
+
+[Files]
+Source: "..\artifacts\beta-win-x64\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "啟動 {#MyAppName}"; Flags: nowait
