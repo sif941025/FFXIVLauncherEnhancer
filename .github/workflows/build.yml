@@ -35,7 +35,8 @@ jobs:
       - name: Publish Windows x64
         shell: pwsh
         run: |
-          dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:Version=$env:APP_VERSION -p:AssemblyVersion=$env:APP_VERSION.0 -p:FileVersion=$env:APP_VERSION.0 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/win-x64
+          $assemblyVersion = "$env:APP_VERSION.0"
+          dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:Version=$env:APP_VERSION -p:AssemblyVersion=$assemblyVersion -p:FileVersion=$assemblyVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Remove development symbols
