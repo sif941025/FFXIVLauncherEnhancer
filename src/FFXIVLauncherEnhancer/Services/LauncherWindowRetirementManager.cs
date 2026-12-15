@@ -27,25 +27,18 @@ public sealed class LauncherWindowRetirementManager : IDisposable
         if (_disposed)
             return;
 
-        var activeLauncherIds = sessions
-            .Where(x => !GameSessionTracker.IsGameSessionDefinitelyEnded(x))
-            .Select(x => x.LauncherProcessId)
-            .ToHashSet();
-
-        var endedSessions = new List<TrackedGameSession>();
+        // Resolve and hook launcher instances while their games are still running.
+        // That way EVENT_OBJECT_SHOW catches XIVLauncher's restore event immediately
+        // when the game exits, without waiting for the next polling tick.
+        var resolvedSessions = new List<TrackedGameSession>();
         foreach (var session in sessions)
         {
-            if (!GameSessionTracker.IsGameSessionDefinitelyEnded(session) ||
-                activeLauncherIds.Contains(session.LauncherProcessId))
-                continue;
-
             if (TryResolveLauncherIdentity(session, fallbackLauncherPath, out var resolved))
-                endedSessions.Add(resolved);
+                resolvedSessions.Add(resolved);
         }
 
-        endedSessions = endedSessions
+        var launcherGroups = resolvedSessions
             .GroupBy(x => (x.LauncherProcessId, x.LauncherStartUtc, x.LauncherExecutablePath))
-            .Select(x => x.First())
             .ToList();
 
         lock (_gate)
@@ -57,23 +50,27 @@ public sealed class LauncherWindowRetirementManager : IDisposable
                 RemoveHook(stale.ProcessId);
             }
 
-            foreach (var session in endedSessions)
+            foreach (var group in launcherGroups)
             {
+                var groupSessions = group.ToList();
+                var first = groupSessions[0];
+
                 if (!IsExactLauncherProcess(
-                        session.LauncherProcessId,
-                        session.LauncherStartUtc,
-                        session.LauncherExecutablePath))
+                        first.LauncherProcessId,
+                        first.LauncherStartUtc,
+                        first.LauncherExecutablePath))
                 {
                     continue;
                 }
 
-                if (!_hooks.ContainsKey(session.LauncherProcessId))
-                    AddHook(session);
+                if (!_hooks.ContainsKey(first.LauncherProcessId))
+                    AddHook(groupSessions);
 
-                // The launcher can have already restored its window by the time
-                // this timer runs. Close any currently visible main window now;
-                // the WinEvent hook catches any later attempt to show it again.
-                CloseVisibleMainWindows(session.LauncherProcessId);
+                // Only close once every game session attached to this exact
+                // launcher instance is definitely gone. Unknown/access-denied
+                // game processes keep their launcher untouched.
+                if (groupSessions.All(GameSessionTracker.IsGameSessionDefinitelyEnded))
+                    CloseVisibleMainWindows(first.LauncherProcessId);
             }
         }
     }
@@ -134,8 +131,9 @@ public sealed class LauncherWindowRetirementManager : IDisposable
         }
     }
 
-    private void AddHook(TrackedGameSession session)
+    private void AddHook(IReadOnlyList<TrackedGameSession> sessions)
     {
+        var session = sessions[0];
         HookEntry? entry = null;
         WinEventDelegate callback = (hook, eventType, hwnd, objectId, childId, eventThread, eventTime) =>
         {
@@ -145,6 +143,7 @@ public sealed class LauncherWindowRetirementManager : IDisposable
             if (GetWindowThreadProcessId(hwnd, out var ownerPid) != (uint)session.LauncherProcessId)
                 return;
 
+            IReadOnlyList<TrackedGameSession>? matchingSessions;
             lock (_gate)
             {
                 if (_disposed ||
@@ -153,7 +152,12 @@ public sealed class LauncherWindowRetirementManager : IDisposable
                 {
                     return;
                 }
+
+                matchingSessions = current.Sessions;
             }
+
+            if (matchingSessions.Any(x => !GameSessionTracker.IsGameSessionDefinitelyEnded(x)))
+                return;
 
             if (!IsLauncherMainWindow(hwnd))
                 return;
@@ -181,6 +185,7 @@ public sealed class LauncherWindowRetirementManager : IDisposable
             session.LauncherProcessId,
             session.LauncherStartUtc,
             session.LauncherExecutablePath,
+            sessions,
             hook,
             callback);
 
@@ -290,6 +295,7 @@ public sealed class LauncherWindowRetirementManager : IDisposable
         int ProcessId,
         DateTime StartUtc,
         string ExecutablePath,
+        IReadOnlyList<TrackedGameSession> Sessions,
         IntPtr Hook,
         WinEventDelegate Callback);
 
