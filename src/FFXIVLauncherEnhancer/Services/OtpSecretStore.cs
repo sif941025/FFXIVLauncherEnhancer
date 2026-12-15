@@ -13,7 +13,11 @@ public sealed class OtpSecretStore
 {
     private const uint CredTypeGeneric = 1;
     private const uint CredPersistLocalMachine = 2;
+#if BETA_BUILD
+    private const string TargetPrefix = "SIFShifts.FFXIVLauncherEnhancer.Beta.OTP.";
+#else
     private const string TargetPrefix = "SIFShifts.FFXIVLauncherEnhancer.OTP.";
+#endif
 
     public bool HasSecret(string accountId)
     {

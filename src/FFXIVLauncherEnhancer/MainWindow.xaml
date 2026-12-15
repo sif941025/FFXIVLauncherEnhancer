@@ -171,6 +171,7 @@
                 <TextBlock Text="XIVLauncher 的伴隨式增強工具" Margin="0,6,0,0" FontSize="14" Foreground="#9CA3AF"/>
             </StackPanel>
             <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="設定" Click="SettingsButton_Click" Margin="0" Padding="16,9" VerticalAlignment="Center"/>
+            <Button x:Name="BetaUpdateButton" DockPanel.Dock="Right" Content="更新測試版" Click="BetaUpdateButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center" Background="#5140A5" BorderBrush="#8069E8" Visibility="Collapsed"/>
         </DockPanel>
 
         <Grid Grid.Row="1">

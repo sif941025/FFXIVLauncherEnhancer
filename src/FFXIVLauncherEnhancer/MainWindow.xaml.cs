@@ -43,6 +43,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        Title = AppBuildChannel.DisplayName;
+        BetaUpdateButton.Visibility = AppBuildChannel.IsBeta ? Visibility.Visible : Visibility.Collapsed;
+
         _settings = _settingsStore.Load();
         AccountsListBox.ItemsSource = _accounts;
 
@@ -229,6 +232,45 @@ public partial class MainWindow : Window
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         await OpenSettingsAsync(focusQuickLinks: false);
+    }
+
+    private async void BetaUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!AppBuildChannel.IsBeta)
+            return;
+
+        BetaUpdateButton.IsEnabled = false;
+        try
+        {
+            StatusTextBlock.Text = "正在檢查最新測試版...";
+            var update = await _updateService.CheckForUpdateAsync();
+            if (!update.HasUpdate)
+            {
+                StatusTextBlock.Text = $"測試版已是最新版本（{update.CurrentVersion}）。";
+                MessageBox.Show(this,
+                    $"目前測試版 {update.CurrentVersion} 已是最新版本。",
+                    "測試版更新", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            StatusTextBlock.Text = $"發現測試版 {update.LatestVersion}，正在下載...";
+            var progress = new Progress<double>(value =>
+                StatusTextBlock.Text = $"正在下載測試版 {update.LatestVersion}... {value:P0}");
+
+            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
+            StatusTextBlock.Text = "測試版下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
+            _updateService.StartSelfUpdateAndExit(updatePath);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"測試版更新失敗：{ex.Message}";
+            MessageBox.Show(this, $"測試版更新失敗，現有版本不受影響。\n\n{ex.Message}",
+                "測試版更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            BetaUpdateButton.IsEnabled = true;
+        }
     }
 
     private async void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
@@ -1218,9 +1260,15 @@ public partial class MainWindow : Window
             var progress = new Progress<double>(value =>
                 StatusTextBlock.Text = $"正在下載更新... {value:P0}");
 
+#if BETA_BUILD
+            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
+            StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
+            _updateService.StartSelfUpdateAndExit(updatePath);
+#else
             var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
             StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在啟動安裝程式...";
             _updateService.StartInstallerAndExit(installerPath);
+#endif
         }
         catch (Exception ex)
         {
