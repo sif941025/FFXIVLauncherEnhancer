@@ -285,13 +285,27 @@ public sealed class DalamudProfileService
     private string ResolveSharedConfigurationRoot()
     {
         var userDataRoot = Path.Combine(_launcherRoot, "dalamudUserData");
-        var modernStateExists =
-            File.Exists(Path.Combine(userDataRoot, "dalamudConfig.json")) ||
-            File.Exists(Path.Combine(userDataRoot, "dalamudVfs.db")) ||
-            File.Exists(Path.Combine(userDataRoot, "dalamudUI.ini")) ||
-            Directory.Exists(Path.Combine(userDataRoot, "pluginConfigs"));
+        var modernConfigurationExists =
+            File.Exists(Path.Combine(userDataRoot, "dalamudConfig.json"));
+        var legacyConfigurationExists =
+            File.Exists(Path.Combine(_launcherRoot, "dalamudConfig.json"));
 
-        return modernStateExists ? userDataRoot : _launcherRoot;
+        // The configuration file is the authoritative marker. Do not let a stale
+        // or partially-created modern folder (for example pluginConfigs only)
+        // split the active configuration from the legacy VFS/UI data.
+        if (modernConfigurationExists)
+            return userDataRoot;
+
+        if (legacyConfigurationExists)
+            return _launcherRoot;
+
+        // During migration the config file may not have been written yet. In that
+        // case use modern state markers only when the legacy root has no config.
+        var modernMigrationStateExists =
+            File.Exists(Path.Combine(userDataRoot, "dalamudVfs.db")) ||
+            File.Exists(Path.Combine(userDataRoot, "dalamudUI.ini"));
+
+        return modernMigrationStateExists ? userDataRoot : _launcherRoot;
     }
 
     private void CopyProfileData(DalamudProfilePaths source, DalamudProfilePaths destination)
