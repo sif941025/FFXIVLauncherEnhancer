@@ -11,7 +11,7 @@ namespace FFXIVLauncherEnhancer.Services;
 /// </summary>
 public sealed class LauncherUiAutomationService
 {
-    private const int LoginWindowTimeoutSeconds = 60;
+    private const int LoginWindowTimeoutSeconds = 300;
     private const int OtpDialogTimeoutSeconds = 45;
 
     public async Task<LoginAutomationResult> ClickLoginAndHandleOtpAsync(
@@ -24,12 +24,12 @@ public sealed class LauncherUiAutomationService
         status?.Report("等待這次啟動的 XIVLauncher 視窗...");
 
         var mainWindow = await WaitForMainWindowAsync(
-            launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), cancellationToken);
+            launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
 
         if (mainWindow == IntPtr.Zero)
         {
             return new LoginAutomationResult(false, false, true,
-                "沒有找到這次啟動程序所屬的獨立 XIVLauncher 視窗。為避免誤操作既有帳號，已停止自動登入。");
+                "等待 5 分鐘後，仍未等到 XIVLauncher 完成更新檢查並顯示可操作的登入表單。請確認啟動器是否有更新錯誤或其他確認視窗；Enhancer 沒有點擊任何不明按鈕。");
         }
 
         // --autologin can start the native login flow immediately. Check for an
@@ -384,7 +384,7 @@ public sealed class LauncherUiAutomationService
     }
 
     private static async Task<IntPtr> WaitForMainWindowAsync(
-        Process process, TimeSpan timeout, CancellationToken cancellationToken)
+        Process process, TimeSpan timeout, IProgress<string>? status, CancellationToken cancellationToken)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
         var lastStatus = string.Empty;
@@ -468,8 +468,7 @@ public sealed class LauncherUiAutomationService
 
                 if (!string.Equals(lastStatus, nextStatus, StringComparison.Ordinal))
                 {
-                    // Status reporting is done by the caller's progress callback;
-                    // this method deliberately keeps polling until the login form is ready.
+                    status?.Report(nextStatus);
                     lastStatus = nextStatus;
                 }
             }
