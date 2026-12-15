@@ -213,6 +213,35 @@ jobs:
             if (-not $dialogCode.Contains($required)) { throw "Add-account dialog validation is missing: $required" }
           }
 
+      - name: Verify Stable-to-Beta backup and rollback flow
+        shell: pwsh
+        run: |
+          $backup = Get-Content "src/FFXIVLauncherEnhancer/Services/AppDataBackupService.cs" -Raw
+          foreach ($required in @("CreateBackup(", "ReadAndVerifyBackup(", "RestoreStableData(", "SHA256.HashData", "ResetStableBetaPreference")) {
+            if (-not $backup.Contains($required)) { throw "Verified rollback backup is missing: $required" }
+          }
+
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          foreach ($required in @("InstallBetaAsync", "CreateBackup(", "CheckForLatestBetaReleaseAsync", "DownloadAndVerifyBetaInstallerAsync", "RollbackToStableAsync", "RestoreStableData()", "StableInstallationLocator.FindExecutable")) {
+            if (-not $mainWindow.Contains($required)) { throw "Beta channel transition is missing: $required" }
+          }
+
+          $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
+          foreach ($required in @('x:Name="EnableBetaChannelCheckBox"', 'x:Name="InstallBetaButton"', 'x:Name="RollbackToStableButton"')) {
+            if (-not $settingsXaml.Contains($required)) { throw "Beta channel settings UI is missing: $required" }
+          }
+
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $tests.Contains("RunAppDataBackupTests")) { throw "Stable rollback backup tests are not invoked." }
+          if (-not $tests.Contains("corrupted backup is rejected before Stable data is replaced")) {
+            throw "Corrupt backup rejection test is missing."
+          }
+
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains("<Version>1.0.0</Version>")) {
+            throw "Stable application version is not 1.0.0."
+          }
+
       - name: Publish Windows x64
         shell: pwsh
         run: |
