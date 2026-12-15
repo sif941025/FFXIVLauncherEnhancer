@@ -9,9 +9,9 @@
     <ApplicationIcon>Assets\FFXIVLauncherEnhancer.ico</ApplicationIcon>
     <AssemblyName>FFXIVLauncherEnhancer</AssemblyName>
     <RootNamespace>FFXIVLauncherEnhancer</RootNamespace>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <DefineConstants Condition="'$(BuildChannel)' == 'Beta'">$(DefineConstants);BETA_BUILD</DefineConstants>
     <Authors>SIF Shifts</Authors>
     <Description>Companion utility for XIVLauncher.</Description>

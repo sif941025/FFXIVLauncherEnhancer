@@ -245,7 +245,7 @@ public sealed class GameSessionTracker
                 return [];
             }
 
-            progress?.Report($"Login submitted for {accountName} 的登入; waiting for the FFXIV game process to start...");
+            progress?.Report($"Login submitted for {accountName}; waiting for the FFXIV game process to start...");
             await Task.Delay(750, cancellationToken);
         }
 

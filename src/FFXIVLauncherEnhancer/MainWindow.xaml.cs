@@ -60,7 +60,10 @@ public partial class MainWindow : Window
 
         _settings.CustomQuickLinks ??= [];
         _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
-        if (EnsureBuiltInQuickLinks())
+        var quickLinksChanged = EnsureBuiltInQuickLinks();
+        if (NormalizeLegacyShortcutNames())
+            quickLinksChanged = true;
+        if (quickLinksChanged)
             SaveSettings();
         _dalamudProfileService.NormalizeSettings(_settings);
         RefreshCustomQuickLinks();
@@ -310,7 +313,7 @@ public partial class MainWindow : Window
             AppBuildChannel.IsBeta,
             _settings.EnableBetaChannel,
             rollbackBackup is not null,
-            rollbackBackup?.ToDisplayString(),
+            rollbackBackup?.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese),
             _settings.Language)
         {
             Owner = this
@@ -369,7 +372,7 @@ public partial class MainWindow : Window
 
             StatusTextBlock.Text = "Backing up Stable settings and Enhancer-managed data...";
             var backup = _channelBackupService.CreateBackup(_updateService.CurrentVersion.ToString());
-            StatusTextBlock.Text = $"Backup complete: {backup.ToDisplayString()}";
+            StatusTextBlock.Text = $"Backup complete: {backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}";
 
             var update = await _updateService.CheckForLatestBetaReleaseAsync();
             if (!update.HasUpdate)
@@ -446,7 +449,7 @@ public partial class MainWindow : Window
         }
 
         var answer = MessageBox.Show(owner,
-            $"The following backup will be restored to Stable:\n{backup.ToDisplayString()}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
+            $"The following backup will be restored to Stable:\n{backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
             "Confirm Return to Stable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
@@ -547,6 +550,41 @@ public partial class MainWindow : Window
         return changed;
     }
 
+    private bool NormalizeLegacyShortcutNames()
+    {
+        var defaults = QuickLinkSetting.CreateBuiltInDefaults();
+        var legacyNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Mog Station（莫古站）"] = "Mog Station",
+            ["水晶商城"] = "FFXIV Online Store",
+            ["開啟 XIVLauncher（不登入）"] = "Open XIVLauncher (No Login)",
+            ["灰機 Wiki"] = "Huiji Wiki"
+        };
+
+        var changed = false;
+        foreach (var link in _settings.BuiltInQuickLinks.Concat(_settings.CustomQuickLinks))
+        {
+            if (!legacyNames.TryGetValue(link.Name, out var englishName))
+                continue;
+
+            var defaultLink = defaults.FirstOrDefault(item =>
+                string.Equals(item.Name, englishName, StringComparison.Ordinal));
+            if (defaultLink is null)
+                continue;
+
+            var isBuiltIn = string.Equals(link.Id, defaultLink.Id, StringComparison.Ordinal);
+            var isRecommendedLink = !string.IsNullOrWhiteSpace(defaultLink.DefaultUrl) &&
+                string.Equals(link.Url, defaultLink.DefaultUrl, StringComparison.OrdinalIgnoreCase);
+            if (!isBuiltIn && !isRecommendedLink)
+                continue;
+
+            link.Name = englishName;
+            changed = true;
+        }
+
+        return changed;
+    }
+
     private void RefreshCustomQuickLinks()
     {
         _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
@@ -564,10 +602,18 @@ public partial class MainWindow : Window
             visible.Url = configured.UrlMode == "Custom"
                 ? configured.Url
                 : configured.DefaultUrl;
+            if (_settings.Language == LocalizationService.TraditionalChinese)
+                visible.Name = LocalizationService.Translate(visible.Name);
             links.Add(visible);
         }
 
-        links.AddRange(_settings.CustomQuickLinks.Select(x => x.Clone()));
+        foreach (var configured in _settings.CustomQuickLinks)
+        {
+            var visible = configured.Clone();
+            if (_settings.Language == LocalizationService.TraditionalChinese)
+                visible.Name = LocalizationService.Translate(visible.Name);
+            links.Add(visible);
+        }
         CustomQuickLinksItemsControl.ItemsSource = links;
     }
 

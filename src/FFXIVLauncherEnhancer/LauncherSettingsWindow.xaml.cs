@@ -82,7 +82,11 @@ public partial class LauncherSettingsWindow : Window
         if (customQuickLinks is not null)
         {
             foreach (var link in customQuickLinks)
-                _customLinks.Add(link.Clone());
+            {
+                var visible = link.Clone();
+                visible.Name = LocalizeShortcutName(visible.Name);
+                _customLinks.Add(visible);
+            }
         }
 
         CustomLinksListBox.ItemsSource = _customLinks;
@@ -276,6 +280,11 @@ public partial class LauncherSettingsWindow : Window
         return null;
     }
 
+    private string LocalizeShortcutName(string name) =>
+        SelectedLanguage == LocalizationService.TraditionalChinese
+            ? LocalizationService.Translate(name)
+            : name;
+
     private void QuickLinkPresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (NewQuickLinkNameTextBox is null || NewQuickLinkUrlTextBox is null ||
@@ -295,12 +304,12 @@ public partial class LauncherSettingsWindow : Window
             "Universalis" => ("Universalis", "https://universalis.app/"),
             "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
             "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
-            "HuijiWiki" => ("灰機 Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
+            "HuijiWiki" => ("Huiji Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
             "FFLogs" => ("FFLogs", "https://www.fflogs.com/"),
             _ => (string.Empty, string.Empty)
         };
 
-        NewQuickLinkNameTextBox.Text = isCustom ? string.Empty : recommendation.Item1;
+        NewQuickLinkNameTextBox.Text = isCustom ? string.Empty : LocalizeShortcutName(recommendation.Item1);
         NewQuickLinkUrlTextBox.Text = recommendation.Item2;
     }
 
@@ -320,7 +329,7 @@ public partial class LauncherSettingsWindow : Window
                 "Universalis" => ("Universalis", "https://universalis.app/"),
                 "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
                 "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
-            "HuijiWiki" => ("灰機 Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
+            "HuijiWiki" => ("Huiji Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
             "FFLogs" => ("FFLogs", "https://www.fflogs.com/"),
                 _ => (string.Empty, string.Empty)
             };
@@ -334,7 +343,7 @@ public partial class LauncherSettingsWindow : Window
 
             _customLinks.Add(new QuickLinkSetting
             {
-                Name = recommendation.Item1,
+                Name = LocalizeShortcutName(recommendation.Item1),
                 Url = recommendation.Item2
             });
         }

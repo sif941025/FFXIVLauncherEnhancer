@@ -255,7 +255,7 @@ static int RunQuickLinkPreferenceTests()
 
     Check("Huiji Wiki is included in recommended built-in shortcuts",
         links.Any(x => x.Id == "huijiwiki" &&
-                       x.Name == "灰機 Wiki" &&
+                       x.Name == "Huiji Wiki" &&
                        x.DefaultUrl == "https://ff14.huijiwiki.com/wiki/首页"));
     Check("FFLogs is included in recommended built-in shortcuts",
         links.Any(x => x.Id == "fflogs" &&
