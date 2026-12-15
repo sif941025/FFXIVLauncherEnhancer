@@ -4,6 +4,8 @@ namespace FFXIVLauncherEnhancer.Models;
 
 public sealed class AppSettings
 {
+    // UI language: en-US or zh-TW. Defaults to English for existing installations.
+    public string Language { get; set; } = "en-US";
     public string? LauncherExecutablePath { get; set; }
 
     // Account login must be initiated from Enhancer so the selected account arguments are applied.
