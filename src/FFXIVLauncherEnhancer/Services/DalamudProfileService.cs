@@ -23,9 +23,9 @@ public sealed class DalamudProfileService
     private readonly string _profilesRoot;
     private readonly string _trashRoot;
 
-    public DalamudProfileService()
+    public DalamudProfileService(string? appDataRoot = null)
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var appData = appDataRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         _launcherRoot = Path.GetFullPath(Path.Combine(appData, "XIVLauncher"));
         var appRoot = Path.Combine(appData, "SIF Shifts", "FFXIVLauncherEnhancer");
         _profilesRoot = Path.GetFullPath(Path.Combine(appRoot, "Profiles"));
