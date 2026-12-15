@@ -367,7 +367,7 @@ jobs:
           gh release create "$tag" installer-output/FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe $portableAsset --target $env:GITHUB_SHA --title "FFXIV Launcher Enhancer Beta $env:APP_VERSION" --prerelease --generate-notes
 
       - name: Publish Stable GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.channel == 'stable' && inputs.release_version != '') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
+        if: env.BUILD_CHANNEL == 'Stable' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.channel == 'stable' && inputs.release_version != '') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')))
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
