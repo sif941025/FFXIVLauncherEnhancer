@@ -70,8 +70,8 @@ public sealed class DalamudInjectionService
         startInfo.Environment["DOTNET_ROOT"] = install.RuntimeDirectory;
 
         progress?.Report(noPlugins
-            ? $"Launching Dalamud with the "{session.AccountName}" profile (without loading plugins)..."
-            : $"Launching Dalamud with the "{session.AccountName}" isolated profile...");
+            ? $"Launching Dalamud with the \"{session.AccountName}\" profile (without loading plugins)..."
+            : $"Launching Dalamud with the \"{session.AccountName}\" isolated profile...");
 
         using var injector = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Windows could not start the official Dalamud.Injector.exe.");
