@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\FFXIVLauncherEnhancer.ico</ApplicationIcon>
     <AssemblyName>FFXIVLauncherEnhancer</AssemblyName>
     <RootNamespace>FFXIVLauncherEnhancer</RootNamespace>
     <Version>0.1.19</Version>
@@ -15,4 +16,7 @@
     <Authors>SIF Shifts</Authors>
     <Description>Companion utility for XIVLauncher.</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\FFXIVLauncherEnhancer.ico" />
+  </ItemGroup>
 </Project>
