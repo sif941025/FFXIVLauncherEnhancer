@@ -232,8 +232,15 @@
                                 </Grid.ColumnDefinitions>
                                 <ComboBox x:Name="DalamudProfileComboBox" Grid.Column="0" Height="40"
                                           Style="{StaticResource LaunchModeComboBoxStyle}"
-                                          DisplayMemberPath="Name" SelectedValuePath="Id"
-                                          SelectionChanged="DalamudProfileComboBox_SelectionChanged"/>
+                                          SelectedValuePath="Id"
+                                          SelectionChanged="DalamudProfileComboBox_SelectionChanged">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" Foreground="#F3F4F6"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                                 <Button Grid.Column="1" Content="管理..." Click="ManageDalamudProfilesButton_Click"
                                         Margin="8,0,0,0" Padding="12,7"/>
                             </Grid>
