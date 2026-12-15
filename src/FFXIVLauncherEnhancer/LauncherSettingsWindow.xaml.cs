@@ -18,13 +18,11 @@ public partial class LauncherSettingsWindow : Window
 
     public string? SelectedLauncherPath { get; private set; }
     public bool CloseLauncherAfterGameExit { get; private set; }
-    public LaunchMode SelectedLaunchMode { get; private set; } = LaunchMode.Normal;
     public IReadOnlyList<QuickLinkSetting> CustomQuickLinks { get; private set; } = [];
 
     public LauncherSettingsWindow(
         string? currentPath,
         bool closeLauncherAfterGameExit,
-        LaunchMode launchMode,
         IEnumerable<QuickLinkSetting>? customQuickLinks,
         Func<Window, Task<LauncherCandidate?>>? installLauncherAsync,
         Func<Window, Task>? checkForUpdatesAsync,
@@ -36,8 +34,6 @@ public partial class LauncherSettingsWindow : Window
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
-
-        LaunchModeComboBox.SelectedValue = launchMode.ToString();
 
         if (customQuickLinks is not null)
         {
@@ -212,13 +208,6 @@ public partial class LauncherSettingsWindow : Window
             return;
         }
 
-        if (!Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode))
-        {
-            MessageBox.Show(this, "請選擇有效的遊戲啟動模式。",
-                "無法儲存", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
         foreach (var link in _customLinks)
         {
             if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
@@ -236,7 +225,6 @@ public partial class LauncherSettingsWindow : Window
 
         SelectedLauncherPath = path;
         CloseLauncherAfterGameExit = CloseLauncherAfterGameExitCheckBox.IsChecked == true;
-        SelectedLaunchMode = mode;
         CustomQuickLinks = _customLinks.Select(x => x.Clone()).ToList();
         DialogResult = true;
     }
