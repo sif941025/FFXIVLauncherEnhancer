@@ -42,6 +42,22 @@ public sealed class QuickLinkSetting
             DefaultUrl = string.Empty,
             Url = string.Empty,
             UrlMode = "Default"
+        },
+        new()
+        {
+            Id = "huijiwiki",
+            Name = "灰機 Wiki",
+            DefaultUrl = "https://ff14.huijiwiki.com/wiki/首页",
+            Url = "https://ff14.huijiwiki.com/wiki/首页",
+            UrlMode = "Default"
+        },
+        new()
+        {
+            Id = "fflogs",
+            Name = "FFLogs",
+            DefaultUrl = "https://www.fflogs.com/",
+            Url = "https://www.fflogs.com/",
+            UrlMode = "Default"
         }
     ];
 }
