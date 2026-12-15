@@ -38,7 +38,11 @@ public sealed class GameSessionTracker
     public GameSessionTracker()
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#if BETA_BUILD
+        var directory = Path.Combine(local, "SIF Shifts", "FFXIVLauncherEnhancer-Beta");
+#else
         var directory = Path.Combine(local, "SIF Shifts", "FFXIVLauncherEnhancer");
+#endif
         _sessionsPath = Path.Combine(directory, "game-sessions.json");
     }
 
