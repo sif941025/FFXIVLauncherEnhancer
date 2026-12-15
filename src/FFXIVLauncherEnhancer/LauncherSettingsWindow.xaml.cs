@@ -15,12 +15,15 @@ public partial class LauncherSettingsWindow : Window
     private readonly LauncherLocator _launcherLocator = new();
     private readonly Func<Window, Task<LauncherCandidate?>>? _installLauncherAsync;
     private readonly Func<Window, Task>? _checkForUpdatesAsync;
+    private readonly Func<Window, Task>? _installBetaAsync;
+    private readonly Func<Window, Task>? _rollbackStableAsync;
     private readonly ObservableCollection<QuickLinkSetting> _builtInLinks = [];
     private readonly ObservableCollection<QuickLinkSetting> _customLinks = [];
 
     public string? SelectedLauncherPath { get; private set; }
     public bool CloseLauncherAfterGameExit { get; private set; }
     public bool AutoCheckForUpdates { get; private set; } = true;
+    public bool EnableBetaChannel { get; private set; }
     public IReadOnlyList<QuickLinkSetting> BuiltInQuickLinks { get; private set; } = [];
     public IReadOnlyList<QuickLinkSetting> CustomQuickLinks { get; private set; } = [];
 
@@ -32,7 +35,13 @@ public partial class LauncherSettingsWindow : Window
         Func<Window, Task<LauncherCandidate?>>? installLauncherAsync,
         Func<Window, Task>? checkForUpdatesAsync,
         bool autoCheckForUpdates = true,
-        bool focusQuickLinks = false)
+        bool focusQuickLinks = false,
+        Func<Window, Task>? installBetaAsync = null,
+        Func<Window, Task>? rollbackStableAsync = null,
+        bool isBetaBuild = false,
+        bool enableBetaChannel = false,
+        bool hasRollbackBackup = false,
+        string? rollbackBackupStatus = null)
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
@@ -41,8 +50,18 @@ public partial class LauncherSettingsWindow : Window
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
         AutoCheckForUpdatesCheckBox.IsChecked = autoCheckForUpdates;
         AutoCheckForUpdates = autoCheckForUpdates;
+        EnableBetaChannelCheckBox.IsChecked = enableBetaChannel;
+        EnableBetaChannel = enableBetaChannel;
+        StableBetaChannelPanel.Visibility = isBetaBuild ? Visibility.Collapsed : Visibility.Visible;
+        BetaRollbackPanel.Visibility = isBetaBuild ? Visibility.Visible : Visibility.Collapsed;
+        InstallBetaButton.IsEnabled = enableBetaChannel;
+        RollbackBackupStatusTextBlock.Text = rollbackBackupStatus ??
+            "找不到有效的正式版備份。請先從正式版設定啟用測試版並完成備份。";
+        RollbackToStableButton.IsEnabled = hasRollbackBackup;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
+        _installBetaAsync = installBetaAsync;
+        _rollbackStableAsync = rollbackStableAsync;
 
         var configuredBuiltIns = builtInQuickLinks?.ToList() ?? QuickLinkSetting.CreateBuiltInDefaults();
         foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
@@ -72,6 +91,50 @@ public partial class LauncherSettingsWindow : Window
     {
         AutoCheckForUpdates = enabled;
         AutoCheckForUpdatesCheckBox.IsChecked = enabled;
+    }
+
+    private void BetaChannelCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        InstallBetaButton.IsEnabled = EnableBetaChannelCheckBox.IsChecked == true;
+    }
+
+    private async void InstallBetaButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (EnableBetaChannelCheckBox.IsChecked != true)
+        {
+            MessageBox.Show(this, "請先勾選「啟用測試版開關」。", "測試版通道",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (_installBetaAsync is null)
+            return;
+
+        InstallBetaButton.IsEnabled = false;
+        try
+        {
+            await _installBetaAsync(this);
+        }
+        finally
+        {
+            InstallBetaButton.IsEnabled = EnableBetaChannelCheckBox.IsChecked == true;
+        }
+    }
+
+    private async void RollbackToStableButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rollbackStableAsync is null)
+            return;
+
+        RollbackToStableButton.IsEnabled = false;
+        try
+        {
+            await _rollbackStableAsync(this);
+        }
+        finally
+        {
+            RollbackToStableButton.IsEnabled = true;
+        }
     }
 
     private async void DetectButton_Click(object sender, RoutedEventArgs e)
@@ -373,6 +436,7 @@ public partial class LauncherSettingsWindow : Window
         SelectedLauncherPath = path;
         CloseLauncherAfterGameExit = CloseLauncherAfterGameExitCheckBox.IsChecked == true;
         AutoCheckForUpdates = AutoCheckForUpdatesCheckBox.IsChecked == true;
+        EnableBetaChannel = EnableBetaChannelCheckBox.IsChecked == true;
         BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();
         CustomQuickLinks = _customLinks.Select(x => x.Clone()).ToList();
         DialogResult = true;
