@@ -33,4 +33,7 @@ public sealed class AppSettings
 
     // When the user skips one version, only that exact version is suppressed.
     public string? SkippedUpdateVersion { get; set; }
+
+    // Stable users can opt in to the separately installed Beta channel.
+    public bool EnableBetaChannel { get; set; }
 }
