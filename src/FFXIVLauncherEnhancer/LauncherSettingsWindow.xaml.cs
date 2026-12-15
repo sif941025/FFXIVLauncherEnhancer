@@ -110,7 +110,7 @@ public partial class LauncherSettingsWindow : Window
     {
         if (EnableBetaChannelCheckBox.IsChecked != true)
         {
-            MessageBox.Show(this, "Enable the Beta channel first.", "測試版通道",
+            MessageBox.Show(this, "Enable the Beta channel first.", "Beta Channel",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -201,7 +201,7 @@ public partial class LauncherSettingsWindow : Window
         var directory = File.Exists(path) ? Path.GetDirectoryName(path) : null;
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {
-            MessageBox.Show(this, "The specified location does not exist.", "開啟資料夾",
+            MessageBox.Show(this, "The specified location does not exist.", "Open Folder",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -401,7 +401,7 @@ public partial class LauncherSettingsWindow : Window
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) ||
             !string.Equals(Path.GetFileName(path), "XIVLauncher.exe", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show(this, "請先指定有效的 XIVLauncher.exe。若尚未安裝，請使用「Auto Detect／安裝」。",
+            MessageBox.Show(this, "Select a valid XIVLauncher.exe. If it is not installed yet, use Auto Detect / Install.",
                 "Unable to Save", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }

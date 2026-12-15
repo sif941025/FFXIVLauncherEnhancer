@@ -21,11 +21,11 @@ public partial class UpdateAvailableDialog : Window
         WindowIconHelper.TryApply(this);
 
         VersionSummaryTextBlock.Text =
-            $"目前版本 v{update.CurrentVersion}    →    最新版本 v{update.LatestVersion}";
+            $"Current version v{update.CurrentVersion}    →    Latest version v{update.LatestVersion}";
 
         var notes = update.ReleaseNotes?.Trim();
         ReleaseNotesTextBox.Text = string.IsNullOrWhiteSpace(notes)
-            ? "這個版本尚未提供更新內容。"
+            ? "No release notes are available for this version."
             : FormatReleaseNotes(notes);
     }
 

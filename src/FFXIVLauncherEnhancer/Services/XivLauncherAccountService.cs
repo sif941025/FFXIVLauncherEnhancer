@@ -46,11 +46,11 @@ public sealed class XivLauncherAccountService : IDisposable
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException("XIVLauncher 帳號清單格式無法讀取；原始檔案不會被修改。", ex);
+            throw new InvalidDataException("The XIVLauncher account list could not be parsed. The original file has not been modified.", ex);
         }
         catch (IOException ex)
         {
-            throw new IOException("無法讀取 XIVLauncher 帳號清單。", ex);
+            throw new IOException("Unable to read the XIVLauncher account list.", ex);
         }
     }
 
@@ -118,6 +118,6 @@ public sealed record XivLauncherAccount(
         !string.IsNullOrWhiteSpace(CharacterName) && !string.IsNullOrWhiteSpace(CharacterWorld)
             ? $"{CharacterName} @ {CharacterWorld}"
             : UserName;
-    public string OtpStatus { get; set; } = "尚未檢查 OTP 狀態";
-    public string SessionStatus { get; set; } = "尚未啟動遊戲";
+    public string OtpStatus { get; set; } = "OTP status has not been checked";
+    public string SessionStatus { get; set; } = "Game has not been launched";
 }

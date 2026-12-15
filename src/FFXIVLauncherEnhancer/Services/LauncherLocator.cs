@@ -101,7 +101,7 @@ public sealed class LauncherLocator
                 {
                     try
                     {
-                        AddExecutable(process.MainModule?.FileName, "目前正在執行的 XIVLauncher", 1000, true);
+                        AddExecutable(process.MainModule?.FileName, "Currently running XIVLauncher", 1000, true);
                     }
                     catch
                     {
@@ -116,12 +116,12 @@ public sealed class LauncherLocator
         }
 
         // A path selected by the user is more reliable than inferred registry entries.
-        AddExecutable(preferredExecutablePath, "使用者指定路徑", 900);
+        AddExecutable(preferredExecutablePath, "User-specified path", 900);
 
         // Official Windows installer default and Squirrel-style version folders.
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var defaultRoot = Path.Combine(localAppData, "XIVLauncher");
-        AddInstallRoot(defaultRoot, "Local AppData 預設安裝目錄", 800);
+        AddInstallRoot(defaultRoot, "Default Local AppData installation directory", 800);
 
         // Look through Add/Remove Programs entries. The official installer is an EXE
         // installer, but Windows may still register an uninstall entry here.
@@ -171,16 +171,16 @@ public sealed class LauncherLocator
                             var displayIcon = appKey.GetValue("DisplayIcon") as string;
                             var uninstallString = appKey.GetValue("UninstallString") as string;
 
-                            addInstallRoot(installLocation, "Windows 應用程式登錄資訊", registryPriority);
+                            addInstallRoot(installLocation, "Windows application registry entry", registryPriority);
 
                             var iconExecutable = ExtractExecutablePath(displayIcon);
-                            addExecutable(iconExecutable, "Windows 應用程式圖示登錄資訊", registryPriority + 1);
+                            addExecutable(iconExecutable, "Windows application icon registry entry", registryPriority + 1);
                             if (!string.IsNullOrWhiteSpace(iconExecutable))
-                                addInstallRoot(Path.GetDirectoryName(iconExecutable), "Windows 應用程式圖示目錄", registryPriority);
+                                addInstallRoot(Path.GetDirectoryName(iconExecutable), "Windows application icon directory", registryPriority);
 
                             var uninstallExecutable = ExtractExecutablePath(uninstallString);
                             if (!string.IsNullOrWhiteSpace(uninstallExecutable))
-                                addInstallRoot(Path.GetDirectoryName(uninstallExecutable), "Windows 解除安裝登錄資訊", registryPriority - 5);
+                                addInstallRoot(Path.GetDirectoryName(uninstallExecutable), "Windows uninstall registry entry", registryPriority - 5);
                         }
                         catch
                         {

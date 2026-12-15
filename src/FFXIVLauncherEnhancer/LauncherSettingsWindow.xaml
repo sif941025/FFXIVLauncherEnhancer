@@ -185,7 +185,7 @@
                                            Foreground="#E5E7EB" FontSize="12" Margin="2,10,0,0"
                                            Checked="BetaChannelCheckBox_Changed"
                                            Unchecked="BetaChannelCheckBox_Changed"/>
-                                 <TextBlock Text="安裝測試版前，會先備份 Enhancer 的Settings、隔離Plugin Profile與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"
+                                 <TextBlock Text="Before installing Beta, Enhancer backs up its settings, isolated plugin profiles, and game session records. Beta is installed in a separate folder and will not overwrite Stable."
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="22,6,0,10"/>
                                  <Button x:Name="InstallBetaButton" Content="Back Up Data &amp; Install Latest Beta"
@@ -204,7 +204,7 @@
                                             Text="No valid Stable backup was found."
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,7,0,10"/>
-                                 <TextBlock Text="執行後會還原切換測試版前的 Stable Settings與Plugin Profile，再啟動正式版。測試版資料會留在獨立資料夾，不會混入正式版。"
+                                 <TextBlock Text="This restores the Stable settings and plugin profiles backed up before switching to Beta, then launches Stable. Beta data remains in its separate folder and is not merged into Stable."
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,0,0,10"/>
                                  <Button x:Name="RollbackToStableButton"

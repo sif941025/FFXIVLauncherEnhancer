@@ -52,10 +52,10 @@ public sealed class XivLauncherInstallerService
         var root = document.RootElement;
 
         if (root.TryGetProperty("draft", out var draft) && draft.GetBoolean())
-            throw new InvalidDataException("GitHub 回傳的版本是草稿，不能用來安裝。");
+            throw new InvalidDataException("GitHub returned a draft release, which cannot be installed.");
 
         if (root.TryGetProperty("prerelease", out var prerelease) && prerelease.GetBoolean())
-            throw new InvalidDataException("GitHub 回傳的是預覽版本，已拒絕安裝。");
+            throw new InvalidDataException("GitHub returned a prerelease. Installation was rejected.");
 
         var version = root.TryGetProperty("tag_name", out var tag)
             ? tag.GetString()
@@ -65,10 +65,10 @@ public sealed class XivLauncherInstallerService
             : null;
 
         if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(releasePage))
-            throw new InvalidDataException("GitHub Release 缺少版本或官方頁面網址。");
+            throw new InvalidDataException("The GitHub release is missing its version or official page URL.");
 
         if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("GitHub Release 沒有提供安裝檔清單。");
+            throw new InvalidDataException("The GitHub release does not include an installer asset list.");
 
         JsonElement installer = default;
         foreach (var asset in assets.EnumerateArray())
@@ -85,7 +85,7 @@ public sealed class XivLauncherInstallerService
         }
 
         if (installer.ValueKind == JsonValueKind.Undefined)
-            throw new FileNotFoundException("官方最新 Release 找不到 XIVLauncher-win-Setup.exe。");
+            throw new FileNotFoundException("XIVLauncher-win-Setup.exe was not found in the latest official release.");
 
         var downloadUrl = installer.GetProperty("browser_download_url").GetString();
         var digest = installer.TryGetProperty("digest", out var digestElement)
@@ -100,19 +100,19 @@ public sealed class XivLauncherInstallerService
             !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
             !uri.AbsoluteUri.StartsWith(OfficialRepositoryPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("安裝檔網址不是 XIVLauncher 官方 GitHub Release，已拒絕下載。");
+            throw new InvalidDataException("The installer URL is not from an official XIVLauncher GitHub release. Download rejected.");
         }
 
         if (string.IsNullOrWhiteSpace(digest) ||
             !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException(
-                "GitHub 沒有提供安裝檔 SHA-256 校驗值。為了避免執行未驗證的安裝檔，已停止安裝。");
+                "GitHub did not provide an installer SHA-256 checksum. Installation was stopped to prevent running an unverified installer.");
         }
 
         var sha256 = digest["sha256:".Length..].Trim();
         if (sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
-            throw new InvalidDataException("GitHub 提供的 SHA-256 格式無效。");
+            throw new InvalidDataException("The SHA-256 checksum provided by GitHub is invalid.");
 
         return new XivLauncherInstallerRelease(
             version,
@@ -168,7 +168,7 @@ public sealed class XivLauncherInstallerService
 
                 if (release.InstallerSize > 0 && downloaded != release.InstallerSize)
                     throw new InvalidDataException(
-                        $"下載大小不符。預期 {release.InstallerSize:N0} bytes，實際 {downloaded:N0} bytes。");
+                        $"Downloaded file size mismatch. Expected {release.InstallerSize:N0} bytes; received {downloaded:N0} bytes。");
             }
 
             await using var verifyStream = File.OpenRead(partialPath);
@@ -180,7 +180,7 @@ public sealed class XivLauncherInstallerService
                     Convert.FromHexString(release.Sha256)))
             {
                 throw new CryptographicException(
-                    "安裝檔 SHA-256 驗證失敗。檔案可能不完整或已遭竄改，已拒絕執行。");
+                    "Installer SHA-256 verification failed. The file may be incomplete or tampered with. Execution was rejected.");
             }
 
             File.Move(partialPath, finalPath, overwrite: false);
@@ -198,7 +198,7 @@ public sealed class XivLauncherInstallerService
     public Process StartVisibleInstaller(string installerPath)
     {
         if (!File.Exists(installerPath))
-            throw new FileNotFoundException("已下載的 XIVLauncher 安裝檔不存在。", installerPath);
+            throw new FileNotFoundException("The downloaded XIVLauncher installer does not exist.", installerPath);
 
         var startInfo = new ProcessStartInfo
         {
@@ -208,7 +208,7 @@ public sealed class XivLauncherInstallerService
         };
 
         return Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Windows 無法啟動 XIVLauncher 安裝程式。");
+            ?? throw new InvalidOperationException("Windows could not start the XIVLauncher installer.");
     }
 
     public static string FormatSize(long bytes)

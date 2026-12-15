@@ -23,7 +23,7 @@ public sealed class LauncherUiAutomationService
         CancellationToken cancellationToken = default)
     {
         var processId = launchedProcess.Id;
-        status?.Report("等待這次啟動的 XIVLauncher 視窗...");
+        status?.Report("Waiting for the XIVLauncher window launched by this session...");
 
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
@@ -31,7 +31,7 @@ public sealed class LauncherUiAutomationService
         if (mainWindow == IntPtr.Zero)
         {
             return new LoginAutomationResult(false, false, true,
-                "等待 5 分鐘後，仍未等到 XIVLauncher 完成更新檢查並顯示可操作的登入表單。請確認啟動器是否有更新錯誤或其他確認視窗；Enhancer 沒有點擊任何不明按鈕。");
+                "XIVLauncher did not finish its update check and display an interactive login form within 5 minutes. Check for update errors or confirmation dialogs. Enhancer did not click any unidentified buttons.");
         }
 
         // --autologin can start the native login flow immediately. Check for an
@@ -41,7 +41,7 @@ public sealed class LauncherUiAutomationService
             var preOpenedOtp = FindOtpWindow(processId);
             if (preOpenedOtp != IntPtr.Zero)
             {
-                status?.Report("XIVLauncher 已進入 OTP 驗證，正在自動填入...");
+                status?.Report("XIVLauncher is requesting OTP verification. Filling in the code...");
                 return await FillOtpAsync(preOpenedOtp, otpSecret, cancellationToken);
             }
         }
@@ -54,22 +54,22 @@ public sealed class LauncherUiAutomationService
         catch (Exception ex)
         {
             return new LoginAutomationResult(false, false, true,
-                $"無法讀取 XIVLauncher 視窗控制項：{ex.Message}");
+                $"Unable to read XIVLauncher window controls: {ex.Message}");
         }
 
-        status?.Report("正在辨識 XIVLauncher 的登入按鈕...");
+        status?.Report("Locating the XIVLauncher Login button...");
         var loginButton = FindLoginButton(root);
 
         if (loginButton is null)
         {
             var diagnostic = GetButtonDiagnostics(root);
             return new LoginAutomationResult(false, false, true,
-                $"找不到可安全確認的登入按鈕，因此沒有代替你點擊。UI Automation 讀到的按鈕：{diagnostic}");
+                $"No Login button could be safely identified, so Enhancer did not click anything. Buttons detected by UI Automation: {diagnostic}");
         }
 
         status?.Report(launchMode == LaunchMode.Normal
-            ? "已定位登入按鈕，正在自動提交一般模式登入..."
-            : "正在開啟 XIVLauncher 原生啟動模式選單...");
+            ? "Login button located. Submitting login in Normal mode..."
+            : "Opening the native XIVLauncher launch-mode menu...");
 
         var clicked = false;
         if (launchMode == LaunchMode.Normal)
@@ -82,17 +82,17 @@ public sealed class LauncherUiAutomationService
             if (optionsButton is null || !InvokeOrClick(optionsButton, mainWindow))
             {
                 return new LoginAutomationResult(false, false, true,
-                    "已找到登入按鈕，但無法開啟旁邊的原生啟動模式選單。沒有退回一般模式，以免意外載入 Dalamud。");
+                    "The Login button was found, but the native launch-mode menu could not be opened. Enhancer did not fall back to Normal mode, to avoid loading Dalamud unexpectedly.");
             }
 
-            status?.Report($"正在選擇「{launchMode.ToDisplayName()}」...");
+            status?.Report($"Selecting \"{launchMode.ToDisplayName()}\"...");
             var menuItem = await WaitForLaunchModeMenuItemAsync(
                 processId, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
             if (menuItem is null)
             {
                 return new LoginAutomationResult(false, false, true,
-                    $"XIVLauncher 已開啟啟動模式選單，但找不到「{launchMode.ToDisplayName()}」選項。為避免啟動錯誤模式，已停止登入。");
+                    $"XIVLauncher opened the launch-mode menu, but the option \"{launchMode.ToDisplayName()}\" was not found. Login was stopped to avoid launching in the wrong mode.");
             }
 
             clicked = InvokeOrClick(menuItem, mainWindow);
@@ -101,26 +101,26 @@ public sealed class LauncherUiAutomationService
         if (!clicked)
         {
             return new LoginAutomationResult(false, false, true,
-                "已定位啟動控制項，但 Windows 無法觸發它。請確認 Enhancer 與 XIVLauncher 的權限等級相同，然後重試。");
+                "The launch control was located, but Windows could not activate it. Make sure Enhancer and XIVLauncher are running at the same privilege level, then try again.");
         }
 
         if (string.IsNullOrWhiteSpace(otpSecret))
         {
             return new LoginAutomationResult(true, false, false,
-                "已自動按下登入。若帳號啟用了 OTP，請在 XIVLauncher 顯示驗證視窗時手動輸入當次驗證碼。");
+                "Login was submitted automatically. If OTP is enabled for this account, enter the current code manually when the verification prompt appears in XIVLauncher.");
         }
 
-        status?.Report("登入已提交，等待這個帳號的 OTP 對話框...");
+        status?.Report("Login submitted. Waiting for this account's OTP dialog...");
         var otpWindow = await WaitForOtpWindowAsync(
             processId, TimeSpan.FromSeconds(OtpDialogTimeoutSeconds), cancellationToken);
 
         if (otpWindow == IntPtr.Zero)
         {
             return new LoginAutomationResult(true, false, true,
-                "已自動按下登入，但沒有出現 OTP 對話框。可能是 UID Cache 略過驗證，或 XIVLauncher 正在處理登入；請確認啟動器畫面。");
+                "Login was submitted automatically, but no OTP dialog appeared. UID Cache may have skipped verification, or XIVLauncher may still be processing the login. Check the launcher window.");
         }
 
-        status?.Report("已找到 OTP 對話框，正在填入驗證碼...");
+        status?.Report("OTP dialog found. Entering the verification code...");
         return await FillOtpAsync(otpWindow, otpSecret, cancellationToken);
     }
 
@@ -137,7 +137,7 @@ public sealed class LauncherUiAutomationService
         if (launchMode == LaunchMode.Normal)
             return true;
 
-        status?.Report("正在準備 XIVLauncher 的手動登入啟動模式...");
+        status?.Report("Preparing the manual login launch mode in XIVLauncher...");
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
 
@@ -162,14 +162,14 @@ public sealed class LauncherUiAutomationService
         if (optionsButton is null || !InvokeOrClick(optionsButton, mainWindow))
             return false;
 
-        status?.Report("正在將登入模式設為「" + launchMode.ToDisplayName() + "」...");
+        status?.Report($"Setting the launch mode to \"{launchMode.ToDisplayName()}\"...");
         var menuItem = await WaitForLaunchModeMenuItemAsync(
             launchedProcess.Id, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
         if (menuItem is null || !InvokeOrClick(menuItem, mainWindow))
             return false;
 
-        status?.Report("已選擇「" + launchMode.ToDisplayName() + "」。請輸入密碼後再按下登入。");
+        status?.Report($"Selected \"{launchMode.ToDisplayName()}\". Enter your password, then click Login.");
         return true;
     }
 
@@ -515,7 +515,7 @@ public sealed class LauncherUiAutomationService
             var otpTextBox = FindOtpTextBox(otpRoot);
             if (otpTextBox is null)
                 return new LoginAutomationResult(true, false, true,
-                    "已找到 OTP 視窗，但無法辨識輸入欄位；請使用 Enhancer 顯示的驗證碼手動輸入。");
+                    "The OTP window was found, but its input field could not be identified. Enter the code shown in Enhancer manually.");
 
             var valuePattern = (ValuePattern)otpTextBox.GetCurrentPattern(ValuePattern.Pattern);
             var code = TotpGenerator.Generate(secret);
@@ -533,19 +533,19 @@ public sealed class LauncherUiAutomationService
             if (okButton is not null && InvokeOrClick(okButton, otpWindow))
             {
                 return new LoginAutomationResult(true, true, false,
-                    "已自動填入並提交 OTP，XIVLauncher 正在登入遊戲。");
+                    "OTP was entered and submitted automatically. XIVLauncher is logging in to the game.");
             }
 
             SetForegroundWindow(otpWindow);
             otpTextBox.SetFocus();
             SendEnterKey();
             return new LoginAutomationResult(true, true, false,
-                "已自動填入 OTP 並送出確認鍵，XIVLauncher 正在登入遊戲。");
+                "OTP was entered automatically and the confirmation key was sent. XIVLauncher is logging in to the game.");
         }
         catch (Exception ex)
         {
             return new LoginAutomationResult(true, false, true,
-                $"登入已提交，但自動填入 OTP 失敗：{ex.Message}");
+                $"Login was submitted, but automatic OTP entry failed: {ex.Message}");
         }
     }
 
@@ -593,14 +593,14 @@ public sealed class LauncherUiAutomationService
                 var button = buttons[i];
                 var name = GetAccessibleName(button);
                 var rect = button.Current.BoundingRectangle;
-                descriptions.Add($"{(string.IsNullOrWhiteSpace(name) ? "(無名稱)" : name)} [{rect.Left:0},{rect.Top:0},{rect.Width:0}x{rect.Height:0}]");
+                descriptions.Add($"{(string.IsNullOrWhiteSpace(name) ? "(unnamed)" : name)} [{rect.Left:0},{rect.Top:0},{rect.Width:0}x{rect.Height:0}]");
             }
 
-            return descriptions.Count == 0 ? "沒有可存取的按鈕" : string.Join("；", descriptions);
+            return descriptions.Count == 0 ? "No accessible buttons" : string.Join("; ", descriptions);
         }
         catch (Exception ex)
         {
-            return $"讀取按鈕資訊失敗：{ex.Message}";
+            return $"Failed to read button information: {ex.Message}";
         }
     }
 
@@ -682,10 +682,10 @@ public sealed class LauncherUiAutomationService
                 }
 
                 var nextStatus = updateCheckVisible
-                    ? "XIVLauncher 正在檢查／安裝更新，完成後會自動繼續登入..."
+                    ? "XIVLauncher is checking for or installing updates. Login will continue automatically when it is done..."
                     : mainWindowSeen
-                        ? "XIVLauncher 主畫面已出現，正在等待帳號欄位與登入按鈕載入..."
-                        : "等待 XIVLauncher 完成啟動與更新檢查...";
+                        ? "The XIVLauncher main window is visible. Waiting for the account field and Login button to load..."
+                        : "Waiting for XIVLauncher to finish starting and checking for updates...";
 
                 if (!string.Equals(lastStatus, nextStatus, StringComparison.Ordinal))
                 {

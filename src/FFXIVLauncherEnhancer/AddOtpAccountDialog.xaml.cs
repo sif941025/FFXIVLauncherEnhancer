@@ -25,7 +25,7 @@ public partial class AddOtpAccountDialog : Window
 
         if (string.IsNullOrWhiteSpace(secret))
         {
-            ValidationTextBlock.Text = "請輸入 OTP Secret Key。";
+            ValidationTextBlock.Text = "Enter an OTP secret key.";
             OtpSecretPasswordBox.Focus();
             return;
         }
@@ -34,7 +34,7 @@ public partial class AddOtpAccountDialog : Window
             secret.Length % 8 is 1 or 3 or 6 ||
             !secret.All(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".Contains(c)))
         {
-            ValidationTextBlock.Text = "密鑰格式不正確。請輸入有效的 Base32 OTP Secret Key（至少 16 個字元）。";
+            ValidationTextBlock.Text = "The secret key format is invalid. Enter a valid Base32 OTP secret key (at least 16 characters).";
             OtpSecretPasswordBox.Focus();
             return;
         }
@@ -45,7 +45,7 @@ public partial class AddOtpAccountDialog : Window
         }
         catch (FormatException)
         {
-            ValidationTextBlock.Text = "無法解碼這組 Base32 密鑰，請檢查是否複製完整。";
+            ValidationTextBlock.Text = "Unable to decode this Base32 secret. Check that the entire key was copied.";
             OtpSecretPasswordBox.Focus();
             return;
         }

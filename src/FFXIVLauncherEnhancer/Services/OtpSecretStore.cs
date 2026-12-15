@@ -33,11 +33,11 @@ public sealed class OtpSecretStore
     public void SaveSecret(string accountId, string secret)
     {
         if (string.IsNullOrWhiteSpace(secret))
-            throw new ArgumentException("OTP Secret 不可為空。", nameof(secret));
+            throw new ArgumentException("The OTP secret cannot be empty.", nameof(secret));
 
         var normalized = secret.Trim().Replace(" ", string.Empty).ToUpperInvariant();
         if (!normalized.All(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".Contains(c)))
-            throw new ArgumentException("OTP Secret 必須是有效的 Base32 字元。", nameof(secret));
+            throw new ArgumentException("The OTP secret must contain valid Base32 characters.", nameof(secret));
 
         var bytes = System.Text.Encoding.UTF8.GetBytes(normalized);
         var blob = Marshal.AllocHGlobal(bytes.Length);
@@ -55,7 +55,7 @@ public sealed class OtpSecretStore
             };
 
             if (!CredWrite(ref credential, 0))
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "無法將 OTP Secret 儲存至 Windows Credential Manager。");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to save the OTP secret to Windows Credential Manager.");
         }
         finally
         {
@@ -99,7 +99,7 @@ public sealed class OtpSecretStore
             var error = Marshal.GetLastWin32Error();
             // ERROR_NOT_FOUND: secret was already absent.
             if (error != 1168)
-                throw new Win32Exception(error, "無法刪除 OTP Secret。");
+                throw new Win32Exception(error, "Unable to delete the OTP secret.");
         }
     }
 

@@ -52,7 +52,7 @@ public sealed class UpdateService
 #endif
 
         if (release is null || string.IsNullOrWhiteSpace(release.TagName))
-            throw new InvalidDataException("GitHub 沒有回傳有效的版本資訊。");
+            throw new InvalidDataException("GitHub did not return valid release information.");
 
 #if BETA_BUILD
         var versionText = release.TagName["beta-".Length..];
@@ -60,7 +60,7 @@ public sealed class UpdateService
         var versionText = release.TagName.Trim().TrimStart('v', 'V');
 #endif
         if (!Version.TryParse(versionText, out var latestVersion))
-            throw new InvalidDataException($"無法識別版本號：{release.TagName}");
+            throw new InvalidDataException($"Unable to identify version number: {release.TagName}");
 
         if (latestVersion <= CurrentVersion)
             return new UpdateCheckResult(false, CurrentVersion, latestVersion, release.HtmlUrl, null, null, release.Body);
@@ -74,12 +74,12 @@ public sealed class UpdateService
 #endif
 
         if (updateAsset is null || string.IsNullOrWhiteSpace(updateAsset.BrowserDownloadUrl))
-            throw new InvalidDataException("最新版本沒有附上可用的 Windows 更新檔。");
+            throw new InvalidDataException("The latest release does not include a usable Windows update package.");
 
         var expectedHash = updateAsset.Digest;
         if (string.IsNullOrWhiteSpace(expectedHash) ||
             !expectedHash.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("發布檔缺少 SHA-256 摘要，為安全起見不會安裝。");
+            throw new InvalidDataException("The release is missing its SHA-256 checksum. Installation was cancelled for security.");
 
         return new UpdateCheckResult(
             true, CurrentVersion, latestVersion, release.HtmlUrl,
@@ -94,7 +94,7 @@ public sealed class UpdateService
         if (!update.HasUpdate ||
             string.IsNullOrWhiteSpace(update.UpdateUrl) ||
             string.IsNullOrWhiteSpace(update.Sha256))
-            throw new InvalidOperationException("沒有可下載的有效更新。");
+            throw new InvalidOperationException("No valid update is available to download.");
 
         var tempDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -133,7 +133,7 @@ public sealed class UpdateService
         if (!actualHash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(updatePath);
-            throw new InvalidDataException("更新檔 SHA-256 驗證失敗，已取消更新。");
+            throw new InvalidDataException("Update SHA-256 verification failed. The update was cancelled.");
         }
 
         progress?.Report(1);
@@ -143,12 +143,12 @@ public sealed class UpdateService
     public void StartSelfUpdateAndExit(string updatePath)
     {
         if (!File.Exists(updatePath))
-            throw new FileNotFoundException("找不到下載的更新檔。", updatePath);
+            throw new FileNotFoundException("The downloaded update file could not be found.", updatePath);
 
         var targetPath = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(targetPath) ||
             !string.Equals(Path.GetFileName(targetPath), "FFXIVLauncherEnhancer.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("無法安全識別目前 Enhancer 的執行檔位置。");
+            throw new InvalidOperationException("Unable to safely determine the current Enhancer executable path.");
 
         var processId = Environment.ProcessId;
         var scriptPath = Path.Combine(Path.GetDirectoryName(updatePath)!, "apply-update.ps1");
@@ -184,7 +184,7 @@ try {
 
         var updater = Process.Start(startInfo);
         if (updater is null)
-            throw new InvalidOperationException("Windows 無法啟動自動更新程序。");
+            throw new InvalidOperationException("Windows could not start the automatic updater.");
 
         updater.Dispose();
         System.Windows.Application.Current.Shutdown();
@@ -206,11 +206,11 @@ try {
             .FirstOrDefault();
 
         if (release is null || string.IsNullOrWhiteSpace(release.TagName))
-            throw new InvalidDataException("GitHub 沒有找到可用的測試版發布。");
+            throw new InvalidDataException("No usable Beta release was found on GitHub.");
 
         var versionText = release.TagName["beta-".Length..];
         if (!Version.TryParse(versionText, out var latestVersion))
-            throw new InvalidDataException($"無法識別測試版版本號：{release.TagName}");
+            throw new InvalidDataException($"Unable to identify Beta version number: {release.TagName}");
 
         if (latestVersion <= CurrentVersion)
         {
@@ -221,12 +221,12 @@ try {
         var asset = release.Assets?.FirstOrDefault(item =>
             string.Equals(item.Name, BetaInstallerAssetName, StringComparison.OrdinalIgnoreCase));
         if (asset is null || string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl))
-            throw new InvalidDataException("最新測試版沒有附上可用的 Windows 安裝程式。");
+            throw new InvalidDataException("The latest Beta release does not include a usable Windows installer.");
 
         var expectedHash = asset.Digest;
         if (string.IsNullOrWhiteSpace(expectedHash) ||
             !expectedHash.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("測試版安裝檔缺少 SHA-256 摘要，為安全起見不會安裝。");
+            throw new InvalidDataException("The Beta installer is missing its SHA-256 checksum. Installation was cancelled for security.");
 
         return new UpdateCheckResult(
             true,
@@ -246,7 +246,7 @@ try {
         if (!update.HasUpdate ||
             string.IsNullOrWhiteSpace(update.UpdateUrl) ||
             string.IsNullOrWhiteSpace(update.Sha256))
-            throw new InvalidOperationException("沒有可下載的有效測試版安裝程式。");
+            throw new InvalidOperationException("No valid Beta installer is available to download.");
 
         var tempDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -282,7 +282,7 @@ try {
         if (!actualHash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(installerPath);
-            throw new InvalidDataException("測試版安裝檔 SHA-256 驗證失敗，已取消安裝。");
+            throw new InvalidDataException("Beta installer SHA-256 verification failed. Installation was cancelled.");
         }
 
         progress?.Report(1);
@@ -292,7 +292,7 @@ try {
     public void StartBetaInstallerAndExit(string installerPath)
     {
         if (!File.Exists(installerPath))
-            throw new FileNotFoundException("找不到測試版安裝程式。", installerPath);
+            throw new FileNotFoundException("The Beta installer could not be found.", installerPath);
 
         var process = Process.Start(new ProcessStartInfo
         {
@@ -301,7 +301,7 @@ try {
             UseShellExecute = true
         });
         if (process is null)
-            throw new InvalidOperationException("Windows 無法啟動測試版安裝程式。");
+            throw new InvalidOperationException("Windows could not start the Beta installer.");
 
         process.Dispose();
         System.Windows.Application.Current.Shutdown();
@@ -315,7 +315,7 @@ try {
     {
         if (!update.HasUpdate || string.IsNullOrWhiteSpace(update.UpdateUrl) ||
             string.IsNullOrWhiteSpace(update.Sha256))
-            throw new InvalidOperationException("沒有可下載的有效更新。");
+            throw new InvalidOperationException("No valid update is available to download.");
 
         var tempDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -347,7 +347,7 @@ try {
         if (!actualHash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(installerPath);
-            throw new InvalidDataException("安裝檔 SHA-256 驗證失敗，已取消更新。");
+            throw new InvalidDataException("Installer SHA-256 verification failed. The update was cancelled.");
         }
         progress?.Report(1);
         return installerPath;
@@ -356,14 +356,14 @@ try {
     public void StartInstallerAndExit(string installerPath)
     {
         if (!File.Exists(installerPath))
-            throw new FileNotFoundException("找不到下載的更新安裝檔。", installerPath);
+            throw new FileNotFoundException("The downloaded update installer could not be found.", installerPath);
         var process = Process.Start(new ProcessStartInfo
         {
             FileName = installerPath,
             Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
             UseShellExecute = true
         });
-        if (process is null) throw new InvalidOperationException("Windows 無法啟動更新安裝程式。");
+        if (process is null) throw new InvalidOperationException("Windows could not start the update installer.");
         process.Dispose();
         System.Windows.Application.Current.Shutdown();
     }

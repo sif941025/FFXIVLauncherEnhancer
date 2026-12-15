@@ -241,11 +241,11 @@ public sealed class GameSessionTracker
             if (!IsExpectedLauncherProcessRunning(
                     launcherProcessId, launcherStartUtc, launcherExecutablePath))
             {
-                progress?.Report($"偵測到 {accountName} 的 XIVLauncher 已關閉，已取消這次遊戲程序等待。");
+                progress?.Report($"Detected that {accountName}'s XIVLauncher has closed. Cancelled waiting for this game process.");
                 return [];
             }
 
-            progress?.Report($"已提交 {accountName} 的登入，正在等待 FFXIV 遊戲程序建立...");
+            progress?.Report($"Login submitted for {accountName} 的登入; waiting for the FFXIV game process to start...");
             await Task.Delay(750, cancellationToken);
         }
 

@@ -21,11 +21,11 @@ public partial class SelectableErrorDialog : Window
         try
         {
             Clipboard.SetText(ErrorDetailsTextBox.Text);
-            CopyStatusTextBlock.Text = "完整錯誤內容已複製到剪貼簿。";
+            CopyStatusTextBlock.Text = "Full error details copied to the clipboard.";
         }
         catch (Exception ex)
         {
-            CopyStatusTextBlock.Text = "複製失敗：" + ex.Message;
+            CopyStatusTextBlock.Text = "Copy failed: " + ex.Message;
         }
     }
 }
