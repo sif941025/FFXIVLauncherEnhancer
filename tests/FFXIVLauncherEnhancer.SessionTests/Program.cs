@@ -278,11 +278,9 @@ static int RunQuickLinkPreferenceTests()
         restored?.SkippedUpdateVersion == "1.0.0");
 
     Console.WriteLine();
-    Console.WriteLine($"{6 - failures}/{6} shortcut/update preference tests passed.");
     Check("Stable Beta channel preference persists through settings serialization",
         restored?.EnableBetaChannel == true);
     Console.WriteLine();
-    Console.WriteLine($"{7 - failures}/7 shortcut/update preference tests passed.");
     return failures;
 
     void Check(string name, bool passed)
@@ -432,3 +430,4 @@ static int RunAppDataBackupTests()
             failures++;
     }
 }
+
