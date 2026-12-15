@@ -257,7 +257,15 @@
         </Grid>
 
         <Border Grid.Row="2" Margin="0,18,0,0" Padding="12,12" Background="#191F2B" BorderBrush="#34425B" BorderThickness="1" CornerRadius="12">
-            <WrapPanel VerticalAlignment="Center">
+            <StackPanel>
+                <Button x:Name="LoginSelectedAccountButton" Content="啟動遊戲"
+                        FontSize="20" FontWeight="SemiBold" Height="64" Margin="0"
+                        Background="#7256D8" BorderBrush="#8069E8"
+                        Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+                <TextBlock x:Name="RestartPromptTextBlock" Visibility="Collapsed"
+                           Foreground="#F5C86B" FontSize="11" TextWrapping="Wrap"
+                           Margin="2,7,2,0"/>
+                <WrapPanel VerticalAlignment="Center" Margin="0,12,0,0">
                 <Button x:Name="MogStationButton" Content="Mog Station（莫古站）"
                         Click="MogStationButton_Click" Padding="13,10"/>
                 <Button x:Name="CrystalStoreButton" Content="水晶商城"
@@ -282,7 +290,8 @@
                         FontSize="21" FontWeight="SemiBold" Padding="0"
                         Background="Transparent" BorderBrush="#8069E8" BorderThickness="1"
                         Click="AddQuickLinkButton_Click" ToolTip="新增自訂網站"/>
-            </WrapPanel>
+                </WrapPanel>
+            </StackPanel>
         </Border>
 
         <Border Grid.Row="3" Margin="0,14,0,0" Padding="12,10" Background="#191F2B" CornerRadius="8">
