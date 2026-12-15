@@ -56,7 +56,7 @@ public sealed class OtpSecretStore
         finally
         {
             CryptographicOperations.ZeroMemory(bytes);
-            Marshal.ZeroFreeHGlobal(blob);
+            Marshal.FreeHGlobal(blob);
         }
     }
 
