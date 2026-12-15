@@ -11,9 +11,15 @@ namespace FFXIVLauncherEnhancer.Services;
 
 public sealed class UpdateService
 {
+#if BETA_BUILD
+    private const string LatestReleaseApi =
+        "https://api.github.com/repos/sif941025/FFXIVLauncherEnhancer/releases?per_page=30";
+    private const string InstallerAssetName = "FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe";
+#else
     private const string LatestReleaseApi =
         "https://api.github.com/repos/sif941025/FFXIVLauncherEnhancer/releases/latest";
     private const string InstallerAssetName = "FFXIVLauncherEnhancer-Setup-win-x64.exe";
+#endif
 
     private static readonly HttpClient Http = CreateHttpClient();
 
@@ -28,13 +34,27 @@ public sealed class UpdateService
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+#if BETA_BUILD
+        var releases = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(
+            stream, cancellationToken: cancellationToken);
+        var release = releases?
+            .Where(item => item.Prerelease &&
+                item.TagName?.StartsWith("beta-", StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(item => item.PublishedAt ?? item.CreatedAt)
+            .FirstOrDefault();
+#else
         var release = await JsonSerializer.DeserializeAsync<GitHubRelease>(
             stream, cancellationToken: cancellationToken);
+#endif
 
         if (release is null || string.IsNullOrWhiteSpace(release.TagName))
             throw new InvalidDataException("GitHub 沒有回傳有效的版本資訊。");
 
+#if BETA_BUILD
+        var versionText = release.TagName["beta-".Length..];
+#else
         var versionText = release.TagName.Trim().TrimStart('v', 'V');
+#endif
         if (!Version.TryParse(versionText, out var latestVersion))
             throw new InvalidDataException($"無法識別版本號：{release.TagName}");
 
@@ -69,11 +89,15 @@ public sealed class UpdateService
 
         var tempDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+#if BETA_BUILD
+            "SIF Shifts", "FFXIVLauncherEnhancer-Beta", "Updates");
+#else
             "SIF Shifts", "FFXIVLauncherEnhancer", "Updates");
+#endif
         Directory.CreateDirectory(tempDirectory);
 
         var installerPath = Path.Combine(
-            tempDirectory, $"FFXIVLauncherEnhancer-Setup-{update.LatestVersion}.exe");
+            tempDirectory, $"FFXIVLauncherEnhancer-{(AppBuildChannel.IsBeta ? "Beta-" : "")}Setup-{update.LatestVersion}.exe");
 
         using var response = await Http.GetAsync(
             update.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -151,6 +175,15 @@ public sealed class UpdateService
 
         [JsonPropertyName("assets")]
         public List<GitHubReleaseAsset>? Assets { get; set; }
+
+        [JsonPropertyName("prerelease")]
+        public bool Prerelease { get; set; }
+
+        [JsonPropertyName("published_at")]
+        public DateTimeOffset? PublishedAt { get; set; }
+
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset? CreatedAt { get; set; }
     }
 
     private sealed class GitHubReleaseAsset
