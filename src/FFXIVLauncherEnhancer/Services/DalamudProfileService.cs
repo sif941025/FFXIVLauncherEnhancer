@@ -13,7 +13,7 @@ namespace FFXIVLauncherEnhancer.Services;
 public sealed class DalamudProfileService
 {
     public const string SharedProfileId = "";
-    public const string SharedProfileName = "共用插件設定（目前設定）";
+    public const string SharedProfileName = "Shared Plugin Settings (Current Settings)";
 
     private static readonly HashSet<string> ExcludedDirectories =
         new(StringComparer.OrdinalIgnoreCase)
@@ -177,7 +177,7 @@ public sealed class DalamudProfileService
                 x.Id != profileId &&
                 string.Equals(x.Name, name, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new InvalidOperationException($"已存在名稱為「{name}」的插件設定檔。");
+            throw new InvalidOperationException($"A profile named "{name}" already exists.");
         }
 
         profile.Name = name;
@@ -457,15 +457,15 @@ public sealed class DalamudProfileService
 
     private static DalamudProfile GetRequiredProfile(AppSettings settings, string profileId) =>
         settings.DalamudProfiles.FirstOrDefault(x => x.Id == profileId)
-        ?? throw new InvalidOperationException("找不到指定的 Dalamud 設定檔。");
+        ?? throw new InvalidOperationException("The specified Dalamud profile could not be found.");
 
     private static string NormalizeName(string name)
     {
         name = name.Trim();
         if (string.IsNullOrWhiteSpace(name))
-            throw new InvalidOperationException("設定檔名稱不能為空白。");
+            throw new InvalidOperationException("The profile name cannot be empty.");
         if (name.Length > 60)
-            throw new InvalidOperationException("設定檔名稱不能超過 60 個字元.");
+            throw new InvalidOperationException("The profile name cannot exceed 60 characters.");
         return name;
     }
 
@@ -474,7 +474,7 @@ public sealed class DalamudProfileService
         if (settings.DalamudProfiles.Any(x =>
                 string.Equals(x.Name, name, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new InvalidOperationException($"已存在名稱為「{name}」的設定檔。");
+            throw new InvalidOperationException($"A profile named "{name}" already exists.");
         }
     }
 
@@ -484,7 +484,7 @@ public sealed class DalamudProfileService
     private static void EnsureValidProfileId(string id)
     {
         if (!IsValidProfileId(id))
-            throw new InvalidOperationException("Dalamud 設定檔 ID 格式無效。");
+            throw new InvalidOperationException("The Dalamud profile ID is invalid.");
     }
 
     private static void EnsureWithinRoot(string path, string root)
@@ -499,7 +499,7 @@ public sealed class DalamudProfileService
                 normalizedRoot.TrimEnd(Path.DirectorySeparatorChar),
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("設定檔路徑超出允許範圍。");
+            throw new InvalidOperationException("The profile path is outside the allowed directory.");
         }
     }
 
