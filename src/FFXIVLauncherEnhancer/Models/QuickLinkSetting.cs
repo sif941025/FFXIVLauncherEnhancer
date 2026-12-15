@@ -22,7 +22,7 @@ public sealed class QuickLinkSetting
         new()
         {
             Id = "mogstation",
-            Name = "Mog Station（莫古站）",
+            Name = "Mog Station",
             DefaultUrl = "https://www.mogstation.com",
             Url = "https://www.mogstation.com",
             UrlMode = "Default"
@@ -30,7 +30,7 @@ public sealed class QuickLinkSetting
         new()
         {
             Id = "crystal-store",
-            Name = "水晶商城",
+            Name = "FFXIV Online Store",
             DefaultUrl = "https://store.finalfantasyxiv.com/ffxivstore/en-gb/",
             Url = "https://store.finalfantasyxiv.com/ffxivstore/en-gb/",
             UrlMode = "Default"
@@ -38,7 +38,7 @@ public sealed class QuickLinkSetting
         new()
         {
             Id = "xivlauncher",
-            Name = "開啟 XIVLauncher（不登入）",
+            Name = "Open XIVLauncher (No Login)",
             DefaultUrl = string.Empty,
             Url = string.Empty,
             UrlMode = "Default"
@@ -46,7 +46,7 @@ public sealed class QuickLinkSetting
         new()
         {
             Id = "huijiwiki",
-            Name = "灰機 Wiki",
+            Name = "Huiji Wiki",
             DefaultUrl = "https://ff14.huijiwiki.com/wiki/首页",
             Url = "https://ff14.huijiwiki.com/wiki/首页",
             UrlMode = "Default"
