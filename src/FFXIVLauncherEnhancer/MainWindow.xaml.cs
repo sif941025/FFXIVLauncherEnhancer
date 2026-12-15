@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
 
@@ -12,20 +11,28 @@ namespace FFXIVLauncherEnhancer;
 public partial class MainWindow : Window
 {
     private readonly LauncherLocator _launcherLocator = new();
-    private readonly LauncherStarter _launcherStarter = new();
     private readonly LauncherLoginService _loginService = new();
     private readonly LauncherUiAutomationService _launcherUiAutomationService = new();
     private readonly SettingsStore _settingsStore = new();
     private readonly UpdateService _updateService = new();
     private readonly XivLauncherAccountService _accountService = new();
     private readonly OtpSecretStore _otpSecretStore = new();
+    private readonly GameSessionTracker _sessionTracker = new();
     private readonly ObservableCollection<XivLauncherAccount> _accounts = [];
-    private readonly DispatcherTimer _otpTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
+    private readonly DispatcherTimer _otpTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _sessionTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _restartConfirmTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    private readonly HashSet<string> _pendingTrackingAccounts = new(StringComparer.OrdinalIgnoreCase);
     private AppSettings _settings;
     private LauncherCandidate? _selectedCandidate;
     private XivLauncherAccount? _selectedAccount;
     private bool _isSyncingAccounts;
+    private bool _isInitializingLaunchMode = true;
+    private string? _pendingRestartAccountId;
+    private LaunchMode _pendingRestartMode;
+    private DateTime _restartConfirmExpiresUtc;
 
     public MainWindow()
     {
@@ -34,128 +41,173 @@ public partial class MainWindow : Window
         _settings = _settingsStore.Load();
         AccountsListBox.ItemsSource = _accounts;
 
+        LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
+        _isInitializingLaunchMode = false;
+
         Loaded += MainWindow_Loaded;
-        Closing += (_, _) => _accountService.Dispose();
+        Closing += (_, _) =>
+        {
+            _otpTimer.Stop();
+            _sessionTimer.Stop();
+            _restartConfirmTimer.Stop();
+            _accountService.Dispose();
+        };
+
         _accountService.AccountsChanged += (_, _) =>
             Dispatcher.BeginInvoke(new Action(SyncAccountsFromDisk));
+
         _otpTimer.Tick += (_, _) => RefreshOtpPreview();
+        _sessionTimer.Tick += (_, _) => RefreshAccountSessionStatuses();
+        _restartConfirmTimer.Tick += (_, _) => UpdateRestartConfirmationCountdown();
+
         _otpTimer.Start();
+        _sessionTimer.Start();
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        await DetectLauncherAsync(allowAutoStart: true);
+        await DetectLauncherAsync();
         SyncAccountsFromDisk();
         _accountService.StartWatching();
+        RefreshAccountSessionStatuses();
         _ = CheckForUpdatesInBackgroundAsync();
     }
 
-    private async Task DetectLauncherAsync(bool allowAutoStart)
+    private async Task DetectLauncherAsync()
     {
-        DetectButton.IsEnabled = false;
         StatusTextBlock.Text = "正在搜尋 XIVLauncher 安裝位置...";
 
-        LauncherDetectionResult result;
         try
         {
-            result = await Task.Run(() => _launcherLocator.Detect(_settings.LauncherExecutablePath));
+            var result = await Task.Run(() =>
+                _launcherLocator.Detect(_settings.LauncherExecutablePath));
+
+            _selectedCandidate = result.BestCandidate;
+            if (_selectedCandidate is null)
+            {
+                StatusTextBlock.Text = "尚未找到 XIVLauncher。請至「設定」指定 XIVLauncher.exe。";
+                LoginSelectedAccountButton.IsEnabled = false;
+                return;
+            }
+
+            LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null;
+            StatusTextBlock.Text = $"已找到 XIVLauncher：{_selectedCandidate.ExecutablePath}";
         }
         catch (Exception ex)
         {
-            DetectButton.IsEnabled = true;
-            StatusTextBlock.Text = $"偵測時發生錯誤：{ex.Message}";
-            return;
-        }
-
-        _selectedCandidate = result.BestCandidate;
-        UpdateDetectionDisplay();
-
-        if (allowAutoStart && _settings.AutoStartLauncher &&
-            _selectedCandidate is { IsRunning: false } candidate)
-        {
-            try
-            {
-                var startResult = _launcherStarter.Start(candidate.ExecutablePath);
-                StatusTextBlock.Text = startResult.ExistingProcessDetected
-                    ? "已送出 XIVLauncher 啟動要求；偵測到既有程序，是否開啟新實例由 XIVLauncher 自身決定。"
-                    : "已啟動 XIVLauncher。Enhancer 會保持開啟。";
-            }
-            catch (Exception ex)
-            {
-                StatusTextBlock.Text = $"找到 XIVLauncher，但啟動失敗：{ex.Message}";
-            }
-        }
-
-        DetectButton.IsEnabled = true;
-    }
-
-    private void UpdateDetectionDisplay()
-    {
-        if (_selectedCandidate is null)
-        {
-            LauncherPathTextBox.Text = string.Empty;
-            DetectionSourceTextBlock.Text =
-                "尚未找到 XIVLauncher。請確認已安裝，或使用「手動選擇」指定 XIVLauncher.exe。";
-            LaunchButton.IsEnabled = false;
+            _selectedCandidate = null;
             LoginSelectedAccountButton.IsEnabled = false;
-            OpenFolderButton.IsEnabled = false;
-            StatusTextBlock.Text = "找不到 XIVLauncher。";
-            return;
+            StatusTextBlock.Text = $"偵測 XIVLauncher 失敗：{ex.Message}";
         }
-
-        LauncherPathTextBox.Text = _selectedCandidate.ExecutablePath;
-        DetectionSourceTextBlock.Text = $"偵測方式：{_selectedCandidate.Source}";
-        LaunchButton.IsEnabled = true;
-        LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null;
-        OpenFolderButton.IsEnabled = true;
-
-        StatusTextBlock.Text = _selectedCandidate.IsRunning
-            ? "已找到 XIVLauncher，目前正在執行。"
-            : "已找到 XIVLauncher，可以啟動。";
     }
 
-    private async void DetectButton_Click(object sender, RoutedEventArgs e) =>
-        await DetectLauncherAsync(allowAutoStart: false);
-
-    private async void BrowseButton_Click(object sender, RoutedEventArgs e)
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
+        var window = new LauncherSettingsWindow(_settings.LauncherExecutablePath)
         {
-            Title = "選擇 XIVLauncher.exe",
-            Filter = "XIVLauncher (XIVLauncher.exe)|XIVLauncher.exe|執行檔 (*.exe)|*.exe",
-            CheckFileExists = true,
-            Multiselect = false,
-            FileName = "XIVLauncher.exe"
+            Owner = this
         };
 
-        if (dialog.ShowDialog(this) != true)
+        if (window.ShowDialog() != true || string.IsNullOrWhiteSpace(window.SelectedLauncherPath))
             return;
 
-        _settings.LauncherExecutablePath = dialog.FileName;
+        _settings.LauncherExecutablePath = window.SelectedLauncherPath;
         SaveSettings();
-        await DetectLauncherAsync(allowAutoStart: false);
+        await DetectLauncherAsync();
+    }
+
+    private void LaunchModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingLaunchMode)
+            return;
+
+        if (Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode))
+        {
+            _settings.LaunchMode = mode;
+            SaveSettings();
+            ResetRestartConfirmation();
+            StatusTextBlock.Text = $"已選擇啟動模式：{mode.ToDisplayName()}。";
+        }
     }
 
     private async void LoginSelectedAccountButton_Click(object sender, RoutedEventArgs e)
     {
-        // Freeze the account selection for this launch; the list remains usable
-        // while UI Automation waits for the corresponding launcher window.
         var account = _selectedAccount;
         var candidate = _selectedCandidate;
+        var launchMode = GetSelectedLaunchMode();
+
         if (account is null || candidate is null)
         {
-            MessageBox.Show(this, "請先選擇一個 XIVLauncher 帳號，並確認已找到啟動器。",
-                "無法登入", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, "請先選擇帳號，並確認已在「設定」指定有效的 XIVLauncher.exe。",
+                "無法啟動", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
+        // Existing game processes are only closed when they were previously
+        // launched and recorded by this Enhancer under this exact account ID.
+        var existingSessions = _sessionTracker.GetActiveSessions(account.Id);
+        if (existingSessions.Count > 0)
+        {
+            var confirmationArmed =
+                string.Equals(_pendingRestartAccountId, account.Id, StringComparison.OrdinalIgnoreCase) &&
+                _pendingRestartMode == launchMode &&
+                DateTime.UtcNow <= _restartConfirmExpiresUtc;
+
+            if (!confirmationArmed)
+            {
+                ArmRestartConfirmation(account, launchMode, existingSessions);
+                return;
+            }
+
+            ResetRestartConfirmation();
+
+            StatusTextBlock.Text = $"正在關閉 {account.UserName} 先前啟動的 FFXIV 程序...";
+            var closed = _sessionTracker.ForceCloseAccountSessions(account.Id);
+            var remaining = _sessionTracker.GetActiveSessions(account.Id);
+
+            if (remaining.Count > 0)
+            {
+                var pids = string.Join(", ", remaining.Select(x => x.GameProcessId));
+                MessageBox.Show(this,
+                    $"有些遊戲程序無法關閉（PID：{pids}）。為避免同一帳號重複啟動，本次不會繼續登入。\n\n請先確認遊戲沒有以系統管理員權限執行，並確認 Enhancer 與遊戲使用相同權限。",
+                    "無法關閉舊遊戲", MessageBoxButton.OK, MessageBoxImage.Warning);
+                RefreshAccountSessionStatuses();
+                return;
+            }
+
+            var closedPids = closed.Count == 0
+                ? "已確認舊程序已結束"
+                : string.Join(", ", closed.Select(x => x.GameProcessId));
+            StatusTextBlock.Text = $"已關閉舊遊戲程序（{closedPids}），準備以「{launchMode.ToDisplayName()}」重新啟動...";
+            RefreshAccountSessionStatuses();
+        }
+        else
+        {
+            ResetRestartConfirmation();
+        }
+
+        if (_pendingTrackingAccounts.Contains(account.Id))
+        {
+            StatusTextBlock.Text = $"帳號 {account.UserName} 的登入流程仍在進行，正在等待遊戲程序建立。";
+            return;
+        }
+
+        await LaunchAccountAsync(account, candidate, launchMode);
+    }
+
+    private async Task LaunchAccountAsync(
+        XivLauncherAccount account,
+        LauncherCandidate candidate,
+        LaunchMode launchMode)
+    {
         string? otpSecret = null;
         if (account.UseOtp)
         {
             otpSecret = _otpSecretStore.ReadSecret(account.Id);
             if (string.IsNullOrWhiteSpace(otpSecret))
             {
-                MessageBox.Show(this, "這個帳號已啟用 OTP，但 Enhancer 尚未保存它的 OTP Secret。請先在右側設定密鑰。",
+                MessageBox.Show(this,
+                    "這個帳號已啟用 OTP，但 Enhancer 尚未保存它的 OTP Secret。請先在右側設定密鑰。",
                     "尚未設定 OTP", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -174,29 +226,38 @@ public partial class MainWindow : Window
         LoginSelectedAccountButton.IsEnabled = false;
         try
         {
-            using var process = _loginService.StartSelectedAccount(candidate.ExecutablePath, account);
+            using var launcherProcess = _loginService.StartSelectedAccount(candidate.ExecutablePath, account);
+            var launcherProcessId = launcherProcess.Id;
+            var launcherStartUtc = launcherProcess.StartTime.ToUniversalTime();
+
+            _pendingTrackingAccounts.Add(account.Id);
 
             if (manualPasswordRequired)
             {
-                StatusTextBlock.Text = $"已開啟帳號 {account.UserName}。此帳號未保存密碼，請在 XIVLauncher 輸入密碼並自行按登入。";
+                StatusTextBlock.Text = $"已開啟 {account.UserName}。請在 XIVLauncher 手動輸入密碼並登入；Enhancer 會持續辨識此帳號的遊戲程序。";
+                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc);
                 return;
             }
 
-            StatusTextBlock.Text = $"已開啟帳號 {account.UserName}，正在定位該視窗並自動提交登入...";
+            StatusTextBlock.Text = $"正在開啟 {account.UserName}，啟動模式：{launchMode.ToDisplayName()}...";
             var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
                     StatusTextBlock.Text = message;
             });
 
-            // UI Automation targets the exact process started above. Unlike the
-            // shared localhost OTP endpoint, it can safely identify each launcher
-            // window when multiple XIVLauncher instances are open.
             var result = await _launcherUiAutomationService.ClickLoginAndHandleOtpAsync(
-                process, otpSecret, progress);
+                launcherProcess, otpSecret, launchMode, progress);
 
             if (_selectedAccount?.Id == account.Id)
                 StatusTextBlock.Text = result.Message;
+
+            if (result.LoginFlowStarted)
+            {
+                // Track the exact launcher process tree so separate accounts can
+                // retain separate FFXIV PIDs even when several game clients are open.
+                StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc);
+            }
 
             if (!result.LoginFlowStarted || result.RequiresManualAction)
             {
@@ -206,8 +267,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"登入啟動失敗：{ex.Message}";
-            MessageBox.Show(this, ex.Message, "無法啟動登入流程",
+            _pendingTrackingAccounts.Remove(account.Id);
+            StatusTextBlock.Text = $"啟動失敗：{ex.Message}";
+            MessageBox.Show(this, ex.Message, "無法啟動遊戲",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -217,44 +279,144 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LaunchButton_Click(object sender, RoutedEventArgs e)
+    private void StartGameSessionTracking(
+        XivLauncherAccount account,
+        LaunchMode launchMode,
+        int launcherProcessId,
+        DateTime launcherStartUtc)
     {
-        if (_selectedCandidate is null)
-        {
-            StatusTextBlock.Text = "尚未找到 XIVLauncher，請先重新偵測或手動選擇。";
-            return;
-        }
+        _ = TrackGameSessionAsync(account, launchMode, launcherProcessId, launcherStartUtc);
+    }
 
+    private async Task TrackGameSessionAsync(
+        XivLauncherAccount account,
+        LaunchMode launchMode,
+        int launcherProcessId,
+        DateTime launcherStartUtc)
+    {
         try
         {
-            var result = _launcherStarter.Start(_selectedCandidate.ExecutablePath);
-            StatusTextBlock.Text = result.ExistingProcessDetected
-                ? "已再次送出 XIVLauncher 啟動要求。若啟動器本身採用單一執行個體，可能會切回既有視窗。"
-                : "已送出 XIVLauncher 啟動要求。";
+            var progress = new Progress<string>(message =>
+            {
+                if (_selectedAccount?.Id == account.Id)
+                    StatusTextBlock.Text = message;
+            });
+
+            var tracked = await _sessionTracker.WaitForAndTrackAsync(
+                launcherProcessId,
+                launcherStartUtc,
+                account.Id,
+                account.UserName,
+                launchMode,
+                TimeSpan.FromMinutes(15),
+                progress);
+
+            if (tracked.Count > 0)
+            {
+                var pids = string.Join(", ", tracked.Select(x => x.GameProcessId));
+                if (_selectedAccount?.Id == account.Id)
+                    StatusTextBlock.Text = $"已記錄 {account.UserName} 的 FFXIV 遊戲程序（PID：{pids}，模式：{launchMode.ToDisplayName()}）。";
+            }
+            else if (_selectedAccount?.Id == account.Id)
+            {
+                StatusTextBlock.Text = $"已啟動 {account.UserName} 的 XIVLauncher，但 15 分鐘內未能從該啟動器程序樹辨識 FFXIV.exe；為避免綁錯帳號，沒有建立程序紀錄。";
+            }
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"啟動失敗：{ex.Message}";
-            MessageBox.Show(this, ex.Message, "無法啟動 XIVLauncher",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            if (_selectedAccount?.Id == account.Id)
+                StatusTextBlock.Text = $"記錄 FFXIV 程序失敗：{ex.Message}";
+        }
+        finally
+        {
+            await Dispatcher.InvokeAsync(() =>
+            {
+                _pendingTrackingAccounts.Remove(account.Id);
+                RefreshAccountSessionStatuses();
+            });
         }
     }
 
-    private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
+    private void ArmRestartConfirmation(
+        XivLauncherAccount account,
+        LaunchMode launchMode,
+        IReadOnlyList<TrackedGameSession> sessions)
     {
-        if (_selectedCandidate is null)
-            return;
+        _pendingRestartAccountId = account.Id;
+        _pendingRestartMode = launchMode;
+        _restartConfirmExpiresUtc = DateTime.UtcNow.AddSeconds(8);
+        _restartConfirmTimer.Start();
 
-        var directory = Path.GetDirectoryName(_selectedCandidate.ExecutablePath);
-        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
-            return;
+        LoginSelectedAccountButton.Content = "再次按下以關閉並重啟（8 秒）";
+        var details = string.Join("、", sessions.Select(x =>
+            $"PID {x.GameProcessId}／{x.LaunchMode.ToDisplayName()}"));
 
-        Process.Start(new ProcessStartInfo
+        RestartPromptTextBlock.Text =
+            $"⚠ 已偵測到此帳號啟動的 FFXIV：{details}。若要強制關閉以上遊戲程序，並以「{launchMode.ToDisplayName()}」重新啟動，請在 8 秒內再次按下此按鈕。其他帳號的遊戲不會受到影響。";
+        RestartPromptTextBlock.Visibility = Visibility.Visible;
+        StatusTextBlock.Text = "需要再次按下啟動按鈕，才會關閉此帳號原本的遊戲程序。";
+    }
+
+    private void UpdateRestartConfirmationCountdown(object? sender, EventArgs e)
+    {
+        var remaining = (int)Math.Ceiling((_restartConfirmExpiresUtc - DateTime.UtcNow).TotalSeconds);
+        if (remaining <= 0)
         {
-            FileName = "explorer.exe",
-            Arguments = $"\"{directory}\"",
-            UseShellExecute = true
-        });
+            ResetRestartConfirmation();
+            return;
+        }
+
+        LoginSelectedAccountButton.Content = $"再次按下以關閉並重啟（{remaining} 秒）";
+    }
+
+    private void ResetRestartConfirmation()
+    {
+        _restartConfirmTimer.Stop();
+        _pendingRestartAccountId = null;
+        _restartConfirmExpiresUtc = DateTime.MinValue;
+        LoginSelectedAccountButton.Content = "啟動遊戲";
+        RestartPromptTextBlock.Text = string.Empty;
+        RestartPromptTextBlock.Visibility = Visibility.Collapsed;
+    }
+
+    private LaunchMode GetSelectedLaunchMode()
+    {
+        return Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode)
+            ? mode
+            : LaunchMode.Normal;
+    }
+
+    private void RefreshAccountSessionStatuses()
+    {
+        var active = _sessionTracker.GetActiveSessions();
+        foreach (var account in _accounts)
+        {
+            var sessions = active.Where(x =>
+                string.Equals(x.AccountId, account.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            account.SessionStatus = sessions.Count == 0
+                ? (_pendingTrackingAccounts.Contains(account.Id) ? "登入中，等待遊戲程序..." : "目前沒有遊戲程序")
+                : $"FFXIV 執行中 · {string.Join(", ", sessions.Select(x => $"PID {x.GameProcessId}"))}";
+        }
+
+        AccountsListBox.Items.Refresh();
+        if (_selectedAccount is not null)
+            UpdateGameSessionDisplay(_selectedAccount);
+    }
+
+    private void UpdateGameSessionDisplay(XivLauncherAccount account)
+    {
+        var sessions = _sessionTracker.GetActiveSessions(account.Id);
+        if (sessions.Count == 0)
+        {
+            GameSessionTextBlock.Text = _pendingTrackingAccounts.Contains(account.Id)
+                ? "正在等待此帳號的 FFXIV 遊戲程序建立..."
+                : "目前沒有由 Enhancer 追蹤的遊戲程序。";
+            return;
+        }
+
+        GameSessionTextBlock.Text = string.Join(Environment.NewLine, sessions.Select(x =>
+            $"FFXIV 執行中 · PID {x.GameProcessId} · {x.LaunchMode.ToDisplayName()} · {x.StartedUtc.ToLocalTime():yyyy/MM/dd HH:mm:ss}"));
     }
 
     private void SyncAccountsButton_Click(object sender, RoutedEventArgs e) =>
@@ -270,9 +432,6 @@ public partial class MainWindow : Window
             _isSyncingAccounts = true;
             try
             {
-                // Reconcile items in place instead of clearing the entire collection.
-                // This prevents FileSystemWatcher refreshes from leaving the detail panel
-                // bound to a stale account while the list shows a different selection.
                 for (var i = _accounts.Count - 1; i >= 0; i--)
                 {
                     if (!loaded.Any(x => x.Id == _accounts[i].Id))
@@ -284,6 +443,11 @@ public partial class MainWindow : Window
                     account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
                         ? "已設定 OTP 密鑰"
                         : account.UseOtp ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+
+                    var sessions = _sessionTracker.GetActiveSessions(account.Id);
+                    account.SessionStatus = sessions.Count == 0
+                        ? (_pendingTrackingAccounts.Contains(account.Id) ? "登入中，等待遊戲程序..." : "目前沒有遊戲程序")
+                        : $"FFXIV 執行中 · {string.Join(", ", sessions.Select(x => $"PID {x.GameProcessId}"))}";
 
                     var existingIndex = -1;
                     for (var i = 0; i < _accounts.Count; i++)
@@ -306,8 +470,6 @@ public partial class MainWindow : Window
 
                 if (AccountsListBox.SelectedItem is XivLauncherAccount selected)
                     _selectedAccount = selected;
-                else if (_accounts.Count == 0)
-                    ClearSelectedAccount();
                 else
                     ClearSelectedAccount();
             }
@@ -323,7 +485,7 @@ public partial class MainWindow : Window
             if (_selectedAccount is not null)
                 UpdateSelectedAccountPanel();
 
-            StatusTextBlock.Text = $"已從 XIVLauncher 同步 {_accounts.Count} 個帳號。Enhancer 不會修改 XIVLauncher 的帳號或密碼資料。";
+            StatusTextBlock.Text = $"已從 XIVLauncher 同步 {_accounts.Count} 個帳號。帳號密碼仍由 XIVLauncher 管理。";
         }
         catch (Exception ex)
         {
@@ -336,6 +498,7 @@ public partial class MainWindow : Window
         if (_isSyncingAccounts)
             return;
 
+        ResetRestartConfirmation();
         _selectedAccount = AccountsListBox.SelectedItem as XivLauncherAccount;
         if (_selectedAccount is null)
         {
@@ -362,6 +525,7 @@ public partial class MainWindow : Window
         SaveOtpButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
         RefreshOtpPreview();
+        UpdateGameSessionDisplay(_selectedAccount);
     }
 
     private void CopyOtpButton_Click(object sender, RoutedEventArgs e)
@@ -438,6 +602,7 @@ public partial class MainWindow : Window
     {
         _selectedAccount = null;
         SelectedAccountTextBlock.Text = "請先選擇左側帳號";
+        GameSessionTextBlock.Text = "尚未選擇帳號。";
         OtpSecretPasswordBox.Clear();
         OtpCodeTextBlock.Text = "------";
         OtpCountdownTextBlock.Text = "尚未設定 OTP";
@@ -446,6 +611,7 @@ public partial class MainWindow : Window
         SaveOtpButton.IsEnabled = false;
         DeleteOtpButton.IsEnabled = false;
         LoginSelectedAccountButton.IsEnabled = false;
+        ResetRestartConfirmation();
     }
 
     private void RefreshOtpPreview()
@@ -555,11 +721,6 @@ public partial class MainWindow : Window
             FileName = "https://goatcorp.github.io/",
             UseShellExecute = true
         });
-    }
-
-    private void AutoStartCheckBox_Changed(object sender, RoutedEventArgs e)
-    {
-        // Kept for compatibility with older settings files; auto-start is now controlled by saved settings.
     }
 
     private void SaveSettings()
