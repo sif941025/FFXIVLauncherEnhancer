@@ -80,20 +80,18 @@ public sealed class DalamudProfileService
     {
         if (string.IsNullOrWhiteSpace(profileId))
         {
-            var sharedUserData = Path.Combine(_launcherRoot, "dalamudUserData");
-            var sharedConfigRoot = File.Exists(Path.Combine(sharedUserData, "dalamudConfig.json"))
-                ? sharedUserData
-                : _launcherRoot;
-
+            // XIVLauncher passes Paths.RoamingPath as Dalamud's configuration
+            // directory. ConfigurationPath is <RoamingPath>\\dalamudConfig.json;
+            // PluginConfigs, VFS, and UI state are derived from that same folder.
             return new DalamudProfilePaths(
                 Root: _launcherRoot,
-                ConfigurationPath: Path.Combine(sharedConfigRoot, "dalamudConfig.json"),
+                ConfigurationPath: Path.Combine(_launcherRoot, "dalamudConfig.json"),
                 PluginDirectory: Path.Combine(_launcherRoot, "installedPlugins"),
-                PluginConfigsDirectory: Path.Combine(sharedConfigRoot, "pluginConfigs"),
-                UiConfigurationPath: Path.Combine(sharedConfigRoot, "dalamudUI.ini"),
-                VfsDatabasePath: Path.Combine(sharedConfigRoot, "dalamudVfs.db"),
-                LogsDirectory: Path.Combine(sharedUserData, "logs"),
-                TempDirectory: Path.Combine(sharedUserData, "temp"),
+                PluginConfigsDirectory: Path.Combine(_launcherRoot, "pluginConfigs"),
+                UiConfigurationPath: Path.Combine(_launcherRoot, "dalamudUI.ini"),
+                VfsDatabasePath: Path.Combine(_launcherRoot, "dalamudVfs.db"),
+                LogsDirectory: _launcherRoot,
+                TempDirectory: Path.Combine(_launcherRoot, "temp"),
                 IsShared: true);
         }
 
