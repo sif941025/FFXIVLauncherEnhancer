@@ -21,10 +21,10 @@ public sealed class DalamudInjectionService
         CancellationToken cancellationToken = default)
     {
         if (profilePaths.IsShared)
-            throw new InvalidOperationException("共用設定檔應由 XIVLauncher 原生載入，不應使用獨立設定檔注入流程。");
+            throw new InvalidOperationException("The shared profile must be loaded natively by XIVLauncher. Do not use the isolated-profile injection flow.");
 
         if (!GameSessionTracker.IsGameSessionRunning(session))
-            throw new InvalidOperationException("目標 FFXIV 程序已結束或程序身份不符，已取消 Dalamud 注入。");
+            throw new InvalidOperationException("The target FFXIV process has exited or its identity does not match. Dalamud injection was cancelled.");
 
         var install = ResolveOfficialInstall();
         Directory.CreateDirectory(profilePaths.Root);
@@ -38,7 +38,7 @@ public sealed class DalamudInjectionService
             File.WriteAllText(profilePaths.ConfigurationPath, "{}");
 
         var workingDirectory = Path.GetDirectoryName(install.InjectorPath)
-            ?? throw new DirectoryNotFoundException("無法取得 Dalamud Injector 工作目錄。");
+            ?? throw new DirectoryNotFoundException("Unable to locate the Dalamud Injector working directory.");
 
         var startInfo = new ProcessStartInfo
         {
@@ -70,11 +70,11 @@ public sealed class DalamudInjectionService
         startInfo.Environment["DOTNET_ROOT"] = install.RuntimeDirectory;
 
         progress?.Report(noPlugins
-            ? $"正在以「{session.AccountName}」的設定檔啟動 Dalamud（不載入插件）..."
-            : $"正在以「{session.AccountName}」的獨立設定檔注入 Dalamud...");
+            ? $"Launching Dalamud with the "{session.AccountName}" profile (without loading plugins)..."
+            : $"Launching Dalamud with the "{session.AccountName}" isolated profile...");
 
         using var injector = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Windows 無法啟動官方 Dalamud.Injector.exe。");
+            ?? throw new InvalidOperationException("Windows could not start the official Dalamud.Injector.exe.");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(75));
@@ -98,7 +98,7 @@ public sealed class DalamudInjectionService
                 // Preserve the timeout message below.
             }
 
-            throw new TimeoutException("Dalamud Injector 75 秒內沒有完成。請查看該設定檔的 logs 資料夾。");
+            throw new TimeoutException("Dalamud Injector did not complete within 75 seconds. Check the profile's logs folder.");
         }
 
         var stdout = await stdoutTask;
@@ -111,12 +111,12 @@ public sealed class DalamudInjectionService
                 new[] { stderr.Trim(), stdout.Trim() }.Where(x => !string.IsNullOrWhiteSpace(x)));
 
             throw new InvalidOperationException(
-                $"官方 Dalamud Injector 退出碼：{injector.ExitCode}.{Environment.NewLine}{details}");
+                $"Official Dalamud Injector exit code: {injector.ExitCode}.{Environment.NewLine}{details}");
         }
 
         progress?.Report(noPlugins
-            ? "Dalamud 已啟動；本次未載入任何插件。"
-            : "已成功載入此帳號指定的 Dalamud 插件設定檔。");
+            ? "Dalamud started. No plugins were loaded for this session."
+            : "The Dalamud plugin profile assigned to this account was loaded successfully.");
     }
 
     public void ValidatePrerequisites()
@@ -130,7 +130,7 @@ public sealed class DalamudInjectionService
         if (!Directory.Exists(addonRoot))
         {
             throw new DirectoryNotFoundException(
-                "找不到 XIVLauncher 安裝的 Dalamud Injector。請先使用 XIVLauncher 的一般 Dalamud 模式成功啟動一次，讓它下載官方 Dalamud。");
+                "The Dalamud Injector installed by XIVLauncher could not be found. Launch the game once using XIVLauncher's normal Dalamud mode so it can download the official Dalamud files.");
         }
 
         var injectorCandidates = Directory.EnumerateDirectories(addonRoot)
@@ -151,7 +151,7 @@ public sealed class DalamudInjectionService
         if (injectorCandidates.Count == 0)
         {
             throw new FileNotFoundException(
-                "XIVLauncher 的 Dalamud 安裝資料不完整，缺少官方 Injector 或 Boot 檔案。請先以 XIVLauncher 原生方式更新 Dalamud。");
+                "The Dalamud installation managed by XIVLauncher is incomplete; the official Injector or Boot files are missing. Update Dalamud through XIVLauncher first.");
         }
 
         var injectorPath = Path.Combine(injectorCandidates[0].Path, "Dalamud.Injector.exe");
@@ -161,7 +161,7 @@ public sealed class DalamudInjectionService
             !Directory.Exists(Path.Combine(runtimeDirectory, "shared", "Microsoft.NETCore.App")))
         {
             throw new DirectoryNotFoundException(
-                "找不到 XIVLauncher 管理的 .NET Runtime。請先用 XIVLauncher 正常啟動一次，讓它完成 Dalamud Runtime 下載。");
+                "The .NET runtime managed by XIVLauncher could not be found. Launch the game normally through XIVLauncher once so it can download the Dalamud runtime.");
         }
 
         var assetRoot = Path.Combine(_launcherRoot, "dalamudAssets");
@@ -184,7 +184,7 @@ public sealed class DalamudInjectionService
         if (assetDirectory is null)
         {
             throw new DirectoryNotFoundException(
-                "找不到 XIVLauncher 已下載的 Dalamud Assets。請先使用一次 XIVLauncher 原生 Dalamud 模式完成資源更新。");
+                "The Dalamud assets downloaded by XIVLauncher could not be found. Launch once using XIVLauncher's native Dalamud mode to complete the asset update.");
         }
 
         return new OfficialDalamudInstall(
