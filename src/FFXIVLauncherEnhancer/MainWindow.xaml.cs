@@ -56,6 +56,8 @@ public partial class MainWindow : Window
 
         _settings.CustomQuickLinks ??= [];
         _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
+        if (EnsureBuiltInQuickLinks())
+            SaveSettings();
         _dalamudProfileService.NormalizeSettings(_settings);
         RefreshCustomQuickLinks();
         RefreshDalamudProfileSelector();
@@ -83,11 +85,19 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        // Start the network request immediately while local launcher detection runs.
+        // The prompt itself is shown after startup detection has finished to avoid
+        // competing modal dialogs if XIVLauncher needs user attention.
+        var startupUpdateCheck = CheckForUpdatesInBackgroundAsync();
+
         await DetectLauncherAsync();
         SyncAccountsFromDisk();
         _accountService.StartWatching();
         RefreshAccountSessionStatuses();
-        _ = CheckForUpdatesInBackgroundAsync();
+
+        var startupUpdate = await startupUpdateCheck;
+        if (startupUpdate is not null)
+            await ShowUpdatePromptAsync(this, startupUpdate);
     }
 
     private async Task DetectLauncherAsync()
@@ -259,13 +269,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            StatusTextBlock.Text = $"發現測試版 {update.LatestVersion}，正在下載...";
-            var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"正在下載測試版 {update.LatestVersion}... {value:P0}");
-
-            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
-            StatusTextBlock.Text = "測試版下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
-            _updateService.StartSelfUpdateAndExit(updatePath);
+            await ShowUpdatePromptAsync(this, update);
         }
         catch (Exception ex)
         {
@@ -293,6 +297,7 @@ public partial class MainWindow : Window
             _settings.CustomQuickLinks,
             OfferAndInstallXivLauncherAsync,
             CheckForUpdatesAsync,
+            _settings.AutoCheckForUpdates,
             focusQuickLinks)
         {
             Owner = this
@@ -305,6 +310,7 @@ public partial class MainWindow : Window
         _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
         _settings.BuiltInQuickLinks = window.BuiltInQuickLinks.Select(x => x.Clone()).ToList();
         _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
+        _settings.AutoCheckForUpdates = window.AutoCheckForUpdates;
         SaveSettings();
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
@@ -340,6 +346,23 @@ public partial class MainWindow : Window
     {
         OtpSettingsPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         OtpVisibilityButton.Content = visible ? "隱藏 OTP" : "顯示 OTP";
+    }
+
+    private bool EnsureBuiltInQuickLinks()
+    {
+        _settings.BuiltInQuickLinks ??= [];
+        var changed = false;
+
+        foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
+        {
+            if (_settings.BuiltInQuickLinks.Any(x => string.Equals(x.Id, defaultItem.Id, StringComparison.Ordinal)))
+                continue;
+
+            _settings.BuiltInQuickLinks.Add(defaultItem.Clone());
+            changed = true;
+        }
+
+        return changed;
     }
 
     private void RefreshCustomQuickLinks()
@@ -1258,19 +1281,29 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task CheckForUpdatesInBackgroundAsync()
+    private async Task<UpdateCheckResult?> CheckForUpdatesInBackgroundAsync()
     {
+        if (!_settings.AutoCheckForUpdates)
+            return null;
+
         try
         {
             var update = await _updateService.CheckForUpdateAsync();
-            if (update.HasUpdate)
-            {
-                StatusTextBlock.Text = $"發現 Enhancer 新版本 v{update.LatestVersion}，請到「設定」執行檢查更新。";
-            }
+            if (!update.HasUpdate)
+                return null;
+
+            if (string.Equals(
+                _settings.SkippedUpdateVersion,
+                update.LatestVersion.ToString(),
+                StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return update;
         }
         catch
         {
-            // Background update checks must never prevent the launcher companion from working.
+            // Network or GitHub failures must never prevent the launcher companion from working.
+            return null;
         }
     }
 
@@ -1289,16 +1322,53 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var answer = MessageBox.Show(
-                owner,
-                $"發現新版本 v{update.LatestVersion}。\n\n目前版本：v{update.CurrentVersion}\n最新版本：v{update.LatestVersion}\n\n要立即下載並安裝更新嗎？",
-                "發現新版本",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information);
+            await ShowUpdatePromptAsync(owner, update);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"更新失敗：{ex.Message}";
+            MessageBox.Show(owner, $"更新失敗，原有版本不受影響。\n\n{ex.Message}",
+                "更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
-            if (answer != MessageBoxResult.Yes)
-                return;
+    private async Task ShowUpdatePromptAsync(Window owner, UpdateCheckResult update)
+    {
+        var dialog = new UpdateAvailableDialog(update) { Owner = owner };
+        dialog.ShowDialog();
 
+        switch (dialog.Choice)
+        {
+            case UpdatePromptChoice.UpdateNow:
+                await DownloadAndInstallUpdateAsync(owner, update);
+                break;
+
+            case UpdatePromptChoice.SkipThisVersion:
+                _settings.SkippedUpdateVersion = update.LatestVersion.ToString();
+                SaveSettings();
+                if (owner is LauncherSettingsWindow skipSettingsWindow)
+                    skipSettingsWindow.SetAutoCheckForUpdates(_settings.AutoCheckForUpdates);
+                StatusTextBlock.Text = $"已略過 v{update.LatestVersion}；有更新版本時仍會再次提醒。";
+                break;
+
+            case UpdatePromptChoice.NeverRemind:
+                _settings.AutoCheckForUpdates = false;
+                SaveSettings();
+                if (owner is LauncherSettingsWindow neverSettingsWindow)
+                    neverSettingsWindow.SetAutoCheckForUpdates(false);
+                StatusTextBlock.Text = "已關閉啟動時的自動更新提醒；仍可到設定手動檢查更新。";
+                break;
+
+            default:
+                StatusTextBlock.Text = $"保留目前版本 v{update.CurrentVersion}。";
+                break;
+        }
+    }
+
+    private async Task DownloadAndInstallUpdateAsync(Window owner, UpdateCheckResult update)
+    {
+        try
+        {
             StatusTextBlock.Text = "正在下載更新...";
             var progress = new Progress<double>(value =>
                 StatusTextBlock.Text = $"正在下載更新... {value:P0}");
