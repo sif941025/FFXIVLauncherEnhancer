@@ -20,4 +20,9 @@ public sealed class DalamudProfile
 /// <summary>
 /// Profile selector item. The empty ID represents the built-in shared XIVLauncher environment.
 /// </summary>
-public sealed record DalamudProfileOption(string Id, string Name);
+public sealed record DalamudProfileOption(string Id, string Name)
+{
+    // Keep the selected ComboBox text human-readable when a custom template
+    // falls back to rendering the selected item's string representation.
+    public override string ToString() => Name;
+}
