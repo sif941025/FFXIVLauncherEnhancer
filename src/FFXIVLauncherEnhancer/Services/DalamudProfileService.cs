@@ -177,7 +177,7 @@ public sealed class DalamudProfileService
                 x.Id != profileId &&
                 string.Equals(x.Name, name, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new InvalidOperationException($"A profile named "{name}" already exists.");
+            throw new InvalidOperationException($"A profile named \"{name}\" already exists.");
         }
 
         profile.Name = name;
@@ -474,7 +474,7 @@ public sealed class DalamudProfileService
         if (settings.DalamudProfiles.Any(x =>
                 string.Equals(x.Name, name, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new InvalidOperationException($"A profile named "{name}" already exists.");
+            throw new InvalidOperationException($"A profile named \"{name}\" already exists.");
         }
     }
 
