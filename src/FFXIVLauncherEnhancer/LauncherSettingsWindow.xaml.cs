@@ -33,6 +33,7 @@ public partial class LauncherSettingsWindow : Window
         bool focusQuickLinks = false)
     {
         InitializeComponent();
+        WindowIconHelper.TryApply(this);
 
         LauncherPathTextBox.Text = currentPath ?? string.Empty;
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
