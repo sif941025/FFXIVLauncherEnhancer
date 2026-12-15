@@ -1211,25 +1211,40 @@ public partial class MainWindow : Window
         const ModifierKeys requiredModifiers = ModifierKeys.Control | ModifierKeys.Shift;
         if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
         {
-            StatusTextBlock.Text = "防誤觸：請按住 Ctrl + Shift，再點擊「刪除目前帳號資訊」。";
+            StatusTextBlock.Text = "防誤觸：必須持續按住 Ctrl + Shift，並在按住期間點擊刪除按鈕。";
             return;
         }
 
+        // Snapshot the target so the destructive action stays attached to the
+        // account shown when the user initiated deletion.
+        var account = _selectedAccount;
+        var accountId = account.Id;
+        var accountName = account.UserName;
+
         var answer = MessageBox.Show(this,
-            $"確定要刪除帳號 {_selectedAccount.UserName} 的 OTP 密鑰嗎？",
-            "刪除 OTP 密鑰", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            $"即將永久刪除帳號 {accountName} 的 OTP 密鑰。\n\n此操作不會刪除 XIVLauncher 帳號或密碼。\n\n確定繼續？",
+            "確認刪除 OTP 帳號資訊", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
+        // Re-check after confirmation: Ctrl+Shift must still be held when
+        // the deletion is actually executed.
+        if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
+        {
+            StatusTextBlock.Text = "已取消刪除：執行刪除前必須持續按住 Ctrl + Shift。";
+            return;
+        }
+
         try
         {
-            _otpSecretStore.DeleteSecret(_selectedAccount.Id);
-            _selectedAccount.OtpStatus = _selectedAccount.UseOtp
+            _otpSecretStore.DeleteSecret(accountId);
+            account.OtpStatus = account.UseOtp
                 ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
             AccountsListBox.Items.Refresh();
-            DeleteOtpButton.IsEnabled = false;
+            if (_selectedAccount?.Id == accountId)
+                DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
-            StatusTextBlock.Text = "已刪除該帳號的 OTP 密鑰。";
+            StatusTextBlock.Text = $"已刪除帳號 {accountName} 的 OTP 密鑰。";
         }
         catch (Exception ex)
         {
@@ -1288,6 +1303,7 @@ public partial class MainWindow : Window
             OtpCountdownTextBlock.Text = ex.Message;
             OtpCountdownProgressBar.Value = 0;
             CopyOtpButton.IsEnabled = false;
+            DeleteOtpButton.IsEnabled = false;
         }
     }
 
