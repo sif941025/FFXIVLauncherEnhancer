@@ -95,6 +95,14 @@ jobs:
             throw "Start Menu/Desktop shortcuts do not explicitly use the application icon."
           }
 
+          $betaInstaller = Get-Content "installer/FFXIVLauncherEnhancer.Beta.iss" -Raw
+          if ($betaInstaller -notmatch '(?m)^SetupIconFile=') {
+            throw "The Beta installer setup icon is not configured."
+          }
+          if (-not $betaInstaller.Contains('IconFilename: "{app}\{#MyAppExeName}"')) {
+            throw "Beta Start Menu/Desktop shortcuts do not explicitly use the application icon."
+          }
+
       - name: Publish Windows x64
         shell: pwsh
         run: |
