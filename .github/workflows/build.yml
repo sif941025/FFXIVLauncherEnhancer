@@ -7,8 +7,16 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      channel:
+        description: '選擇要建置的通道'
+        required: true
+        default: beta
+        type: choice
+        options:
+          - beta
+          - stable
       release_version:
-        description: '填入版本號以發布正式版本，例如 0.1.19；留空只建置測試檔'
+        description: '正式版版本號（僅 stable 通道使用），例如 0.1.20'
         required: false
         type: string
 
@@ -34,15 +42,22 @@ jobs:
       - name: Resolve release version
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
+          REQUESTED_CHANNEL: ${{ inputs.channel }}
+          RUN_NUMBER: ${{ github.run_number }}
         shell: pwsh
         run: |
+          $channel = if ([string]::IsNullOrWhiteSpace($env:REQUESTED_CHANNEL)) { 'stable' } else { $env:REQUESTED_CHANNEL }
           if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $channel = 'stable'
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          } elseif ($channel -eq 'beta') {
+            $version = "0.1.19.$($env:RUN_NUMBER)"
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
             $version = '0.1.19'
           }
+          "BUILD_CHANNEL=$($channel.Substring(0,1).ToUpper() + $channel.Substring(1))" >> $env:GITHUB_ENV
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Run account-session safety tests
@@ -54,8 +69,12 @@ jobs:
       - name: Publish Windows x64
         shell: pwsh
         run: |
-          $assemblyVersion = "$env:APP_VERSION.0"
-          dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:Version=$env:APP_VERSION -p:AssemblyVersion=$assemblyVersion -p:FileVersion=$assemblyVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/win-x64
+          if ($env:BUILD_CHANNEL -eq 'Beta') {
+            $assemblyVersion = $env:APP_VERSION
+          } else {
+            $assemblyVersion = "$env:APP_VERSION.0"
+          }
+          dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=$env:BUILD_CHANNEL -p:Version=$env:APP_VERSION -p:AssemblyVersion=$assemblyVersion -p:FileVersion=$assemblyVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Remove development symbols
@@ -71,25 +90,38 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
-          & $iscc "/DMyAppVersion=$env:APP_VERSION" installer/FFXIVLauncherEnhancer.iss
+          if ($env:BUILD_CHANNEL -eq 'Beta') {
+            & $iscc "/DMyAppVersion=$env:APP_VERSION" installer/FFXIVLauncherEnhancer.Beta.iss
+          } else {
+            & $iscc "/DMyAppVersion=$env:APP_VERSION" installer/FFXIVLauncherEnhancer.iss
+          }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
         with:
-          name: FFXIVLauncherEnhancer-Setup-win-x64
-          path: installer-output/FFXIVLauncherEnhancer-Setup-win-x64.exe
+          name: ${{ env.BUILD_CHANNEL == 'Beta' && 'FFXIVLauncherEnhancer-Beta-Setup-win-x64' || 'FFXIVLauncherEnhancer-Setup-win-x64' }}
+          path: installer-output/FFXIVLauncherEnhancer-${{ env.BUILD_CHANNEL == 'Beta' && 'Beta-' || '' }}Setup-win-x64.exe
           if-no-files-found: error
 
       - name: Upload portable executable
         uses: actions/upload-artifact@v7
         with:
-          name: FFXIVLauncherEnhancer-Portable-win-x64
+          name: ${{ env.BUILD_CHANNEL == 'Beta' && 'FFXIVLauncherEnhancer-Beta-Portable-win-x64' || 'FFXIVLauncherEnhancer-Portable-win-x64' }}
           path: artifacts/win-x64/FFXIVLauncherEnhancer.exe
           if-no-files-found: error
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '')
+      - name: Publish Beta prerelease
+        if: github.event_name == 'workflow_dispatch' && inputs.channel == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "beta-$env:APP_VERSION"
+          gh release create "$tag" installer-output/FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe --target $env:GITHUB_SHA --title "FFXIV Launcher Enhancer Beta $env:APP_VERSION" --prerelease --generate-notes
+
+      - name: Publish Stable GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.channel == 'stable' && inputs.release_version != '')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
