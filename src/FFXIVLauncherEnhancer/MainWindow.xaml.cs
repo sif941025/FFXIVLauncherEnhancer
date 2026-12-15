@@ -800,7 +800,7 @@ public partial class MainWindow : Window
                 var details = string.Join("、", sameProfileSessions.Select(x =>
                     x.AccountName + " (PID " + x.GameProcessId + ")"));
                 var answer = MessageBox.Show(this,
-                    "Another game process is currently using "" + profile!.Name + "".\n\n" +
+                    "Another game process is currently using \"" + profile!.Name + "\".\n\n" +
                     details + "\n\n" +
                     "Multiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
                     "Profile In Use", MessageBoxButton.YesNo, MessageBoxImage.Warning);
