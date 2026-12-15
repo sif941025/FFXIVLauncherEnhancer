@@ -300,6 +300,7 @@ public partial class MainWindow : Window
             _settings.CustomQuickLinks,
             OfferAndInstallXivLauncherAsync,
             CheckForUpdatesAsync,
+            SyncAccountsFromDisk,
             _settings.AutoCheckForUpdates,
             focusQuickLinks,
             InstallBetaAsync,
@@ -1060,7 +1061,9 @@ public partial class MainWindow : Window
         _restartConfirmExpiresUtc = DateTime.UtcNow.AddSeconds(8);
         _restartConfirmTimer.Start();
 
-        LoginSelectedAccountButton.Content = "再次按下以關閉並重啟（8 秒）";
+        LoginSelectedAccountButton.Content = "強制關閉並重新啟動（8 秒）";
+        LoginSelectedAccountButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8B, 0x45, 0x55));
+        LoginSelectedAccountButton.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC0, 0x6A, 0x7A));
         var details = string.Join("、", sessions.Select(x =>
             $"PID {x.GameProcessId}／{x.LaunchMode.ToDisplayName()}"));
 
@@ -1079,7 +1082,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        LoginSelectedAccountButton.Content = $"再次按下以關閉並重啟（{remaining} 秒）";
+        LoginSelectedAccountButton.Content = $"強制關閉並重新啟動（{remaining} 秒）";
     }
 
     private void ResetRestartConfirmation()
@@ -1088,6 +1091,8 @@ public partial class MainWindow : Window
         _pendingRestartAccountId = null;
         _restartConfirmExpiresUtc = DateTime.MinValue;
         LoginSelectedAccountButton.Content = "啟動遊戲";
+        LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+        LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
         RestartPromptTextBlock.Text = string.Empty;
         RestartPromptTextBlock.Visibility = Visibility.Collapsed;
     }
@@ -1135,9 +1140,6 @@ public partial class MainWindow : Window
         GameSessionTextBlock.Text = string.Join(Environment.NewLine, sessions.Select(x =>
             $"FFXIV 執行中 · PID {x.GameProcessId} · {x.LaunchMode.ToDisplayName()} · {x.StartedUtc.ToLocalTime():yyyy/MM/dd HH:mm:ss}"));
     }
-
-    private void SyncAccountsButton_Click(object sender, RoutedEventArgs e) =>
-        SyncAccountsFromDisk();
 
     private void SyncAccountsFromDisk()
     {
