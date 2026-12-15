@@ -55,7 +55,6 @@ public static class LocalizationService
         ["Settings saved."] = "設定已儲存。",
         ["FFXIV Launcher Enhancer"] = "FFXIV Launcher Enhancer",
         ["A companion utility for XIVLauncher"] = "XIVLauncher 的輔助工具",
-        ["Settings"] = "設定",
         ["XIVLauncher Accounts"] = "XIVLauncher 帳號",
         ["Not synced yet"] = "尚未同步",
         ["Add an account in XIVLauncher first."] = "請先在 XIVLauncher 中新增帳號。",
