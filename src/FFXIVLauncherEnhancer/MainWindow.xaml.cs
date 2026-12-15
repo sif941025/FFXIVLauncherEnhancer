@@ -57,8 +57,8 @@ public partial class MainWindow : Window
             try
             {
                 var startResult = _launcherStarter.Start(candidate.ExecutablePath);
-                StatusTextBlock.Text = startResult.AlreadyRunning
-                    ? "XIVLauncher 已經在執行。"
+                StatusTextBlock.Text = startResult.ExistingProcessDetected
+                    ? "已送出 XIVLauncher 啟動要求；偵測到既有程序，是否開啟新實例由 XIVLauncher 自身決定。"
                     : "已啟動 XIVLauncher。Enhancer 會保持開啟。";
             }
             catch (Exception ex)
