@@ -38,7 +38,7 @@ public static class TotpGenerator
         {
             var index = alphabet.IndexOf(c);
             if (index < 0)
-                throw new FormatException("OTP Secret 不是有效的 Base32。");
+                throw new FormatException("The OTP secret is not valid Base32.");
 
             buffer = (buffer << 5) | index;
             bitsLeft += 5;
@@ -50,7 +50,7 @@ public static class TotpGenerator
         }
 
         if (output.Count == 0)
-            throw new FormatException("OTP Secret 長度不足。");
+            throw new FormatException("The OTP secret is too short.");
         return output.ToArray();
     }
 }
