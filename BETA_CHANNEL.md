@@ -1,9 +1,27 @@
 # Beta testing channel
 
-The `beta` branch is the pre-release channel for FFXIV Launcher Enhancer.
+The Stable application includes a **測試版通道** switch under Settings.
 
-Every push to this branch builds a separate Windows Beta installer and publishes a GitHub prerelease tagged `beta-<version>`. The Beta app has its own installation directory, settings, OTP credentials, update cache, and Enhancer-managed Dalamud profile storage.
+1. In Stable Settings, enable **啟用測試版開關**.
+2. Choose **備份資料並安裝最新測試版**.
+3. Enhancer snapshots its Stable-owned settings, isolated Dalamud profiles, and game-session records into a verified ZIP archive. The archive is stored outside both Stable and Beta data roots.
+4. The app fetches the latest GitHub Beta prerelease, verifies the installer SHA-256 digest, and launches the Beta installer.
 
-To update an installed Beta build, open **FFXIV Launcher Enhancer Beta** and click **更新測試版**. The app checks the newest Beta prerelease, verifies the installer SHA-256 digest, and installs it without replacing the Stable app.
+Stable and Beta continue to use separate installation folders, settings folders, isolated profile roots, game-session records, and OTP credential namespaces. The Beta installer does not replace the Stable executable.
 
-Stable releases continue to use `main` and `v*` tags.
+## Returning to Stable
+
+Open **FFXIV Launcher Enhancer Beta → Settings → 返回正式版**. The action is enabled only when a verified Stable backup is available and the Stable installation can be located.
+
+Before restoring, close FFXIV. The rollback validates the backup manifest and every archived file hash before replacing anything. It restores the exact Stable settings/profile/session snapshot, explicitly turns the Stable Beta switch off, then starts the installed Stable executable. Beta-only data remains in the separate Beta directory and is not merged into Stable. The rollback archive is retained until a later Stable-to-Beta switch creates a new snapshot.
+
+The backup covers Enhancer-owned files under:
+
+- `%APPDATA%\SIF Shifts\FFXIVLauncherEnhancer`
+- `%LOCALAPPDATA%\SIF Shifts\FFXIVLauncherEnhancer` (excluding update caches and runtime logs)
+
+XIVLauncher's own account data, passwords, and credential vault are not copied or modified. OTP secrets remain in Windows Credential Manager under the Stable-specific credential names; Beta uses separate names.
+
+## Release versioning
+
+Stable releases use `v1.0.0` and subsequent `v1.x.y` tags. Beta prereleases use `beta-1.0.1.<run-number>` and install side-by-side with Stable.
