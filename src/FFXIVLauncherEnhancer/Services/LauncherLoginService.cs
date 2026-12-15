@@ -15,8 +15,9 @@ public sealed class LauncherLoginService
         Timeout = TimeSpan.FromSeconds(2)
     };
 
-    public bool IsLauncherRunning()
+    public int GetRunningLauncherCount()
     {
+        var count = 0;
         foreach (var process in Process.GetProcessesByName("XIVLauncher"))
         {
             using (process)
@@ -24,7 +25,7 @@ public sealed class LauncherLoginService
                 try
                 {
                     if (!process.HasExited)
-                        return true;
+                        count++;
                 }
                 catch
                 {
@@ -33,8 +34,10 @@ public sealed class LauncherLoginService
             }
         }
 
-        return false;
+        return count;
     }
+
+    public bool IsLauncherRunning() => GetRunningLauncherCount() > 0;
 
     public Process StartSelectedAccount(string executablePath, XivLauncherAccount account)
     {
