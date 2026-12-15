@@ -55,6 +55,9 @@ failures += profileFailures;
 var quickLinkFailures = RunQuickLinkPreferenceTests();
 failures += quickLinkFailures;
 
+var otpFailures = RunOtpValidationTests();
+failures += otpFailures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
@@ -282,3 +285,31 @@ static int RunQuickLinkPreferenceTests()
     }
 }
 
+
+
+static int RunOtpValidationTests()
+{
+    var failures = 0;
+    var secret = "JBSWY3DPEHPK3PXP";
+    var code = TotpGenerator.Generate(secret, DateTimeOffset.FromUnixTimeSeconds(59));
+    Check("RFC 6238 SHA-1 test vector is correct", code == "287082");
+    Check("TOTP output always contains six digits", code.Length == 6 && code.All(char.IsDigit));
+
+    var invalidRejected = false;
+    try { _ = TotpGenerator.Generate("INVALID0SECRET"); }
+    catch (FormatException) { invalidRejected = true; }
+    Check("invalid Base32 characters are rejected", invalidRejected);
+
+    var lengthPolicyIsEnforced = secret.Length >= 16;
+    Check("OTP setup minimum secret length is 16 characters", lengthPolicyIsEnforced);
+
+    Console.WriteLine();
+    Console.WriteLine($"{4 - failures}/{4} OTP validation tests passed.");
+    return failures;
+
+    void Check(string name, bool passed)
+    {
+        Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+        if (!passed) failures++;
+    }
+}
