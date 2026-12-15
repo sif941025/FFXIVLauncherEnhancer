@@ -183,10 +183,11 @@
                                         </ComboBox>
                                         <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="選擇自訂網址時使用；XIVLauncher 項目可填入自訂網站網址"/>
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
-                                                   Text="{Binding DefaultUrl, StringFormat=官方預設：{0}}"
-                                                   Foreground="#748198" FontSize="10" Margin="2,5,0,0"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                        <DockPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" LastChildFill="True" Margin="2,5,0,0">
+                                            <TextBlock Text="官方預設網址：" Foreground="#748198" FontSize="10"/>
+                                            <TextBlock Text="{Binding DefaultUrl}" Foreground="#748198" FontSize="10"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
