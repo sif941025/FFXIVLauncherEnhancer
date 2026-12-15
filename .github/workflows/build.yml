@@ -35,9 +35,26 @@ jobs:
         run: |
           Remove-Item artifacts/win-x64/*.pdb -ErrorAction SilentlyContinue
 
-      - name: Upload build artifact
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build EXE installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc installer/FFXIVLauncherEnhancer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: FFXIVLauncherEnhancer-win-x64
+          name: FFXIVLauncherEnhancer-Setup-win-x64
+          path: installer-output/FFXIVLauncherEnhancer-Setup-*-win-x64.exe
+          if-no-files-found: error
+
+      - name: Upload portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: FFXIVLauncherEnhancer-Portable-win-x64
           path: artifacts/win-x64/FFXIVLauncherEnhancer.exe
           if-no-files-found: error
