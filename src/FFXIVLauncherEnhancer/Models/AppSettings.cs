@@ -10,4 +10,8 @@ public sealed class AppSettings
     public bool AutoStartLauncher { get; set; } = false;
 
     public LaunchMode LaunchMode { get; set; } = LaunchMode.Normal;
+
+    // By default, close only the exact XIVLauncher instance started for a game
+    // session after that game exits, preventing the old launcher window reappearing.
+    public bool CloseLauncherAfterGameExit { get; set; } = true;
 }
