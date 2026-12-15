@@ -215,8 +215,7 @@ public partial class LauncherSettingsWindow : Window
             return;
 
         _syncAccounts.Invoke();
-        SyncAccountsNowButton.IsEnabled = false;
-        SyncAccountsNowButton.Content = "已重新讀取帳號清單";
+        SyncAccountsNowButton.Content = "重新同步 XIVLauncher 帳號";
     }
 
     private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
