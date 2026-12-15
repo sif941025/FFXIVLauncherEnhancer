@@ -16,7 +16,11 @@ public sealed class SettingsStore
     public SettingsStore()
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+#if BETA_BUILD
+        var settingsDirectory = Path.Combine(appData, "SIF Shifts", "FFXIVLauncherEnhancer-Beta");
+#else
         var settingsDirectory = Path.Combine(appData, "SIF Shifts", "FFXIVLauncherEnhancer");
+#endif
         _settingsPath = Path.Combine(settingsDirectory, "settings.json");
     }
 
