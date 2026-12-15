@@ -17,6 +17,8 @@
     <Description>Companion utility for XIVLauncher.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Assets\FFXIVLauncherEnhancer.ico" />
+    <EmbeddedResource Include="Assets\FFXIVLauncherEnhancer.ico">
+      <LogicalName>FFXIVLauncherEnhancer.Assets.FFXIVLauncherEnhancer.ico</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>
