@@ -82,18 +82,27 @@ public sealed class DalamudProfileService
     {
         if (string.IsNullOrWhiteSpace(profileId))
         {
-            // XIVLauncher passes Paths.RoamingPath as Dalamud's configuration
-            // directory. ConfigurationPath is <RoamingPath>\\dalamudConfig.json;
-            // PluginConfigs, VFS, and UI state are derived from that same folder.
+            // Current XIVLauncher/Dalamud AppContainer builds redirect the config,
+            // pluginConfigs, VFS and UI state into "dalamudUserData". Older installs
+            // still keep these files directly in the XIVLauncher roaming root.
+            // Prefer the migrated location whenever it contains real Dalamud state.
+            var sharedConfigRoot = ResolveSharedConfigurationRoot();
+            var userDataRoot = Path.Combine(_launcherRoot, "dalamudUserData");
+
             return new DalamudProfilePaths(
-                Root: _launcherRoot,
-                ConfigurationPath: Path.Combine(_launcherRoot, "dalamudConfig.json"),
+                Root: sharedConfigRoot,
+                ConfigurationPath: Path.Combine(sharedConfigRoot, "dalamudConfig.json"),
                 PluginDirectory: Path.Combine(_launcherRoot, "installedPlugins"),
-                PluginConfigsDirectory: Path.Combine(_launcherRoot, "pluginConfigs"),
-                UiConfigurationPath: Path.Combine(_launcherRoot, "dalamudUI.ini"),
-                VfsDatabasePath: Path.Combine(_launcherRoot, "dalamudVfs.db"),
-                LogsDirectory: _launcherRoot,
-                TempDirectory: Path.Combine(_launcherRoot, "temp"),
+                DevPluginDirectory: Path.Combine(_launcherRoot, "devPlugins"),
+                PluginConfigsDirectory: Path.Combine(sharedConfigRoot, "pluginConfigs"),
+                UiConfigurationPath: Path.Combine(sharedConfigRoot, "dalamudUI.ini"),
+                VfsDatabasePath: Path.Combine(sharedConfigRoot, "dalamudVfs.db"),
+                LogsDirectory: Directory.Exists(userDataRoot)
+                    ? Path.Combine(userDataRoot, "logs")
+                    : Path.Combine(_launcherRoot, "logs"),
+                TempDirectory: Directory.Exists(userDataRoot)
+                    ? Path.Combine(userDataRoot, "temp")
+                    : Path.Combine(_launcherRoot, "temp"),
                 IsShared: true);
         }
 
@@ -271,6 +280,18 @@ public sealed class DalamudProfileService
         }
 
         return false;
+    }
+
+    private string ResolveSharedConfigurationRoot()
+    {
+        var userDataRoot = Path.Combine(_launcherRoot, "dalamudUserData");
+        var modernStateExists =
+            File.Exists(Path.Combine(userDataRoot, "dalamudConfig.json")) ||
+            File.Exists(Path.Combine(userDataRoot, "dalamudVfs.db")) ||
+            File.Exists(Path.Combine(userDataRoot, "dalamudUI.ini")) ||
+            Directory.Exists(Path.Combine(userDataRoot, "pluginConfigs"));
+
+        return modernStateExists ? userDataRoot : _launcherRoot;
     }
 
     private void CopyProfileData(DalamudProfilePaths source, DalamudProfilePaths destination)
