@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 0.1.21'
+        description: '正式版版本號（僅 stable 通道使用），例如 0.1.23'
         required: false
         type: string
 
@@ -63,6 +63,37 @@ jobs:
         run: |
           dotnet run --project tests/FFXIVLauncherEnhancer.SessionTests/FFXIVLauncherEnhancer.SessionTests.csproj --configuration Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify icon wiring in application windows and installer
+        shell: pwsh
+        run: |
+          $windowSources = @(
+            "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs",
+            "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs",
+            "src/FFXIVLauncherEnhancer/DalamudProfileManagementWindow.xaml.cs"
+          )
+          foreach ($sourcePath in $windowSources) {
+            $source = Get-Content $sourcePath -Raw
+            if ($source -notmatch 'WindowIconHelper\.TryApply\(this\)') {
+              throw "Window icon is not explicitly applied in $sourcePath"
+            }
+          }
+
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if ($project -notmatch '<ApplicationIcon>Assets\\FFXIVLauncherEnhancer\.ico</ApplicationIcon>') {
+            throw "The executable does not declare the Windows application icon."
+          }
+          if ($project -notmatch '<EmbeddedResource Include="Assets\\FFXIVLauncherEnhancer\.ico">') {
+            throw "The WPF window icon resource is not embedded."
+          }
+
+          $installer = Get-Content "installer/FFXIVLauncherEnhancer.iss" -Raw
+          if ($installer -notmatch '(?m)^SetupIconFile=') {
+            throw "The installer setup icon is not configured."
+          }
+          if ($installer -notmatch 'IconFilename: "\\{app\\}\\\\\\{#MyAppExeName\\}"') {
+            throw "Start Menu/Desktop shortcuts do not explicitly use the application icon."
+          }
 
       - name: Publish Windows x64
         shell: pwsh
@@ -114,6 +145,38 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc "/DMyAppVersion=$env:BETA_VERSION" installer/FFXIVLauncherEnhancer.Beta.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify generated application and installer icons
+        if: env.BUILD_CHANNEL == 'Stable'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+
+          $iconFile = [System.Drawing.Icon]::new((Resolve-Path "src/FFXIVLauncherEnhancer/Assets/FFXIVLauncherEnhancer.ico").Path)
+          if ($iconFile.Width -lt 16 -or $iconFile.Height -lt 16) {
+            throw "The source ICO does not contain a usable Windows icon."
+          }
+          $iconFile.Dispose()
+
+          $checkPaths = @(
+            "artifacts/win-x64/FFXIVLauncherEnhancer.exe",
+            "installer-output/FFXIVLauncherEnhancer-Setup-win-x64.exe"
+          )
+          if (Test-Path "artifacts/beta-win-x64/FFXIVLauncherEnhancer.exe") {
+            $checkPaths += "artifacts/beta-win-x64/FFXIVLauncherEnhancer.exe"
+          }
+          if (Test-Path "installer-output/FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe") {
+            $checkPaths += "installer-output/FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe"
+          }
+
+          foreach ($filePath in $checkPaths) {
+            $fileIcon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $filePath).Path)
+            if ($null -eq $fileIcon -or $fileIcon.Width -lt 16 -or $fileIcon.Height -lt 16) {
+              throw "No usable embedded Windows icon found in $filePath"
+            }
+            Write-Host "Verified Windows icon in $filePath ($($fileIcon.Width)x$($fileIcon.Height))."
+            $fileIcon.Dispose()
+          }
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
