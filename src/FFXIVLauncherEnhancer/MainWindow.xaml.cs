@@ -171,10 +171,10 @@ public partial class MainWindow : Window
                 owner,
                 $"Official XIVLauncher found {release.Version}。\n\n" +
                 $"Installer: XIVLauncher-win-Setup.exe\n" +
-                $"大小：約 {XivLauncherInstallerService.FormatSize(release.InstallerSize)}\n" +
+                $"Size: {XivLauncherInstallerService.FormatSize(release.InstallerSize)}\n" +
                 "Source: goatcorp/FFXIVQuickLauncher GitHub Releases\n\n" +
                 "Selecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.",
-                $"安裝 XIVLauncher {release.Version}",
+                $"Install XIVLauncher {release.Version}",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Information);
 
@@ -266,9 +266,9 @@ public partial class MainWindow : Window
             var update = await _updateService.CheckForUpdateAsync();
             if (!update.HasUpdate)
             {
-                StatusTextBlock.Text = $"Beta is up to date ({update.CurrentVersion}）。";
+                StatusTextBlock.Text = $"Beta is up to date ({update.CurrentVersion}.";
                 MessageBox.Show(this,
-                    $"Current Beta {update.CurrentVersion} 已是最新版本。",
+                    $"Current Beta {update.CurrentVersion} is up to date.",
                     "Beta Update", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -277,8 +277,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Beta Update失敗：{ex.Message}";
-            MessageBox.Show(this, $"Beta Update失敗，現有版本不受影響。\n\n{ex.Message}",
+            StatusTextBlock.Text = $"Beta update failed: {ex.Message}";
+            MessageBox.Show(this, $"Beta update failed. Your current version has not been changed.\n\n{ex.Message}",
                 "Beta Update失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -344,7 +344,7 @@ public partial class MainWindow : Window
         if (!_settings.EnableBetaChannel)
         {
             MessageBox.Show(owner, "Enable the Beta channel before installing Beta.",
-                "測試版通道尚未啟用", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Beta channel is not enabled", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -375,7 +375,7 @@ public partial class MainWindow : Window
             if (!update.HasUpdate)
             {
                 MessageBox.Show(owner,
-                    $"目前 Stable 版本為 v{update.CurrentVersion}，GitHub 尚未提供更新的 Beta 版本。\n\nStable 資料備份已完成，可以稍後再試。",
+                    $"Current Stable version is v{update.CurrentVersion}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.",
                     "No Newer Beta Available", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -385,7 +385,7 @@ public partial class MainWindow : Window
             var installerPath = await _updateService.DownloadAndVerifyBetaInstallerAsync(update, progress);
 
             var installAnswer = MessageBox.Show(owner,
-                $"測試版 v{update.LatestVersion} 已下載，SHA-256 驗證成功。\n\nStable 備份已保存。安裝程式會將 Beta 安裝到獨立資料夾，原本的正式版會保留。\n\n現在啟動安裝嗎？",
+                $"Beta v{update.LatestVersion}  has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?",
                 "Beta Ready to Install", MessageBoxButton.YesNo, MessageBoxImage.Information);
             if (installAnswer == MessageBoxResult.Yes)
             {
@@ -394,14 +394,14 @@ public partial class MainWindow : Window
             }
             else
             {
-                StatusTextBlock.Text = $"Beta v{update.LatestVersion} 已下載；Stable 備份已保留。";
+                StatusTextBlock.Text = $"Beta v{update.LatestVersion}  downloaded. Your Stable backup has been preserved.";
             }
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"安裝測試版失敗：{ex.Message}";
+            StatusTextBlock.Text = $"Beta installation failed: {ex.Message}";
             MessageBox.Show(owner,
-                $"Beta Installation Failed，正式版不受影響。\n\n若備份已完成，仍可稍後重新嘗試。\n\n{ex.Message}",
+                $"Beta Installation Failed . Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{ex.Message}",
                 "Beta Installation Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -432,21 +432,21 @@ public partial class MainWindow : Window
         if (stableExecutable is null)
         {
             MessageBox.Show(owner,
-                "The installed Stable version could not be found. Reinstall Stable before using rollback.\n\n正式版下載頁：https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
-                "找不到正式版", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
+                "Stable installation not found", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (StableInstallationLocator.IsRunning(stableExecutable))
         {
             MessageBox.Show(owner,
-                "偵測到正式版 Enhancer 仍在執行。請先關閉正式版，再執行回退，避免覆寫正在使用的資料。",
-                "正式版仍在執行", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use.",
+                "Stable is still running", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var answer = MessageBox.Show(owner,
-            $"將使用以下備份還原正式版：\n{backup.ToDisplayString()}\n\nBeta 期間在測試版新增的設定不會合併到 Stable；Beta 專屬資料會保留在獨立資料夾。\n\n要還原備份並啟動正式版嗎？",
+            $"The following backup will be restored to Stable:\n{backup.ToDisplayString()}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
             "Confirm Return to Stable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
@@ -469,7 +469,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = $"Failed to Return to Stable：{ex.Message}";
             MessageBox.Show(owner,
-                $"還原失敗，Beta 程式仍可繼續使用。備份檔會保留，方便再次嘗試。\n\n{ex.Message}",
+                $"Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{ex.Message}",
                 "Failed to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -514,7 +514,7 @@ public partial class MainWindow : Window
         _settings.LaunchMode = mode;
         SaveSettings();
         ResetRestartConfirmation();
-        StatusTextBlock.Text = "已更新遊戲Launch mode: " + mode.ToDisplayName() + "。";
+        StatusTextBlock.Text = "Game launch mode updated: " + mode.ToDisplayName() + "。";
     }
 
     private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
@@ -527,7 +527,7 @@ public partial class MainWindow : Window
     private void SetOtpPanelVisibility(bool visible)
     {
         OtpSettingsPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        OtpVisibilityButton.Content = visible ? "隱藏 OTP" : "顯示 OTP";
+        OtpVisibilityButton.Content = visible ? "Hide OTP" : "Show OTP";
     }
 
     private bool EnsureBuiltInQuickLinks()
@@ -589,7 +589,7 @@ public partial class MainWindow : Window
     private static void OpenExternalUrl(string url)
     {
         if (!TryGetSafeWebUrl(url, out var uri))
-            throw new InvalidOperationException("網站網址無效，只允許 http:// 或 https:// 網址。");
+            throw new InvalidOperationException("Invalid website URL. Only http:// and https:// URLs are allowed.");
 
         Process.Start(new ProcessStartInfo
         {
@@ -612,8 +612,8 @@ public partial class MainWindow : Window
 
         if (!TryGetSafeWebUrl(link.Url, out var uri))
         {
-            MessageBox.Show(this, "這個捷徑的網址無效。請到設定檢查網址。",
-                "無法開啟網站", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "This shortcut has an invalid URL. Check the URL in Settings.",
+                "Unable to open website", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -623,7 +623,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"無法開啟網站：{ex.Message}";
+            StatusTextBlock.Text = $"Unable to open website: {ex.Message}";
         }
     }
 
@@ -656,12 +656,12 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Windows Unable to Launch XIVLauncher。");
 
             launcher.Dispose();
-            StatusTextBlock.Text = "Opened XIVLauncher（不登入）。";
+            StatusTextBlock.Text = "Opened XIVLauncher without logging in.";
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"無法開啟 XIVLauncher：{ex.Message}";
-            MessageBox.Show(this, ex.Message, "無法開啟 XIVLauncher",
+            StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "Unable to open XIVLauncher",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -674,7 +674,7 @@ public partial class MainWindow : Window
 
         if (account is null || candidate is null)
         {
-            MessageBox.Show(this, "Select an account first，並確認已在「設定」指定有效的 XIVLauncher.exe。",
+            MessageBox.Show(this, "Select an account first and make sure a valid XIVLauncher.exe is configured in Settings.",
                 "Unable to Launch", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -697,7 +697,7 @@ public partial class MainWindow : Window
 
             ResetRestartConfirmation();
 
-            StatusTextBlock.Text = $"正在關閉 {account.UserName} 先前啟動的 FFXIV 程序...";
+            StatusTextBlock.Text = $"Closing {account.UserName}'s previously launched FFXIV processes...";
             var closed = _sessionTracker.ForceCloseAccountSessions(account.Id);
             var remaining = _sessionTracker.GetActiveSessions(account.Id);
 
@@ -705,16 +705,16 @@ public partial class MainWindow : Window
             {
                 var pids = string.Join(", ", remaining.Select(x => x.GameProcessId));
                 MessageBox.Show(this,
-                    $"有些遊戲程序無法關閉（PID：{pids}）。為避免同一Account重複啟動，本次不會繼續登入。\n\n請先確認遊戲沒有以系統管理員權限執行，並確認 Enhancer 與遊戲使用相同權限。",
-                    "無法關閉舊遊戲", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    $"Some game processes could not be closed (PIDs: {pids}). To prevent launching the same account twice, login will not continue.\n\nMake sure the game is not running as administrator and that Enhancer and the game are running with the same permission level.",
+                    "Unable to close previous game", MessageBoxButton.OK, MessageBoxImage.Warning);
                 RefreshAccountSessionStatuses();
                 return;
             }
 
             var closedPids = closed.Count == 0
-                ? "已確認舊程序已結束"
+                ? "Confirmed that previous processes have exited"
                 : string.Join(", ", closed.Select(x => x.GameProcessId));
-            StatusTextBlock.Text = $"已關閉舊遊戲程序（{closedPids}），準備以「{launchMode.ToDisplayName()}」重新啟動...";
+            StatusTextBlock.Text = $"Closed previous game processes ({closedPids}), preparing to relaunch using "{launchMode.ToDisplayName()}"...";
             RefreshAccountSessionStatuses();
         }
         else
@@ -732,12 +732,12 @@ public partial class MainWindow : Window
                 // leave this account locked in a phantom "login in progress" state.
                 _pendingTrackingAccounts.Remove(account.Id);
                 _pendingLaunchProcesses.Remove(account.Id);
-                StatusTextBlock.Text = "偵測到先前的 XIVLauncher 已關閉，已解除等待狀態，準備重新啟動...";
+                StatusTextBlock.Text = "The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...";
                 RefreshAccountSessionStatuses();
             }
             else
             {
-                StatusTextBlock.Text = $"Account {account.UserName} 的The login process is still in progress，正在等待遊戲程序建立。";
+                StatusTextBlock.Text = $"Account {account.UserName}'s login process is still in progress. Waiting for the game process to start.";
                 return;
             }
         }
@@ -766,7 +766,7 @@ public partial class MainWindow : Window
 
         if (usesIsolatedProfile && profile is null)
         {
-            MessageBox.Show(this, "指定的 Dalamud Profile Not Found。請重新選擇Profile。",
+            MessageBox.Show(this, "The selected Dalamud profile was not found. Select a profile again.",
                 "Profile Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
             return;
@@ -783,10 +783,10 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 MessageBox.Show(this,
-                    "A complete official Dalamud installation could not be found，無法啟用獨立Profile。\n\n" +
-                    "請先在 XIVLauncher 使用一般模式成功啟動一次，讓它完成 Dalamud、Runtime 與 Assets 更新。\n\n" +
+                    "A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\n" +
+                    "Launch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n" +
                     ex.Message,
-                    "尚未準備好 Dalamud", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "Dalamud is not ready", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -798,11 +798,11 @@ public partial class MainWindow : Window
             if (sameProfileSessions.Count > 0)
             {
                 var details = string.Join("、", sameProfileSessions.Select(x =>
-                    x.AccountName + "（PID " + x.GameProcessId + "）"));
+                    x.AccountName + "（PID " + x.GameProcessId + " )"));
                 var answer = MessageBox.Show(this,
-                    "另一個遊戲程序目前也正在使用「" + profile!.Name + "」。\n\n" +
+                    "Another game process is currently using "" + profile!.Name + "".\n\n" +
                     details + "\n\n" +
-                    "同一Profile的插件設定與 VFS 會由多個遊戲程序共用，可能發生同時寫入或設定互相覆蓋。\n\n仍要繼續使用同一Profile嗎？若要完全隔離，請先複製一份Profile。",
+                    "Multiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
                     "Profile In Use", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (answer != MessageBoxResult.Yes)
                     return;
@@ -813,14 +813,14 @@ public partial class MainWindow : Window
         if (manualPasswordRequired)
         {
             var manualMessage =
-                "XIVLauncher 沒有為這個Account保存密碼。\n\n" +
-                "Enhancer 不會另外保存或讀取你的密碼。是否仍要開啟指定Account，讓你手動輸入密碼？";
+                "XIVLauncher has not saved a password for this account.\n\n" +
+                "Enhancer does not store or read your password. Open this account anyway so you can enter your password manually?";
 
             if (usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud)
             {
-                manualMessage += "\n\n此Account使用獨立Profile「" + profile!.Name + "」。" +
-                                 "請在 XIVLauncher 登入按鈕旁的選單手動選擇「停用 Dalamud」再登入；" +
-                                 "遊戲程序建立後，Enhancer 才會載入這份獨立Profile，避免先載入共用設定。";
+                manualMessage += "\n\nThis account uses the isolated profile "" + profile!.Name + ""." +
+                                 "In XIVLauncher, select "Disable Dalamud" from the menu next to the Login button before logging in; " +
+                                 "Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.";
             }
 
             var answer = MessageBox.Show(this, manualMessage,
@@ -865,17 +865,17 @@ public partial class MainWindow : Window
                         _pendingLaunchProcesses.Remove(account.Id);
                         RefreshAccountSessionStatuses();
                         MessageBox.Show(this,
-                            "Enhancer 無法安全選擇 XIVLauncher 的「" + launcherUiMode.ToDisplayName() + "」模式。\n\n" +
-                            "為避免先載入共用 Dalamud，再重複注入獨立Profile，這次不會開始追蹤或注入。\n\n" +
-                            "請在 XIVLauncher 按下登入前，手動從登入按鈕旁的選單選擇正確模式。",
+                            "Enhancer could not safely select the "" + launcherUiMode.ToDisplayName() + "" mode in XIVLauncher.\n\n" +
+                            "To avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\n" +
+                            "Before clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.",
                             "Unable to Prepare Launch Mode", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
 
                 StatusTextBlock.Text = usesIsolatedProfile
-                    ? "Opened " + account.UserName + "，並預先選擇「停用 Dalamud」。請輸入密碼後登入；遊戲啟動後 Enhancer 會載入「" + profile!.Name + "」。"
-                    : "Opened " + account.UserName + "，並已準備「" + launcherUiMode.ToDisplayName() + "」。請在 XIVLauncher 手動輸入密碼並登入。";
+                    ? "Opened " + account.UserName + "，並預先選擇「停用 Dalamud".請輸入密碼後登入；遊戲啟動後 Enhancer 會載入「" + profile!.Name + ""."
+                    : "Opened " + account.UserName + "" and prepared "" + launcherUiMode.ToDisplayName() + "".請在 XIVLauncher 手動輸入密碼並登入。";
 
                 StartGameSessionTracking(
                     account, launchMode, launcherProcessId, launcherStartUtc,
@@ -884,7 +884,7 @@ public partial class MainWindow : Window
             }
 
             StatusTextBlock.Text = usesIsolatedProfile
-                ? "Launching " + account.UserName + "，準備套用獨立插件環境「" + profile!.Name + "」..."
+                ? "Launching " + account.UserName + "", preparing to apply isolated plugin profile "" + profile!.Name + "」..."
                 : "Launching " + account.UserName + "，Launch mode: " + launchMode.ToDisplayName() + "...";
 
             var progress = new Progress<string>(message =>
@@ -914,7 +914,7 @@ public partial class MainWindow : Window
 
             if (!result.LoginFlowStarted || result.RequiresManualAction)
             {
-                MessageBox.Show(this, result.Message, "登入流程需要確認",
+                MessageBox.Show(this, result.Message, "Login confirmation required",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -922,8 +922,8 @@ public partial class MainWindow : Window
         {
             _pendingTrackingAccounts.Remove(account.Id);
             _pendingLaunchProcesses.Remove(account.Id);
-            StatusTextBlock.Text = "啟動失敗：" + ex.Message;
-            MessageBox.Show(this, ex.Message, "無法Launch Game",
+            StatusTextBlock.Text = "Launch failed: " + ex.Message;
+            MessageBox.Show(this, ex.Message, "Unable to launch game",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -1001,18 +1001,18 @@ public partial class MainWindow : Window
                         {
                             var profileName = profile?.Name ?? dalamudProfileId;
                             var message =
-                                "遊戲已啟動，但獨立 Dalamud Profile「" + profileName +
-                                "」載入失敗。\n\n" + injectionError.Message +
-                                "\n\n遊戲不會被自動關閉；請先確認遊戲內沒有載入共用 Dalamud，再檢查該Profile的 logs 資料夾。";
+                                "The game started, but the isolated Dalamud profile "" + profileName +
+                                "" failed to load.\n\n" + injectionError.Message +
+                                "\n\nThe game will not be closed automatically. Make sure the shared Dalamud profile is not loaded in-game, then check this profile's logs folder.";
 
                             await Dispatcher.InvokeAsync(() =>
                             {
                                 if (_selectedAccount?.Id == account.Id)
-                                    StatusTextBlock.Text = "獨立 Dalamud 載入失敗：" + injectionError.Message;
+                                    StatusTextBlock.Text = "Failed to load isolated Dalamud profile: " + injectionError.Message;
 
                                 var errorDialog = new SelectableErrorDialog(
-                                    "獨立插件環境載入失敗",
-                                    $"Account：{account.UserName}　Profile：{profileName}　遊戲 PID：{session.GameProcessId}",
+                                    "Failed to load isolated plugin profile",
+                                    $"Account: {account.UserName}  Profile: {profileName}  Game PID: {session.GameProcessId}",
                                     message)
                                 {
                                     Owner = this
@@ -1026,24 +1026,24 @@ public partial class MainWindow : Window
                 if (_selectedAccount?.Id == account.Id)
                 {
                     var profileLabel = string.IsNullOrWhiteSpace(dalamudProfileId)
-                        ? "共用設定"
-                        : (_dalamudProfileService.FindProfile(_settings, dalamudProfileId)?.Name ?? "獨立Profile");
+                        ? "Shared settings"
+                        : (_dalamudProfileService.FindProfile(_settings, dalamudProfileId)?.Name ?? "Isolated profile");
                     StatusTextBlock.Text =
-                        "已記錄 " + account.UserName + " 的 FFXIV 遊戲程序（PID：" + pids +
-                        "；插件環境：" + profileLabel + "；模式：" + launchMode.ToDisplayName() + "）。";
+                        "Tracked " + account.UserName + "'s FFXIV game process (PIDs: " + pids +
+                        "; Plugin profile: " + profileLabel + "; Mode: " + launchMode.ToDisplayName() + ".";
                 }
             }
             else if (_selectedAccount?.Id == account.Id)
             {
                 StatusTextBlock.Text =
-                    "已啟動 " + account.UserName +
-                    " 的 XIVLauncher，但 15 分鐘內未能從該啟動器程序樹辨識 FFXIV.exe；為避免綁錯Account，沒有建立程序紀錄。";
+                    "Started " + account.UserName +
+                    "'s XIVLauncher, but could not identify FFXIV.exe in its process tree within 15 minutes. No process record was created to avoid associating the game with the wrong account.";
             }
         }
         catch (Exception ex)
         {
             if (_selectedAccount?.Id == account.Id)
-                StatusTextBlock.Text = "記錄 FFXIV 程序失敗：" + ex.Message;
+                StatusTextBlock.Text = "Failed to track FFXIV process: " + ex.Message;
         }
         finally
         {
@@ -1066,16 +1066,16 @@ public partial class MainWindow : Window
         _restartConfirmExpiresUtc = DateTime.UtcNow.AddSeconds(8);
         _restartConfirmTimer.Start();
 
-        LoginSelectedAccountButton.Content = "Force Close & Relaunch（8 秒）";
+        LoginSelectedAccountButton.Content = "Force Close & Relaunch (8 sec)";
         LoginSelectedAccountButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8B, 0x45, 0x55));
         LoginSelectedAccountButton.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC0, 0x6A, 0x7A));
         var details = string.Join("、", sessions.Select(x =>
             $"PID {x.GameProcessId}／{x.LaunchMode.ToDisplayName()}"));
 
         RestartPromptTextBlock.Text =
-            $"⚠ 已偵測到此Account啟動的 FFXIV：{details}。若要強制關閉以上遊戲程序，並以「{launchMode.ToDisplayName()}」重新啟動，請在 8 秒內再次按下此按鈕。強制結束可能造成尚未儲存的遊戲進度遺失；其他Account的遊戲不會受到影響。";
+            $"⚠ FFXIV launched by this account was detected: {details}. To force-close these game processes and relaunch using "{launchMode.ToDisplayName()}", press this button again within 8 seconds. Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected.";
         RestartPromptTextBlock.Visibility = Visibility.Visible;
-        StatusTextBlock.Text = "需要再次按下啟動按鈕，才會關閉此Account原本的遊戲程序。";
+        StatusTextBlock.Text = "Press the launch button again to close this account's existing game processes.";
     }
 
     private void UpdateRestartConfirmationCountdown(object? sender, EventArgs e)
@@ -1087,7 +1087,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        LoginSelectedAccountButton.Content = $"Force Close & Relaunch（{remaining} 秒）";
+        LoginSelectedAccountButton.Content = $"Force Close & Relaunch ({remaining} sec)";
     }
 
     private void ResetRestartConfirmation()
@@ -1137,7 +1137,7 @@ public partial class MainWindow : Window
         if (sessions.Count == 0)
         {
             GameSessionTextBlock.Text = _pendingTrackingAccounts.Contains(account.Id)
-                ? "正在等待此Account的 FFXIV 遊戲程序建立..."
+                ? "Waiting for this account's FFXIV game process to start..."
                 : "No game process tracked by Enhancer.";
             return;
         }
@@ -1165,8 +1165,8 @@ public partial class MainWindow : Window
                 foreach (var account in loaded)
                 {
                     account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
-                        ? "已設定 OTP Secret"
-                        : account.UseOtp ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
+                        ? "OTP secret configured"
+                        : account.UseOtp ? "OTP enabled (manual entry available)" : "OTP is not enabled in XIVLauncher";
 
                     var sessions = _sessionTracker.GetActiveSessions(account.Id);
                     account.SessionStatus = sessions.Count == 0
@@ -1202,18 +1202,18 @@ public partial class MainWindow : Window
                 _isSyncingAccounts = false;
             }
 
-            AccountCountTextBlock.Text = $"已同步 {_accounts.Count} 個Account";
+            AccountCountTextBlock.Text = $"Synced {_accounts.Count} account(s)";
             AccountEmptyTextBlock.Visibility = _accounts.Count == 0
                 ? Visibility.Visible : Visibility.Collapsed;
 
             if (_selectedAccount is not null)
                 UpdateSelectedAccountPanel();
 
-            StatusTextBlock.Text = $"已從 XIVLauncher 同步 {_accounts.Count} 個Account。Account密碼仍由 XIVLauncher 管理。";
+            StatusTextBlock.Text = $"Synced {_accounts.Count} account(s). Account passwords remain managed by XIVLauncher.";
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"讀取 XIVLauncher Account清單失敗：{ex.Message}";
+            StatusTextBlock.Text = $"Failed to read the XIVLauncher account list: {ex.Message}";
         }
     }
 
@@ -1239,10 +1239,10 @@ public partial class MainWindow : Window
             return;
 
         SelectedAccountTextBlock.Text =
-            _selectedAccount.DisplayName + "\nAccount：" + _selectedAccount.UserName + "\n" +
-            "XIVLauncher 密碼保存：" + (_selectedAccount.SavePassword ? "是" : "否") + "\n" +
-            "XIVLauncher OTP：" + (_selectedAccount.UseOtp ? "已啟用" : "未啟用") + "\n" +
-            "Steam 服務Account：" + (_selectedAccount.UseSteamServiceAccount ? "是" : "否");
+            _selectedAccount.DisplayName + "\nAccount: " + _selectedAccount.UserName + "\n" +
+            "XIVLauncher password saved: " + (_selectedAccount.SavePassword ? "Yes" : "No") + "\n" +
+            "XIVLauncher OTP: " + (_selectedAccount.UseOtp ? "Enabled" : "Disabled") + "\n" +
+            "Steam 服務Account: " + (_selectedAccount.UseSteamServiceAccount ? "Yes" : "No");
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
         RefreshDalamudProfileSelector();
@@ -1276,7 +1276,7 @@ public partial class MainWindow : Window
     {
         if (_selectedAccount is null)
         {
-            DalamudProfileHintTextBlock.Text = "Select an account first，再指定這個Account要使用的 Dalamud 插件環境。";
+            DalamudProfileHintTextBlock.Text = "Select an account first, then choose the Dalamud plugin profile for that account.";
             return;
         }
 
@@ -1284,15 +1284,15 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(profileId))
         {
             DalamudProfileHintTextBlock.Text =
-                "共用設定：沿用 XIVLauncher 目前的插件、設定與共用資料夾。";
+                "Shared settings：沿用 XIVLauncher 目前的插件、設定與共用資料夾。";
             return;
         }
 
         var profile = _dalamudProfileService.FindProfile(_settings, profileId);
         DalamudProfileHintTextBlock.Text = profile is null
-            ? "找不到這個Profile，已回退至共用設定。"
-            : "獨立環境：" + profile.Name +
-              "。登入時會先讓 XIVLauncher 不載入共用 Dalamud，再由 Enhancer 對這個Account的遊戲程序載入指定環境。已安裝插件、標準 devPlugins、插件設定、UI 與 VFS 都會使用這份獨立資料。";
+            ? "找不到這個Profile，已回退至Shared settings。"
+            : "Isolated environment: " + profile.Name +
+              ". During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.";
     }
 
     private void DalamudProfileComboBox_SelectionChanged(
@@ -1310,11 +1310,11 @@ public partial class MainWindow : Window
             _dalamudProfileService.SetAssignedProfileId(_settings, _selectedAccount.Id, selectedId);
             SaveSettings();
             UpdateDalamudProfileHint();
-            StatusTextBlock.Text = "已為 " + _selectedAccount.UserName + " 指定 Dalamud 插件Profile。";
+            StatusTextBlock.Text = "Assigned " + _selectedAccount.UserName + " to the Dalamud plugin profile.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法變更插件Profile",
+            MessageBox.Show(this, ex.Message, "Unable to change plugin profile",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
         }
@@ -1336,7 +1336,7 @@ public partial class MainWindow : Window
         _dalamudProfileService.NormalizeSettings(_settings);
         SaveSettings();
         RefreshDalamudProfileSelector();
-        StatusTextBlock.Text = "Dalamud Profile已更新；各Account的Profile指派已保留。";
+        StatusTextBlock.Text = "Dalamud profile updated. Account profile assignments have been preserved.";
     }
 
     private void CopyOtpButton_Click(object sender, RoutedEventArgs e)
@@ -1351,11 +1351,11 @@ public partial class MainWindow : Window
                 return;
 
             Clipboard.SetText(TotpGenerator.Generate(secret));
-            StatusTextBlock.Text = $"已複製 {_selectedAccount.UserName} 的 OTP 驗證碼。";
+            StatusTextBlock.Text = $"Copied {_selectedAccount.UserName}'s OTP code.";
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"無法複製 OTP：{ex.Message}";
+            StatusTextBlock.Text = $"Unable to copy OTP: {ex.Message}";
         }
     }
 
@@ -1421,16 +1421,16 @@ public partial class MainWindow : Window
         {
             _otpSecretStore.DeleteSecret(accountId);
             account.OtpStatus = account.UseOtp
-                ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
+                ? "OTP enabled (manual entry available)" : "OTP is not enabled in XIVLauncher";
             AccountsListBox.Items.Refresh();
             if (_selectedAccount?.Id == accountId)
                 DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"已刪除Account {accountName} 的 OTP Secret。";
+            StatusTextBlock.Text = $"Deleted the OTP secret for account {accountName}.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法刪除 OTP Secret",
+            MessageBox.Show(this, ex.Message, "Unable to delete OTP secret",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1438,10 +1438,10 @@ public partial class MainWindow : Window
     private void ClearSelectedAccount()
     {
         _selectedAccount = null;
-        SelectedAccountTextBlock.Text = "請先選擇左側Account";
-        GameSessionTextBlock.Text = "尚未選擇Account。";
+        SelectedAccountTextBlock.Text = "Select an account on the left";
+        GameSessionTextBlock.Text = "No account selected.";
         OtpCodeTextBlock.Text = "------";
-        OtpCountdownTextBlock.Text = "尚未設定 OTP";
+        OtpCountdownTextBlock.Text = "OTP is not configured";
         OtpCountdownProgressBar.Value = 0;
         CopyOtpButton.IsEnabled = false;
         AddOtpAccountButton.IsEnabled = false;
@@ -1464,8 +1464,8 @@ public partial class MainWindow : Window
             {
                 OtpCodeTextBlock.Text = "------";
                 OtpCountdownTextBlock.Text = _selectedAccount.UseOtp
-                    ? "未保存密鑰；登入時可手動輸入驗證碼"
-                    : "尚未設定 OTP Secret";
+                    ? "Secret not saved; enter the code manually during login"
+                    : "OTP is not configured Secret";
                 OtpCountdownProgressBar.Value = 0;
                 CopyOtpButton.IsEnabled = false;
                 DeleteOtpButton.IsEnabled = false;
@@ -1474,14 +1474,14 @@ public partial class MainWindow : Window
 
             OtpCodeTextBlock.Text = TotpGenerator.Generate(secret);
             var remaining = 30 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30);
-            OtpCountdownTextBlock.Text = $"{remaining} 秒後更新";
+            OtpCountdownTextBlock.Text = $"{remaining} seconds until refresh";
             OtpCountdownProgressBar.Value = remaining;
             CopyOtpButton.IsEnabled = true;
             DeleteOtpButton.IsEnabled = true;
         }
         catch (Exception ex)
         {
-            OtpCodeTextBlock.Text = "錯誤";
+            OtpCodeTextBlock.Text = "Error";
             OtpCountdownTextBlock.Text = ex.Message;
             OtpCountdownProgressBar.Value = 0;
             CopyOtpButton.IsEnabled = false;
@@ -1519,14 +1519,14 @@ public partial class MainWindow : Window
     {
         try
         {
-            StatusTextBlock.Text = "正在檢查 Enhancer 更新...";
+            StatusTextBlock.Text = "Checking for Enhancer updates...";
             var update = await _updateService.CheckForUpdateAsync();
 
             if (!update.HasUpdate)
             {
-                StatusTextBlock.Text = $"目前已是最新版本（v{update.CurrentVersion}）。";
-                MessageBox.Show(owner, $"目前版本 v{update.CurrentVersion} 已是最新版本。",
-                    "檢查更新", MessageBoxButton.OK, MessageBoxImage.Information);
+                StatusTextBlock.Text = $"目前已Yes最新版本（v{update.CurrentVersion}.";
+                MessageBox.Show(owner, $"目前版本 v{update.CurrentVersion} is up to date.",
+                    "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -1534,8 +1534,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"更新失敗：{ex.Message}";
-            MessageBox.Show(owner, $"更新失敗，原有版本不受影響。\n\n{ex.Message}",
+            StatusTextBlock.Text = $"Update failed: {ex.Message}";
+            MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
                 "更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1556,7 +1556,7 @@ public partial class MainWindow : Window
                 SaveSettings();
                 if (owner is LauncherSettingsWindow skipSettingsWindow)
                     skipSettingsWindow.SetAutoCheckForUpdates(_settings.AutoCheckForUpdates);
-                StatusTextBlock.Text = $"已略過 v{update.LatestVersion}；有更新版本時仍會再次提醒。";
+                StatusTextBlock.Text = $"Skipped v{update.LatestVersion}; you will be notified again when a newer version is available.";
                 break;
 
             case UpdatePromptChoice.NeverRemind:
@@ -1564,11 +1564,11 @@ public partial class MainWindow : Window
                 SaveSettings();
                 if (owner is LauncherSettingsWindow neverSettingsWindow)
                     neverSettingsWindow.SetAutoCheckForUpdates(false);
-                StatusTextBlock.Text = "已關閉啟動時的自動更新提醒；仍可到設定手動檢查更新。";
+                StatusTextBlock.Text = "已關閉啟動時的自動更新提醒；仍可到設定手動Check for updates。";
                 break;
 
             default:
-                StatusTextBlock.Text = $"保留目前版本 v{update.CurrentVersion}。";
+                StatusTextBlock.Text = $"Keeping the current version v{update.CurrentVersion}。";
                 break;
         }
     }
@@ -1577,24 +1577,24 @@ public partial class MainWindow : Window
     {
         try
         {
-            StatusTextBlock.Text = "正在下載更新...";
+            StatusTextBlock.Text = "Downloading update...";
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"正在下載更新... {value:P0}");
+                StatusTextBlock.Text = $"Downloading update... {value:P0}");
 
 #if BETA_BUILD
             var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
-            StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
+            StatusTextBlock.Text = "Download complete and SHA-256 verified. Applying the update and restarting...";
             _updateService.StartSelfUpdateAndExit(updatePath);
 #else
             var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
-            StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在啟動安裝程式...";
+            StatusTextBlock.Text = "Download complete and SHA-256 verified. Starting the installer...";
             _updateService.StartInstallerAndExit(installerPath);
 #endif
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"更新失敗：{ex.Message}";
-            MessageBox.Show(owner, $"更新失敗，原有版本不受影響。\n\n{ex.Message}",
+            StatusTextBlock.Text = $"Update failed: {ex.Message}";
+            MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
                 "更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1607,7 +1607,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"無法儲存設定：{ex.Message}";
+            StatusTextBlock.Text = $"Unable to save settings: {ex.Message}";
         }
     }
 }
