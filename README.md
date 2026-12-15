@@ -14,6 +14,8 @@ Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另外�
 
 ## 帳號登入
 
+- 使用標準 Windows 程序參數傳遞，避免帳號識別碼與登入旗標的引號解析錯誤。
+
 - 自動讀取 XIVLauncher 已保存的帳號清單。
 - 選擇帳號後，使用 XIVLauncher 原生 `--account` 參數開啟指定帳號的新啟動器視窗。
 - 已保存密碼的帳號會加上 `--autologin`，由 XIVLauncher 原生流程自動登入；未保存密碼的帳號會加上 `--noautologin`，避免誤用其他帳號的自動登入設定。
