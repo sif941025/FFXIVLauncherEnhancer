@@ -1,0 +1,358 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FFXIVLauncherEnhancer.Models;
+
+namespace FFXIVLauncherEnhancer.Services;
+
+public sealed record TrackedGameSession(
+    string AccountId,
+    string AccountName,
+    int GameProcessId,
+    DateTime GameStartUtc,
+    string GameExecutablePath,
+    int LauncherProcessId,
+    LaunchMode LaunchMode,
+    DateTime StartedUtc);
+
+public sealed class GameSessionTracker
+{
+    private static readonly HashSet<string> GameExecutableNames =
+        new(StringComparer.OrdinalIgnoreCase) { "ffxiv_dx11.exe", "ffxiv.exe" };
+
+    private readonly string _sessionsPath;
+    private readonly object _gate = new();
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public GameSessionTracker()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var directory = Path.Combine(local, "SIF Shifts", "FFXIVLauncherEnhancer");
+        _sessionsPath = Path.Combine(directory, "game-sessions.json");
+    }
+
+    public IReadOnlyList<TrackedGameSession> GetActiveSessions(string? accountId = null)
+    {
+        lock (_gate)
+        {
+            var all = Load();
+            var active = all.Where(IsSameRunningProcess).ToList();
+
+            if (active.Count != all.Count)
+                Save(active);
+
+            return string.IsNullOrWhiteSpace(accountId)
+                ? active
+                : active.Where(x => string.Equals(x.AccountId, accountId, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+    }
+
+    public async Task<IReadOnlyList<TrackedGameSession>> WaitForAndTrackAsync(
+        int launcherProcessId,
+        DateTime launcherStartUtc,
+        string accountId,
+        string accountName,
+        LaunchMode launchMode,
+        TimeSpan timeout,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var gameProcesses = FindGameProcessesInTree(launcherProcessId, launcherStartUtc);
+            if (gameProcesses.Count > 0)
+            {
+                var tracked = new List<TrackedGameSession>();
+
+                lock (_gate)
+                {
+                    var current = Load().Where(IsSameRunningProcess).ToList();
+
+                    foreach (var game in gameProcesses)
+                    {
+                        if (current.Any(x => x.GameProcessId == game.ProcessId &&
+                                             Math.Abs((x.GameStartUtc - game.StartUtc).TotalSeconds) <= 2))
+                            continue;
+
+                        var session = new TrackedGameSession(
+                            accountId,
+                            accountName,
+                            game.ProcessId,
+                            game.StartUtc,
+                            game.ExecutablePath,
+                            launcherProcessId,
+                            launchMode,
+                            DateTime.UtcNow);
+                        current.Add(session);
+                        tracked.Add(session);
+                    }
+
+                    Save(current);
+                }
+
+                if (tracked.Count > 0)
+                    return tracked;
+
+                var alreadyTracked = GetActiveSessions(accountId)
+                    .Where(x => x.LauncherProcessId == launcherProcessId)
+                    .ToList();
+                if (alreadyTracked.Count > 0)
+                    return alreadyTracked;
+            }
+
+            progress?.Report($"已提交 {accountName} 的登入，正在等待 FFXIV 遊戲程序建立...");
+            await Task.Delay(750, cancellationToken);
+        }
+
+        return [];
+    }
+
+    public IReadOnlyList<TrackedGameSession> ForceCloseAccountSessions(string accountId)
+    {
+        var sessions = GetActiveSessions(accountId);
+        var closed = new List<TrackedGameSession>();
+
+        foreach (var session in sessions)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(session.GameProcessId);
+
+                if (!IsExpectedGameProcess(process, session))
+                    continue;
+
+                // Intentional force close: the caller must perform the two-click
+                // confirmation before invoking this method.
+                process.Kill(entireProcessTree: false);
+                process.WaitForExit(8000);
+
+                if (process.HasExited)
+                    closed.Add(session);
+            }
+            catch (ArgumentException)
+            {
+                closed.Add(session);
+            }
+            catch (InvalidOperationException)
+            {
+                closed.Add(session);
+            }
+        }
+
+        if (closed.Count > 0)
+        {
+            lock (_gate)
+            {
+                var closedKeys = closed.Select(x => (x.GameProcessId, x.GameStartUtc)).ToHashSet();
+                var remaining = Load().Where(x =>
+                    !closedKeys.Contains((x.GameProcessId, x.GameStartUtc)) &&
+                    IsSameRunningProcess(x)).ToList();
+                Save(remaining);
+            }
+        }
+
+        return closed;
+    }
+
+    private bool IsSameRunningProcess(TrackedGameSession session)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(session.GameProcessId);
+            return IsExpectedGameProcess(process, session);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsExpectedGameProcess(Process process, TrackedGameSession session)
+    {
+        try
+        {
+            if (process.HasExited)
+                return false;
+
+            var actualStart = process.StartTime.ToUniversalTime();
+            if (Math.Abs((actualStart - session.GameStartUtc).TotalSeconds) > 2)
+                return false;
+
+            var actualPath = process.MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(actualPath))
+                return false;
+
+            if (!string.Equals(Path.GetFileName(actualPath),
+                    Path.GetFileName(session.GameExecutablePath),
+                    StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            return GameExecutableNames.Contains(Path.GetFileName(actualPath));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static IReadOnlyList<DiscoveredGameProcess> FindGameProcessesInTree(
+        int launcherProcessId, DateTime launcherStartUtc)
+    {
+        var snapshot = GetProcessSnapshot();
+        var children = snapshot
+            .GroupBy(x => x.ParentProcessId)
+            .ToDictionary(x => x.Key, x => x.ToList());
+
+        var descendants = new HashSet<int>();
+        var queue = new Queue<int>();
+        queue.Enqueue(launcherProcessId);
+
+        while (queue.Count > 0)
+        {
+            var parent = queue.Dequeue();
+            if (!children.TryGetValue((uint)parent, out var directChildren))
+                continue;
+
+            foreach (var child in directChildren)
+            {
+                var childId = (int)child.ProcessId;
+                if (descendants.Add(childId))
+                    queue.Enqueue(childId);
+            }
+        }
+
+        var found = new List<DiscoveredGameProcess>();
+        foreach (var entry in snapshot)
+        {
+            var pid = (int)entry.ProcessId;
+            var fileName = entry.ExecutableName;
+
+            if (!descendants.Contains(pid) || !GameExecutableNames.Contains(fileName))
+                continue;
+
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                if (process.HasExited)
+                    continue;
+
+                var startUtc = process.StartTime.ToUniversalTime();
+                if (startUtc < launcherStartUtc.AddSeconds(-2))
+                    continue;
+
+                var path = process.MainModule?.FileName;
+                if (!string.IsNullOrWhiteSpace(path))
+                    found.Add(new DiscoveredGameProcess(pid, startUtc, path));
+            }
+            catch
+            {
+                // The game process can exit while the snapshot is being inspected.
+            }
+        }
+
+        return found;
+    }
+
+    private static List<ProcessSnapshotEntry> GetProcessSnapshot()
+    {
+        var entries = new List<ProcessSnapshotEntry>();
+        var snapshot = CreateToolhelp32Snapshot(Th32csSnapProcess, 0);
+        if (snapshot == InvalidHandleValue)
+            return entries;
+
+        try
+        {
+            var entry = new ProcessEntry32 { Size = (uint)Marshal.SizeOf<ProcessEntry32>() };
+            if (!Process32First(snapshot, ref entry))
+                return entries;
+
+            do
+            {
+                entries.Add(new ProcessSnapshotEntry(
+                    entry.ProcessId, entry.ParentProcessId, entry.ExecutableFile ?? string.Empty));
+                entry.Size = (uint)Marshal.SizeOf<ProcessEntry32>();
+            } while (Process32Next(snapshot, ref entry));
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+
+        return entries;
+    }
+
+    private List<TrackedGameSession> Load()
+    {
+        try
+        {
+            if (!File.Exists(_sessionsPath))
+                return [];
+
+            return JsonSerializer.Deserialize<List<TrackedGameSession>>(
+                File.ReadAllText(_sessionsPath), JsonOptions) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private void Save(List<TrackedGameSession> sessions)
+    {
+        var directory = Path.GetDirectoryName(_sessionsPath)!;
+        Directory.CreateDirectory(directory);
+
+        var temporaryPath = _sessionsPath + ".tmp";
+        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(sessions, JsonOptions));
+        File.Move(temporaryPath, _sessionsPath, overwrite: true);
+    }
+
+    private const uint Th32csSnapProcess = 0x00000002;
+    private static readonly IntPtr InvalidHandleValue = new(-1);
+
+    private sealed record ProcessSnapshotEntry(uint ProcessId, uint ParentProcessId, string ExecutableName);
+    private sealed record DiscoveredGameProcess(int ProcessId, DateTime StartUtc, string ExecutablePath);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry32
+    {
+        public uint Size;
+        public uint Usage;
+        public uint ProcessId;
+        public UIntPtr DefaultHeapId;
+        public uint ModuleId;
+        public uint Threads;
+        public uint ParentProcessId;
+        public int BasePriority;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string? ExecutableFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32First(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32Next(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
+}
