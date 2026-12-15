@@ -28,6 +28,18 @@ CloseApplications=yes
 RestartApplications=yes
 SetupLogging=yes
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinesetraditional"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
+
+[CustomMessages]
+english.DesktopIconTask=Create a desktop shortcut
+chinesetraditional.DesktopIconTask=建立桌面捷徑
+english.AdditionalShortcuts=Additional shortcuts:
+chinesetraditional.AdditionalShortcuts=額外捷徑：
+english.LaunchApp=Launch {#MyAppName}
+chinesetraditional.LaunchApp=啟動 {#MyAppName}
+
 [Tasks]
 Name: "desktopicon"; Description: "建立 Beta 桌面捷徑"; GroupDescription: "額外捷徑："; Flags: unchecked
 
@@ -39,4 +51,4 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFile
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "啟動 {#MyAppName}"; Flags: nowait
+Filename: "{app}\\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait
