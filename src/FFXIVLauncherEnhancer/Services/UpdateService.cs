@@ -21,6 +21,10 @@ public sealed class UpdateService
     private const string InstallerAssetName = "FFXIVLauncherEnhancer-Setup-win-x64.exe";
 #endif
 
+    private const string BetaReleaseApi =
+        "https://api.github.com/repos/sif941025/FFXIVLauncherEnhancer/releases?per_page=30";
+    private const string BetaInstallerAssetName = "FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe";
+
     private static readonly HttpClient Http = CreateHttpClient();
 
     public Version CurrentVersion { get; } =
@@ -187,6 +191,108 @@ try {
     }
 
 #if !BETA_BUILD
+    public async Task<UpdateCheckResult> CheckForLatestBetaReleaseAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await Http.GetAsync(BetaReleaseApi, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var releases = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(
+            stream, cancellationToken: cancellationToken);
+        var release = releases?
+            .Where(item => item.Prerelease &&
+                item.TagName?.StartsWith("beta-", StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(item => item.PublishedAt ?? item.CreatedAt)
+            .FirstOrDefault();
+
+        if (release is null || string.IsNullOrWhiteSpace(release.TagName))
+            throw new InvalidDataException("GitHub 沒有找到可用的測試版發布。");
+
+        var versionText = release.TagName["beta-".Length..];
+        if (!Version.TryParse(versionText, out var latestVersion))
+            throw new InvalidDataException($"無法識別測試版版本號：{release.TagName}");
+
+        if (latestVersion <= CurrentVersion)
+        {
+            return new UpdateCheckResult(
+                false, CurrentVersion, latestVersion, release.HtmlUrl, null, null, release.Body);
+        }
+
+        var asset = release.Assets?.FirstOrDefault(item =>
+            string.Equals(item.Name, BetaInstallerAssetName, StringComparison.OrdinalIgnoreCase));
+        if (asset is null || string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl))
+            throw new InvalidDataException("最新測試版沒有附上可用的 Windows 安裝程式。");
+
+        var expectedHash = asset.Digest;
+        if (string.IsNullOrWhiteSpace(expectedHash) ||
+            !expectedHash.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("測試版安裝檔缺少 SHA-256 摘要，為安全起見不會安裝。");
+
+        return new UpdateCheckResult(
+            true,
+            CurrentVersion,
+            latestVersion,
+            release.HtmlUrl,
+            asset.BrowserDownloadUrl,
+            expectedHash["sha256:".Length..],
+            release.Body);
+    }
+
+    public async Task<string> DownloadAndVerifyBetaInstallerAsync(
+        UpdateCheckResult update,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!update.HasUpdate ||
+            string.IsNullOrWhiteSpace(update.UpdateUrl) ||
+            string.IsNullOrWhiteSpace(update.Sha256))
+            throw new InvalidOperationException("沒有可下載的有效測試版安裝程式。");
+
+        var tempDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SIF Shifts", "FFXIVLauncherEnhancer", "Updates", "Beta");
+        Directory.CreateDirectory(tempDirectory);
+        var installerPath = Path.Combine(
+            tempDirectory, $"FFXIVLauncherEnhancer-Beta-Setup-{update.LatestVersion}.exe");
+
+        using var response = await Http.GetAsync(
+            update.UpdateUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var totalBytes = response.Content.Headers.ContentLength;
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using (var output = new FileStream(
+            installerPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            var buffer = new byte[81920];
+            long received = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                received += read;
+                if (totalBytes is > 0)
+                    progress?.Report((double)received / totalBytes.Value);
+            }
+        }
+
+        await using var file = File.OpenRead(installerPath);
+        var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
+        if (!actualHash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(installerPath);
+            throw new InvalidDataException("測試版安裝檔 SHA-256 驗證失敗，已取消安裝。");
+        }
+
+        progress?.Report(1);
+        return installerPath;
+    }
+
+    public void StartBetaInstallerAndExit(string installerPath) =>
+        StartInstallerAndExit(installerPath);
+
     public async Task<string> DownloadAndVerifyInstallerAsync(
         UpdateCheckResult update,
         IProgress<double>? progress = null,
