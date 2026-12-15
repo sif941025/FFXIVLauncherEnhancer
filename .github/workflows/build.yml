@@ -2,7 +2,7 @@ name: Build Windows App
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -47,7 +47,10 @@ jobs:
         shell: pwsh
         run: |
           $channel = if ([string]::IsNullOrWhiteSpace($env:REQUESTED_CHANNEL)) { 'stable' } else { $env:REQUESTED_CHANNEL }
-          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+          if ($env:GITHUB_REF -eq 'refs/heads/beta') {
+            $channel = 'beta'
+            $version = "0.1.19.$($env:RUN_NUMBER)"
+          } elseif ($env:GITHUB_REF -like 'refs/tags/v*') {
             $channel = 'stable'
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
           } elseif ($channel -eq 'beta') {
@@ -78,7 +81,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish Beta Windows x64
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/beta' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
         shell: pwsh
         run: |
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=0.1.19.999 -p:AssemblyVersion=0.1.19.999 -p:FileVersion=0.1.19.999 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
@@ -145,7 +148,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Beta prerelease
-        if: github.event_name == 'workflow_dispatch' && inputs.channel == 'beta'
+        if: github.ref == 'refs/heads/beta' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
