@@ -145,16 +145,16 @@
                         <TextBlock Text="Updates" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="Check whether a new version of FFXIV Launcher Enhancer is available." Foreground="#8994A6"
                                    FontSize="11" Margin="0,5,0,10"/>
-                        <Button x:Name="SyncAccountsNowButton" Content="立即同步 XIVLauncher Accounts" Click="SyncAccountsNowButton_Click"
+                        <Button x:Name="SyncAccountsNowButton" Content="Sync XIVLauncher Accounts Now" Click="SyncAccountsNowButton_Click"
                                 HorizontalAlignment="Left" Margin="0,0,0,12"/>
                         <TextBlock Text="Accounts are synced automatically when Enhancer starts. Use this button to manually reload them when needed."
                                    Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <CheckBox x:Name="AutoCheckForUpdatesCheckBox"
-                                  Content="啟動程式時自動檢查Updates並提醒我"
+                                  Content="Check for updates and notify me when the app starts"
                                   Foreground="#E5E7EB" FontSize="12" Margin="2,0,0,11"/>
-                        <Button x:Name="CheckForUpdatesButton" Content="檢查Updates" Click="CheckForUpdatesButton_Click"
+                        <Button x:Name="CheckForUpdatesButton" Content="Check for Updates" Click="CheckForUpdatesButton_Click"
                                 HorizontalAlignment="Left" Background="#5140A5" Margin="0"/>
-                        <TextBlock Text="選擇「Never Remind」後，可以在這裡重新開啟自動Updates通知。"
+                        <TextBlock Text="You can re-enable update notifications here after choosing Never Remind."
                                    Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
                          <Border x:Name="StableBetaChannelPanel" Background="#111722"
                                  BorderBrush="#5140A5" BorderThickness="1" CornerRadius="8"
@@ -166,7 +166,7 @@
                                            Foreground="#E5E7EB" FontSize="12" Margin="2,10,0,0"
                                            Checked="BetaChannelCheckBox_Changed"
                                            Unchecked="BetaChannelCheckBox_Changed"/>
-                                 <TextBlock Text="安裝測試版前，會先備份 Enhancer 的Settings、隔離插件Settings檔與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"
+                                 <TextBlock Text="安裝測試版前，會先備份 Enhancer 的Settings、隔離插件Profile與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="22,6,0,10"/>
                                  <Button x:Name="InstallBetaButton" Content="Back Up Data & Install Latest Beta"
@@ -185,11 +185,11 @@
                                             Text="No valid Stable backup was found."
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,7,0,10"/>
-                                 <TextBlock Text="執行後會還原切換測試版前的 Stable Settings與插件Settings檔，再啟動正式版。測試版資料會留在獨立資料夾，不會混入正式版。"
+                                 <TextBlock Text="執行後會還原切換測試版前的 Stable Settings與插件Profile，再啟動正式版。測試版資料會留在獨立資料夾，不會混入正式版。"
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,0,0,10"/>
                                  <Button x:Name="RollbackToStableButton"
-                                         Content="還原備份並Return to Stable"
+                                         Content="Restore Backup & Return to Stable"
                                          Click="RollbackToStableButton_Click"
                                          HorizontalAlignment="Left" Background="#3A252E"
                                          BorderBrush="#88505E" Margin="0" IsEnabled="False"/>
@@ -201,7 +201,7 @@
                 <Border x:Name="QuickLinksSettingsPanel" Background="#191F2B" BorderBrush="#2C3545"
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
                     <StackPanel>
-                        <TextBlock Text="內建捷徑Settings" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="Built-in Shortcut Settings" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="Recommended uses the built-in name and URL. Choose Custom URL to edit them, or disable shortcuts you do not need."
                                    Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
                         <ListBox x:Name="BuiltInLinksListBox" Height="210" Background="#111722"
@@ -268,7 +268,7 @@
                                         <TextBox Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch"
                                                  MinWidth="280"
                                                  Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="選擇Custom URL時使用；XIVLauncher 項目可填入自訂網站網址">
+                                                 ToolTip="Used with Custom URL. The XIVLauncher entry can use a custom website URL.">
                                             <TextBox.Style>
                                                 <Style TargetType="{x:Type TextBox}">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -291,7 +291,7 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </DockPanel.Style>
-                                            <TextBlock Text="Recommended網址：" Foreground="#748198" FontSize="10"/>
+                                            <TextBlock Text="Recommended URL:" Foreground="#748198" FontSize="10"/>
                                             <TextBlock Text="{Binding DefaultUrl}" Foreground="#748198" FontSize="10"
                                                        TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
@@ -336,10 +336,10 @@
                                       SelectionChanged="QuickLinkPresetComboBox_SelectionChanged"
                                       Margin="0,0,7,0" SelectedIndex="0">
                                 <ComboBoxItem Content="Custom Shortcut" Tag="Custom"/>
-                                <ComboBoxItem Content="The Lodestone（官方資料庫）" Tag="Lodestone"/>
-                                <ComboBoxItem Content="Universalis（市場價格）" Tag="Universalis"/>
-                                <ComboBoxItem Content="Garland Tools（資料庫）" Tag="GarlandTools"/>
-                                <ComboBoxItem Content="Teamcraft（製作工具）" Tag="Teamcraft"/>
+                                <ComboBoxItem Content="The Lodestone (Official Database)" Tag="Lodestone"/>
+                                <ComboBoxItem Content="Universalis (Market Prices)" Tag="Universalis"/>
+                                <ComboBoxItem Content="Garland Tools (Database)" Tag="GarlandTools"/>
+                                <ComboBoxItem Content="Teamcraft (Crafting Tool)" Tag="Teamcraft"/>
                                 <ComboBoxItem Content="Huiji Wiki (Chinese Database)" Tag="HuijiWiki"/>
                                 <ComboBoxItem Content="FFLogs（Combat Log Analysis)" Tag="FFLogs"/>
                             </ComboBox>
@@ -350,9 +350,9 @@
                                     Height="38" Margin="0" Background="#5140A5"/>
                         </Grid>
                         <TextBox x:Name="NewQuickLinkUrlTextBox" Height="38" VerticalContentAlignment="Center"
-                                 Margin="0,8,0,0" ToolTip="Custom Shortcut網址（https://...）"/>
+                                 Margin="0,8,0,0" ToolTip="Custom Shortcut URL (https://...)"/>
 
-                        <TextBlock Text="只接受 http:// 或 https:// 網址；Custom Shortcut保存在本機Settings檔。"
+                        <TextBlock Text="只接受 http:// 或 https:// 網址；Custom Shortcut保存在本機Profile。"
                                    Foreground="#8994A6" FontSize="10" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
@@ -361,7 +361,7 @@
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Cancel" Click="CancelButton_Click"/>
-            <Button Content="儲存Settings" Click="SaveButton_Click" Margin="0" Background="#7256D8"/>
+            <Button Content="Save Settings" Click="SaveButton_Click" Margin="0" Background="#7256D8"/>
         </StackPanel>
     </Grid>
 </Window>
