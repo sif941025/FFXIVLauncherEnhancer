@@ -1,0 +1,405 @@
+using System.Diagnostics;
+using System.IO;
+using FFXIVLauncherEnhancer.Models;
+
+namespace FFXIVLauncherEnhancer.Services;
+
+/// <summary>
+/// Resolves and manages isolated Dalamud data directories without moving or rewriting
+/// XIVLauncher's own live shared files.
+/// </summary>
+public sealed class DalamudProfileService
+{
+    public const string SharedProfileId = "";
+    public const string SharedProfileName = "共用插件設定（目前設定）";
+
+    private static readonly HashSet<string> ExcludedDirectories =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "logs", "log", "temp", "tmp", "crashes", ".trash"
+        };
+
+    private readonly string _launcherRoot;
+    private readonly string _profilesRoot;
+    private readonly string _trashRoot;
+
+    public DalamudProfileService()
+    {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        _launcherRoot = Path.GetFullPath(Path.Combine(appData, "XIVLauncher"));
+        var appRoot = Path.Combine(appData, "SIF Shifts", "FFXIVLauncherEnhancer");
+        _profilesRoot = Path.GetFullPath(Path.Combine(appRoot, "Profiles"));
+        _trashRoot = Path.Combine(_profilesRoot, ".trash");
+    }
+
+    public IReadOnlyList<DalamudProfileOption> GetOptions(AppSettings settings)
+    {
+        NormalizeSettings(settings);
+        var options = new List<DalamudProfileOption>
+        {
+            new(SharedProfileId, SharedProfileName)
+        };
+
+        options.AddRange(settings.DalamudProfiles
+            .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(x => new DalamudProfileOption(x.Id, x.Name)));
+
+        return options;
+    }
+
+    public string GetAssignedProfileId(AppSettings settings, string accountId)
+    {
+        NormalizeSettings(settings);
+        return settings.AccountDalamudProfileIds.TryGetValue(accountId, out var profileId)
+            ? profileId
+            : SharedProfileId;
+    }
+
+    public void SetAssignedProfileId(AppSettings settings, string accountId, string? profileId)
+    {
+        NormalizeSettings(settings);
+        if (string.IsNullOrWhiteSpace(profileId))
+        {
+            settings.AccountDalamudProfileIds.Remove(accountId);
+            return;
+        }
+
+        _ = GetRequiredProfile(settings, profileId);
+        settings.AccountDalamudProfileIds[accountId] = profileId;
+    }
+
+    public DalamudProfile? FindProfile(AppSettings settings, string? profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId))
+            return null;
+
+        return settings.DalamudProfiles.FirstOrDefault(x => x.Id == profileId);
+    }
+
+    public DalamudProfilePaths ResolvePaths(string? profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId))
+        {
+            var sharedUserData = Path.Combine(_launcherRoot, "dalamudUserData");
+            var sharedConfigRoot = File.Exists(Path.Combine(sharedUserData, "dalamudConfig.json"))
+                ? sharedUserData
+                : _launcherRoot;
+
+            return new DalamudProfilePaths(
+                Root: _launcherRoot,
+                ConfigurationPath: Path.Combine(sharedConfigRoot, "dalamudConfig.json"),
+                PluginDirectory: Path.Combine(_launcherRoot, "installedPlugins"),
+                PluginConfigsDirectory: Path.Combine(sharedConfigRoot, "pluginConfigs"),
+                UiConfigurationPath: Path.Combine(sharedConfigRoot, "dalamudUI.ini"),
+                VfsDatabasePath: Path.Combine(sharedConfigRoot, "dalamudVfs.db"),
+                LogsDirectory: Path.Combine(sharedUserData, "logs"),
+                TempDirectory: Path.Combine(sharedUserData, "temp"),
+                IsShared: true);
+        }
+
+        EnsureValidProfileId(profileId);
+        var profileRoot = GetProfileDalamudRoot(profileId);
+        return new DalamudProfilePaths(
+            Root: profileRoot,
+            ConfigurationPath: Path.Combine(profileRoot, "dalamudConfig.json"),
+            PluginDirectory: Path.Combine(profileRoot, "installedPlugins"),
+            PluginConfigsDirectory: Path.Combine(profileRoot, "pluginConfigs"),
+            UiConfigurationPath: Path.Combine(profileRoot, "dalamudUI.ini"),
+            VfsDatabasePath: Path.Combine(profileRoot, "dalamudVfs.db"),
+            LogsDirectory: Path.Combine(profileRoot, "logs"),
+            TempDirectory: Path.Combine(profileRoot, "temp"),
+            IsShared: false);
+    }
+
+    public DalamudProfile Create(
+        AppSettings settings,
+        string name,
+        string? description,
+        string? copyFromProfileId)
+    {
+        NormalizeSettings(settings);
+        name = NormalizeName(name);
+        EnsureUniqueName(settings, name);
+
+        var profile = new DalamudProfile
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Name = name,
+            Description = description?.Trim() ?? string.Empty
+        };
+
+        var targetRoot = GetProfileDalamudRoot(profile.Id);
+        try
+        {
+            var targetPaths = ResolvePaths(profile.Id);
+            EnsureProfileDirectories(targetPaths);
+
+            if (copyFromProfileId is not null)
+            {
+                var sourcePaths = ResolvePaths(copyFromProfileId);
+                CopyProfileData(sourcePaths, targetPaths);
+            }
+
+            if (!File.Exists(targetPaths.ConfigurationPath))
+                File.WriteAllText(targetPaths.ConfigurationPath, "{}");
+
+            settings.DalamudProfiles.Add(profile);
+            return profile;
+        }
+        catch
+        {
+            TryDeleteDirectory(targetRoot);
+            throw;
+        }
+    }
+
+    public void Update(AppSettings settings, string profileId, string name, string? description)
+    {
+        var profile = GetRequiredProfile(settings, profileId);
+        name = NormalizeName(name);
+
+        if (settings.DalamudProfiles.Any(x =>
+                x.Id != profileId &&
+                string.Equals(x.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            throw new InvalidOperationException($"已存在名稱為「{name}」的插件設定檔。");
+        }
+
+        profile.Name = name;
+        profile.Description = description?.Trim() ?? string.Empty;
+    }
+
+    public string Delete(AppSettings settings, string profileId)
+    {
+        var profile = GetRequiredProfile(settings, profileId);
+        var profileRoot = GetProfileRoot(profile.Id);
+        var trashedPath = string.Empty;
+
+        if (Directory.Exists(profileRoot))
+        {
+            Directory.CreateDirectory(_trashRoot);
+            trashedPath = Path.Combine(_trashRoot, $"{profile.Id}-{DateTime.UtcNow:yyyyMMddHHmmss}");
+            Directory.Move(profileRoot, trashedPath);
+        }
+
+        foreach (var accountId in settings.AccountDalamudProfileIds
+                     .Where(x => string.Equals(x.Value, profile.Id, StringComparison.Ordinal))
+                     .Select(x => x.Key)
+                     .ToList())
+        {
+            settings.AccountDalamudProfileIds.Remove(accountId);
+        }
+
+        settings.DalamudProfiles.Remove(profile);
+        return trashedPath;
+    }
+
+    public int CountAssignedAccounts(AppSettings settings, string profileId)
+    {
+        return settings.AccountDalamudProfileIds.Count(x =>
+            string.Equals(x.Value, profileId, StringComparison.Ordinal));
+    }
+
+    public void EnsureProfileDirectories(DalamudProfilePaths paths)
+    {
+        Directory.CreateDirectory(paths.Root);
+        Directory.CreateDirectory(paths.PluginDirectory);
+        Directory.CreateDirectory(paths.PluginConfigsDirectory);
+        Directory.CreateDirectory(paths.LogsDirectory);
+        Directory.CreateDirectory(paths.TempDirectory);
+
+        // An empty, valid Dalamud configuration lets the user build a clean setup.
+        if (!paths.IsShared && !File.Exists(paths.ConfigurationPath))
+            File.WriteAllText(paths.ConfigurationPath, "{}");
+    }
+
+    public void OpenProfileDirectory(string? profileId)
+    {
+        var paths = ResolvePaths(profileId);
+        EnsureProfileDirectories(paths);
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "explorer.exe",
+            Arguments = $"\"{paths.Root}\"",
+            UseShellExecute = true
+        });
+    }
+
+    public void NormalizeSettings(AppSettings settings)
+    {
+        settings.DalamudProfiles ??= [];
+        settings.AccountDalamudProfileIds ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        settings.DalamudProfiles = settings.DalamudProfiles
+            .Where(x => IsValidProfileId(x.Id))
+            .GroupBy(x => x.Id, StringComparer.Ordinal)
+            .Select(x => x.First())
+            .ToList();
+
+        var validIds = settings.DalamudProfiles
+            .Select(x => x.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var accountId in settings.AccountDalamudProfileIds
+                     .Where(x => string.IsNullOrWhiteSpace(x.Value) || !validIds.Contains(x.Value))
+                     .Select(x => x.Key)
+                     .ToList())
+        {
+            settings.AccountDalamudProfileIds.Remove(accountId);
+        }
+    }
+
+    public static bool IsAnyGameRunning()
+    {
+        foreach (var processName in new[] { "ffxiv_dx11", "ffxiv" })
+        {
+            var processes = Process.GetProcessesByName(processName);
+            try
+            {
+                if (processes.Length > 0)
+                    return true;
+            }
+            finally
+            {
+                foreach (var process in processes)
+                    process.Dispose();
+            }
+        }
+
+        return false;
+    }
+
+    private void CopyProfileData(DalamudProfilePaths source, DalamudProfilePaths destination)
+    {
+        // The official XL AppContainer may have migrated its shared config state to
+        // %AppData%\XIVLauncher\dalamudUserData. ResolvePaths already selects that
+        // directory when it contains the live configuration file.
+        if (File.Exists(source.ConfigurationPath))
+            File.Copy(source.ConfigurationPath, destination.ConfigurationPath, overwrite: true);
+
+        if (File.Exists(source.UiConfigurationPath))
+            File.Copy(source.UiConfigurationPath, destination.UiConfigurationPath, overwrite: true);
+
+        if (File.Exists(source.VfsDatabasePath))
+            File.Copy(source.VfsDatabasePath, destination.VfsDatabasePath, overwrite: true);
+
+        if (Directory.Exists(source.PluginDirectory))
+            CopyDirectoryRecursive(source.PluginDirectory, destination.PluginDirectory);
+
+        if (Directory.Exists(source.PluginConfigsDirectory))
+            CopyDirectoryRecursive(source.PluginConfigsDirectory, destination.PluginConfigsDirectory);
+
+        // Official Dalamud's current Injector does not expose a per-profile devPlugins
+        // argument; devPlugins therefore remain at XIVLauncher's global devPlugins folder.
+    }
+
+    private string GetProfileRoot(string profileId)
+    {
+        EnsureValidProfileId(profileId);
+        var path = Path.GetFullPath(Path.Combine(_profilesRoot, profileId));
+        EnsureWithinRoot(path, _profilesRoot);
+        return path;
+    }
+
+    private string GetProfileDalamudRoot(string profileId) =>
+        Path.Combine(GetProfileRoot(profileId), "Dalamud");
+
+    private static DalamudProfile GetRequiredProfile(AppSettings settings, string profileId) =>
+        settings.DalamudProfiles.FirstOrDefault(x => x.Id == profileId)
+        ?? throw new InvalidOperationException("找不到指定的 Dalamud 設定檔。");
+
+    private static string NormalizeName(string name)
+    {
+        name = name.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new InvalidOperationException("設定檔名稱不能為空白。");
+        if (name.Length > 60)
+            throw new InvalidOperationException("設定檔名稱不能超過 60 個字元.");
+        return name;
+    }
+
+    private static void EnsureUniqueName(AppSettings settings, string name)
+    {
+        if (settings.DalamudProfiles.Any(x =>
+                string.Equals(x.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            throw new InvalidOperationException($"已存在名稱為「{name}」的設定檔。");
+        }
+    }
+
+    private static bool IsValidProfileId(string? id) =>
+        id is { Length: 32 } && id.All(Uri.IsHexDigit);
+
+    private static void EnsureValidProfileId(string id)
+    {
+        if (!IsValidProfileId(id))
+            throw new InvalidOperationException("Dalamud 設定檔 ID 格式無效。");
+    }
+
+    private static void EnsureWithinRoot(string path, string root)
+    {
+        var normalizedRoot = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var normalizedPath = Path.GetFullPath(path);
+
+        if (!normalizedPath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(
+                normalizedPath.TrimEnd(Path.DirectorySeparatorChar),
+                normalizedRoot.TrimEnd(Path.DirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("設定檔路徑超出允許範圍。");
+        }
+    }
+
+    private static void CopyDirectoryRecursive(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+
+        foreach (var file in Directory.EnumerateFiles(source))
+        {
+            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))
+                continue;
+
+            if (Path.GetExtension(file).Equals(".log", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
+        }
+
+        foreach (var directory in Directory.EnumerateDirectories(source))
+        {
+            var attributes = File.GetAttributes(directory);
+            var name = Path.GetFileName(directory);
+            if (attributes.HasFlag(FileAttributes.ReparsePoint) || ExcludedDirectories.Contains(name))
+                continue;
+
+            CopyDirectoryRecursive(directory, Path.Combine(destination, name));
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch
+        {
+            // Preserve the original creation failure.
+        }
+    }
+}
+
+public sealed record DalamudProfilePaths(
+    string Root,
+    string ConfigurationPath,
+    string PluginDirectory,
+    string PluginConfigsDirectory,
+    string UiConfigurationPath,
+    string VfsDatabasePath,
+    string LogsDirectory,
+    string TempDirectory,
+    bool IsShared);
