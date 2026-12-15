@@ -100,7 +100,6 @@
                     Background="#5140A5"
                     BorderBrush="#8069E8"
                     FontWeight="SemiBold"
-                    IsDefault="True"
                     Click="UpdateNowButton_Click"/>
         </Grid>
     </Grid>
