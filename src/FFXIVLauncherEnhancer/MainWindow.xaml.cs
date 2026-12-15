@@ -1,6 +1,8 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
@@ -13,23 +15,35 @@ public partial class MainWindow : Window
     private readonly LauncherStarter _launcherStarter = new();
     private readonly SettingsStore _settingsStore = new();
     private readonly UpdateService _updateService = new();
+    private readonly XivLauncherAccountService _accountService = new();
+    private readonly OtpSecretStore _otpSecretStore = new();
+    private readonly ObservableCollection<XivLauncherAccount> _accounts = [];
+    private readonly DispatcherTimer _otpTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     private AppSettings _settings;
     private LauncherCandidate? _selectedCandidate;
+    private XivLauncherAccount? _selectedAccount;
 
     public MainWindow()
     {
         InitializeComponent();
 
         _settings = _settingsStore.Load();
-        AutoStartCheckBox.IsChecked = _settings.AutoStartLauncher;
+        AccountsListBox.ItemsSource = _accounts;
 
         Loaded += MainWindow_Loaded;
+        Closing += (_, _) => _accountService.Dispose();
+        _accountService.AccountsChanged += (_, _) =>
+            Dispatcher.BeginInvoke(SyncAccountsFromDisk);
+        _otpTimer.Tick += (_, _) => RefreshOtpPreview();
+        _otpTimer.Start();
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         await DetectLauncherAsync(allowAutoStart: true);
+        SyncAccountsFromDisk();
+        _accountService.StartWatching();
         _ = CheckForUpdatesInBackgroundAsync();
     }
 
@@ -95,10 +109,8 @@ public partial class MainWindow : Window
             : "已找到 XIVLauncher，可以啟動。";
     }
 
-    private async void DetectButton_Click(object sender, RoutedEventArgs e)
-    {
+    private async void DetectButton_Click(object sender, RoutedEventArgs e) =>
         await DetectLauncherAsync(allowAutoStart: false);
-    }
 
     private async void BrowseButton_Click(object sender, RoutedEventArgs e)
     {
@@ -159,6 +171,151 @@ public partial class MainWindow : Window
         });
     }
 
+    private void SyncAccountsButton_Click(object sender, RoutedEventArgs e) =>
+        SyncAccountsFromDisk();
+
+    private void SyncAccountsFromDisk()
+    {
+        try
+        {
+            var selectedId = _selectedAccount?.Id;
+            var loaded = _accountService.LoadAccounts();
+
+            _accounts.Clear();
+            foreach (var account in loaded)
+            {
+                account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
+                    ? "已設定 OTP 密鑰"
+                    : account.UseOtp ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+                _accounts.Add(account);
+            }
+
+            AccountCountTextBlock.Text = $"已同步 {_accounts.Count} 個帳號";
+            AccountEmptyTextBlock.Visibility = _accounts.Count == 0
+                ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!string.IsNullOrWhiteSpace(selectedId))
+                AccountsListBox.SelectedItem = _accounts.FirstOrDefault(x => x.Id == selectedId);
+
+            if (_accounts.Count == 0)
+                ClearSelectedAccount();
+
+            StatusTextBlock.Text = $"已從 XIVLauncher 同步 {_accounts.Count} 個帳號。Enhancer 不會修改 XIVLauncher 的帳號或密碼資料。";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"讀取 XIVLauncher 帳號清單失敗：{ex.Message}";
+        }
+    }
+
+    private void AccountsListBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        _selectedAccount = AccountsListBox.SelectedItem as XivLauncherAccount;
+        if (_selectedAccount is null)
+        {
+            ClearSelectedAccount();
+            return;
+        }
+
+        SelectedAccountTextBlock.Text =
+            $"{_selectedAccount.DisplayName}\n帳號：{_selectedAccount.UserName}\n" +
+            $"XIVLauncher 密碼保存：{(_selectedAccount.SavePassword ? "是" : "否")}\n" +
+            $"XIVLauncher OTP：{(_selectedAccount.UseOtp ? "已啟用" : "未啟用")}";
+
+        OtpSecretPasswordBox.Clear();
+        SaveOtpButton.IsEnabled = true;
+        DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
+        RefreshOtpPreview();
+    }
+
+    private void SaveOtpButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedAccount is null)
+            return;
+
+        try
+        {
+            _otpSecretStore.SaveSecret(_selectedAccount.Id, OtpSecretPasswordBox.Password);
+            OtpSecretPasswordBox.Clear();
+            _selectedAccount.OtpStatus = "已設定 OTP 密鑰";
+            AccountsListBox.Items.Refresh();
+            DeleteOtpButton.IsEnabled = true;
+            RefreshOtpPreview();
+            StatusTextBlock.Text = $"已為 {_selectedAccount.UserName} 安全保存 OTP 密鑰。";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "無法保存 OTP 密鑰",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void DeleteOtpButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedAccount is null)
+            return;
+
+        var answer = MessageBox.Show(this,
+            $"確定要刪除帳號 {_selectedAccount.UserName} 的 OTP 密鑰嗎？",
+            "刪除 OTP 密鑰", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            _otpSecretStore.DeleteSecret(_selectedAccount.Id);
+            _selectedAccount.OtpStatus = _selectedAccount.UseOtp
+                ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+            AccountsListBox.Items.Refresh();
+            DeleteOtpButton.IsEnabled = false;
+            RefreshOtpPreview();
+            StatusTextBlock.Text = "已刪除該帳號的 OTP 密鑰。";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "無法刪除 OTP 密鑰",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ClearSelectedAccount()
+    {
+        _selectedAccount = null;
+        SelectedAccountTextBlock.Text = "請先選擇左側帳號";
+        OtpSecretPasswordBox.Clear();
+        OtpCodeTextBlock.Text = "------";
+        OtpCountdownTextBlock.Text = "尚未設定 OTP";
+        SaveOtpButton.IsEnabled = false;
+        DeleteOtpButton.IsEnabled = false;
+    }
+
+    private void RefreshOtpPreview()
+    {
+        if (_selectedAccount is null)
+            return;
+
+        try
+        {
+            var secret = _otpSecretStore.ReadSecret(_selectedAccount.Id);
+            if (string.IsNullOrWhiteSpace(secret))
+            {
+                OtpCodeTextBlock.Text = "------";
+                OtpCountdownTextBlock.Text = "尚未設定 OTP 密鑰";
+                DeleteOtpButton.IsEnabled = false;
+                return;
+            }
+
+            OtpCodeTextBlock.Text = TotpGenerator.Generate(secret);
+            var remaining = 30 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30);
+            OtpCountdownTextBlock.Text = $"每 30 秒更新 · {remaining} 秒後更新";
+            DeleteOtpButton.IsEnabled = true;
+        }
+        catch (Exception ex)
+        {
+            OtpCodeTextBlock.Text = "錯誤";
+            OtpCountdownTextBlock.Text = ex.Message;
+        }
+    }
 
     private async Task CheckForUpdatesInBackgroundAsync()
     {
@@ -207,9 +364,7 @@ public partial class MainWindow : Window
 
             StatusTextBlock.Text = "正在下載更新...";
             var progress = new Progress<double>(value =>
-            {
-                StatusTextBlock.Text = $"正在下載更新... {value:P0}";
-            });
+                StatusTextBlock.Text = $"正在下載更新... {value:P0}");
 
             var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
             StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在啟動安裝程式...";
@@ -239,11 +394,7 @@ public partial class MainWindow : Window
 
     private void AutoStartCheckBox_Changed(object sender, RoutedEventArgs e)
     {
-        if (_settings is null)
-            return;
-
-        _settings.AutoStartLauncher = AutoStartCheckBox.IsChecked == true;
-        SaveSettings();
+        // Kept for compatibility with older settings files; auto-start is now controlled by saved settings.
     }
 
     private void SaveSettings()
