@@ -58,6 +58,9 @@ failures += quickLinkFailures;
 var otpFailures = RunOtpValidationTests();
 failures += otpFailures;
 
+var backupFailures = RunAppDataBackupTests();
+failures += backupFailures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
@@ -264,17 +267,21 @@ static int RunQuickLinkPreferenceTests()
         settings.SkippedUpdateVersion is null);
 
     settings.AutoCheckForUpdates = false;
-    settings.SkippedUpdateVersion = "0.1.26";
+    settings.SkippedUpdateVersion = "1.0.0";
+    settings.EnableBetaChannel = true;
     var serialized = System.Text.Json.JsonSerializer.Serialize(settings);
     var restored = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(serialized);
 
     Check("automatic update preference persists through settings serialization",
         restored?.AutoCheckForUpdates == false);
     Check("skipped version persists through settings serialization",
-        restored?.SkippedUpdateVersion == "0.1.26");
+        restored?.SkippedUpdateVersion == "1.0.0");
 
     Console.WriteLine();
-    Console.WriteLine($"{6 - failures}/{6} shortcut/update preference tests passed.");
+    Check("Stable Beta channel preference persists through settings serialization",
+        restored?.EnableBetaChannel == true);
+    Console.WriteLine();
+    Console.WriteLine($"{7 - failures}/7 shortcut/update preference tests passed.");
     return failures;
 
     void Check(string name, bool passed)
@@ -313,3 +320,115 @@ static int RunOtpValidationTests()
         if (!passed) failures++;
     }
 }
+
+
+static int RunAppDataBackupTests()
+{
+    var failures = 0;
+    var root = Path.Combine(Path.GetTempPath(), "FFXIVLauncherEnhancer-RollbackTests", Guid.NewGuid().ToString("N"));
+    var roaming = Path.Combine(root, "Roaming");
+    var local = Path.Combine(root, "Local");
+    var backupRoot = Path.Combine(root, "Backup");
+    var stableRoaming = Path.Combine(roaming, "SIF Shifts", "FFXIVLauncherEnhancer");
+    var stableLocal = Path.Combine(local, "SIF Shifts", "FFXIVLauncherEnhancer");
+
+    try
+    {
+        Directory.CreateDirectory(Path.Combine(stableRoaming, "Profiles", "ProfileOne", "Dalamud"));
+        Directory.CreateDirectory(Path.Combine(stableLocal, "Updates"));
+        Directory.CreateDirectory(Path.Combine(stableLocal, "Logs"));
+        File.WriteAllText(Path.Combine(stableRoaming, "settings.json"),
+            "{\"EnableBetaChannel\":true,\"Marker\":\"stable-settings\"}");
+        File.WriteAllText(Path.Combine(stableRoaming, "Profiles", "ProfileOne", "Dalamud", "config.json"),
+            "{\"Marker\":\"stable-profile\"}");
+        File.WriteAllText(Path.Combine(stableLocal, "game-sessions.json"), "[\"stable-session\"]");
+        File.WriteAllText(Path.Combine(stableLocal, "Updates", "large-update-cache.bin"), "cache");
+        File.WriteAllText(Path.Combine(stableLocal, "Logs", "startup.log"), "log");
+
+        var service = new AppDataBackupService(roaming, local, backupRoot);
+        var info = service.CreateBackup("1.0.0");
+        Check("Stable backup is created and validates its archive manifest",
+            service.GetBackupInfo() is not null && info.SourceVersion == "1.0.0" && info.FileCount == 3);
+
+        using (var archive = System.IO.Compression.ZipFile.OpenRead(service.BackupArchivePath))
+        {
+            var entries = archive.Entries.Select(x => x.FullName).ToHashSet(StringComparer.Ordinal);
+            Check("backup includes Stable settings, managed profiles, and session data",
+                entries.Contains("Roaming/settings.json") &&
+                entries.Contains("Roaming/Profiles/ProfileOne/Dalamud/config.json") &&
+                entries.Contains("Local/game-sessions.json"));
+            Check("backup excludes update cache and runtime logs",
+                !entries.Any(x => x.Contains("/Updates/") || x.Contains("/Logs/")));
+        }
+
+        File.WriteAllText(Path.Combine(stableRoaming, "settings.json"),
+            "{\"EnableBetaChannel\":true,\"Marker\":\"beta-modified-settings\"}");
+        File.WriteAllText(Path.Combine(stableRoaming, "Profiles", "ProfileOne", "Dalamud", "config.json"),
+            "{\"Marker\":\"beta-modified-profile\"}");
+        File.WriteAllText(Path.Combine(stableRoaming, "Profiles", "new-beta-profile.json"), "{\"beta\":true}");
+        File.WriteAllText(Path.Combine(stableLocal, "game-sessions.json"), "[\"beta-session\"]");
+
+        service.RestoreStableData();
+
+        var restoredSettings = File.ReadAllText(Path.Combine(stableRoaming, "settings.json"));
+        var restoredProfile = File.ReadAllText(Path.Combine(stableRoaming, "Profiles", "ProfileOne", "Dalamud", "config.json"));
+        var restoredSessions = File.ReadAllText(Path.Combine(stableLocal, "game-sessions.json"));
+        Check("rollback restores the pre-Beta Stable settings snapshot",
+            restoredSettings.Contains("stable-settings", StringComparison.Ordinal) &&
+            !restoredSettings.Contains("beta-modified", StringComparison.Ordinal));
+        Check("rollback resets the Beta channel preference to disabled",
+            System.Text.Json.JsonDocument.Parse(restoredSettings)
+                .RootElement.GetProperty("EnableBetaChannel").GetBoolean() == false);
+        Check("rollback restores pre-Beta isolated Dalamud profile data",
+            restoredProfile.Contains("stable-profile", StringComparison.Ordinal) &&
+            !File.Exists(Path.Combine(stableRoaming, "Profiles", "new-beta-profile.json")));
+        Check("rollback restores the pre-Beta game session record",
+            restoredSessions.Contains("stable-session", StringComparison.Ordinal));
+        Check("verified rollback backup is retained for another recovery attempt",
+            service.GetBackupInfo() is not null);
+
+        File.WriteAllText(service.BackupArchivePath, "not a zip archive");
+        var preservedBeforeFailure = File.ReadAllText(Path.Combine(stableRoaming, "settings.json"));
+        var corruptRejected = false;
+        try
+        {
+            service.RestoreStableData();
+        }
+        catch
+        {
+            corruptRejected = true;
+        }
+        Check("corrupted backup is rejected before Stable data is replaced",
+            corruptRejected &&
+            File.ReadAllText(Path.Combine(stableRoaming, "settings.json")) == preservedBeforeFailure);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"FAIL  Stable-to-Beta backup test setup: {ex}");
+        failures++;
+    }
+    finally
+    {
+        try
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+        catch
+        {
+            // Test temporary files are best-effort cleanup.
+        }
+    }
+
+    Console.WriteLine();
+    Console.WriteLine($"{9 - failures}/9 Stable-to-Beta backup tests passed.");
+    return failures;
+
+    void Check(string name, bool passed)
+    {
+        Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+        if (!passed)
+            failures++;
+    }
+}
+

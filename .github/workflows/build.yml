@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 0.1.26'
+        description: '正式版版本號（僅 stable 通道使用），例如 1.0.0'
         required: false
         type: string
 
@@ -48,13 +48,13 @@ jobs:
         shell: pwsh
         run: |
           if ($env:BUILD_CHANNEL -eq 'Beta') {
-            $version = "0.1.19.$($env:RUN_NUMBER)"
+            $version = "1.0.1.$($env:RUN_NUMBER)"
           } elseif ($env:GITHUB_REF -like 'refs/tags/v*') {
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '0.1.26'
+            $version = '1.0.0'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -213,6 +213,35 @@ jobs:
             if (-not $dialogCode.Contains($required)) { throw "Add-account dialog validation is missing: $required" }
           }
 
+      - name: Verify Stable-to-Beta backup and rollback flow
+        shell: pwsh
+        run: |
+          $backup = Get-Content "src/FFXIVLauncherEnhancer/Services/AppDataBackupService.cs" -Raw
+          foreach ($required in @("CreateBackup(", "ReadAndVerifyBackup(", "RestoreStableData(", "SHA256.HashData", "ResetStableBetaPreference")) {
+            if (-not $backup.Contains($required)) { throw "Verified rollback backup is missing: $required" }
+          }
+
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          foreach ($required in @("InstallBetaAsync", "CreateBackup(", "CheckForLatestBetaReleaseAsync", "DownloadAndVerifyBetaInstallerAsync", "RollbackToStableAsync", "RestoreStableData()", "StableInstallationLocator.FindExecutable")) {
+            if (-not $mainWindow.Contains($required)) { throw "Beta channel transition is missing: $required" }
+          }
+
+          $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
+          foreach ($required in @('x:Name="EnableBetaChannelCheckBox"', 'x:Name="InstallBetaButton"', 'x:Name="RollbackToStableButton"')) {
+            if (-not $settingsXaml.Contains($required)) { throw "Beta channel settings UI is missing: $required" }
+          }
+
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $tests.Contains("RunAppDataBackupTests")) { throw "Stable rollback backup tests are not invoked." }
+          if (-not $tests.Contains("corrupted backup is rejected before Stable data is replaced")) {
+            throw "Corrupt backup rejection test is missing."
+          }
+
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains("<Version>1.0.0</Version>")) {
+            throw "Stable application version is not 1.0.0."
+          }
+
       - name: Publish Windows x64
         shell: pwsh
         run: |
@@ -228,7 +257,7 @@ jobs:
         if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
         shell: pwsh
         run: |
-          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '0.1.19.999' }
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.1.999' }
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV

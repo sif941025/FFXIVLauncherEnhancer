@@ -152,6 +152,45 @@
                                 HorizontalAlignment="Left" Background="#5140A5" Margin="0"/>
                         <TextBlock Text="選擇「永不提醒」後，可以在這裡重新開啟自動更新通知。"
                                    Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                         <Border x:Name="StableBetaChannelPanel" Background="#111722"
+                                 BorderBrush="#5140A5" BorderThickness="1" CornerRadius="8"
+                                 Padding="12" Margin="0,14,0,0">
+                             <StackPanel>
+                                 <TextBlock Text="測試版通道" FontSize="14" FontWeight="SemiBold"/>
+                                 <CheckBox x:Name="EnableBetaChannelCheckBox"
+                                           Content="啟用測試版開關（提前體驗尚未正式發布的功能）"
+                                           Foreground="#E5E7EB" FontSize="12" Margin="2,10,0,0"
+                                           Checked="BetaChannelCheckBox_Changed"
+                                           Unchecked="BetaChannelCheckBox_Changed"/>
+                                 <TextBlock Text="安裝測試版前，會先備份 Enhancer 的設定、隔離插件設定檔與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"
+                                            Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
+                                            Margin="22,6,0,10"/>
+                                 <Button x:Name="InstallBetaButton" Content="備份資料並安裝最新測試版"
+                                         Click="InstallBetaButton_Click" HorizontalAlignment="Left"
+                                         Background="#5140A5" BorderBrush="#8069E8" Margin="0"
+                                         IsEnabled="False"/>
+                             </StackPanel>
+                         </Border>
+
+                         <Border x:Name="BetaRollbackPanel" Background="#211922"
+                                 BorderBrush="#65404C" BorderThickness="1" CornerRadius="8"
+                                 Padding="12" Margin="0,14,0,0" Visibility="Collapsed">
+                             <StackPanel>
+                                 <TextBlock Text="返回正式版" FontSize="14" FontWeight="SemiBold"/>
+                                 <TextBlock x:Name="RollbackBackupStatusTextBlock"
+                                            Text="尚未找到可用的正式版備份。"
+                                            Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
+                                            Margin="0,7,0,10"/>
+                                 <TextBlock Text="執行後會還原切換測試版前的 Stable 設定與插件設定檔，再啟動正式版。測試版資料會留在獨立資料夾，不會混入正式版。"
+                                            Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
+                                            Margin="0,0,0,10"/>
+                                 <Button x:Name="RollbackToStableButton"
+                                         Content="還原備份並返回正式版"
+                                         Click="RollbackToStableButton_Click"
+                                         HorizontalAlignment="Left" Background="#3A252E"
+                                         BorderBrush="#88505E" Margin="0" IsEnabled="False"/>
+                             </StackPanel>
+                         </Border>
                     </StackPanel>
                 </Border>
 

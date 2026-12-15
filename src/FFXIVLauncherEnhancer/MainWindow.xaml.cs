@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly LauncherUiAutomationService _launcherUiAutomationService = new();
     private readonly SettingsStore _settingsStore = new();
     private readonly UpdateService _updateService = new();
+    private readonly AppDataBackupService _channelBackupService = new();
     private readonly XivLauncherAccountService _accountService = new();
     private readonly OtpSecretStore _otpSecretStore = new();
     private readonly GameSessionTracker _sessionTracker = new();
@@ -291,6 +292,7 @@ public partial class MainWindow : Window
 
     private async Task OpenSettingsAsync(bool focusQuickLinks)
     {
+        var rollbackBackup = _channelBackupService.GetBackupInfo();
         var window = new LauncherSettingsWindow(
             _settings.LauncherExecutablePath,
             _settings.CloseLauncherAfterGameExit,
@@ -299,7 +301,13 @@ public partial class MainWindow : Window
             OfferAndInstallXivLauncherAsync,
             CheckForUpdatesAsync,
             _settings.AutoCheckForUpdates,
-            focusQuickLinks)
+            focusQuickLinks,
+            InstallBetaAsync,
+            RollbackToStableAsync,
+            AppBuildChannel.IsBeta,
+            _settings.EnableBetaChannel,
+            rollbackBackup is not null,
+            rollbackBackup?.ToDisplayString())
         {
             Owner = this
         };
@@ -312,6 +320,7 @@ public partial class MainWindow : Window
         _settings.BuiltInQuickLinks = window.BuiltInQuickLinks.Select(x => x.Clone()).ToList();
         _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
         _settings.AutoCheckForUpdates = window.AutoCheckForUpdates;
+        _settings.EnableBetaChannel = window.EnableBetaChannel;
         SaveSettings();
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
@@ -319,6 +328,172 @@ public partial class MainWindow : Window
         StatusTextBlock.Text = "設定已儲存。";
 
         await DetectLauncherAsync();
+    }
+
+    private async Task InstallBetaAsync(Window owner)
+    {
+        if (AppBuildChannel.IsBeta)
+            return;
+
+        if (!_settings.EnableBetaChannel)
+        {
+            MessageBox.Show(owner, "請先啟用「測試版通道」開關，再安裝測試版。",
+                "測試版通道尚未啟用", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (HasRunningGameProcess())
+        {
+            MessageBox.Show(owner,
+                "請先完全關閉 FFXIV，再建立備份並安裝測試版。遊戲執行時，Dalamud 可能正在寫入插件設定檔。",
+                "無法切換測試版", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var answer = MessageBox.Show(owner,
+            "即將先備份目前 Stable 版本的 Enhancer 設定、隔離插件設定檔與遊戲程序紀錄，再下載並安裝最新測試版。\n\n測試版會安裝在獨立資料夾，不會覆蓋正式版。\n\n要繼續嗎？",
+            "啟用測試版通道", MessageBoxButton.YesNo, MessageBoxImage.Information);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            _settings.EnableBetaChannel = true;
+            _settingsStore.Save(_settings);
+
+            StatusTextBlock.Text = "正在備份 Stable 設定與 Enhancer 管理的資料...";
+            var backup = _channelBackupService.CreateBackup(_updateService.CurrentVersion.ToString());
+            StatusTextBlock.Text = $"備份完成：{backup.ToDisplayString()}";
+
+            var update = await _updateService.CheckForLatestBetaReleaseAsync();
+            if (!update.HasUpdate)
+            {
+                MessageBox.Show(owner,
+                    $"目前 Stable 版本為 v{update.CurrentVersion}，GitHub 尚未提供更新的 Beta 版本。\n\nStable 資料備份已完成，可以稍後再試。",
+                    "目前沒有較新的測試版", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var progress = new Progress<double>(value =>
+                StatusTextBlock.Text = $"正在下載測試版 v{update.LatestVersion}... {value:P0}");
+            var installerPath = await _updateService.DownloadAndVerifyBetaInstallerAsync(update, progress);
+
+            var installAnswer = MessageBox.Show(owner,
+                $"測試版 v{update.LatestVersion} 已下載，SHA-256 驗證成功。\n\nStable 備份已保存。安裝程式會將 Beta 安裝到獨立資料夾，原本的正式版會保留。\n\n現在啟動安裝嗎？",
+                "測試版已準備完成", MessageBoxButton.YesNo, MessageBoxImage.Information);
+            if (installAnswer == MessageBoxResult.Yes)
+            {
+                StatusTextBlock.Text = "正在啟動測試版安裝程式...";
+                _updateService.StartBetaInstallerAndExit(installerPath);
+            }
+            else
+            {
+                StatusTextBlock.Text = $"Beta v{update.LatestVersion} 已下載；Stable 備份已保留。";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"安裝測試版失敗：{ex.Message}";
+            MessageBox.Show(owner,
+                $"測試版安裝失敗，正式版不受影響。\n\n若備份已完成，仍可稍後重新嘗試。\n\n{ex.Message}",
+                "測試版安裝失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task RollbackToStableAsync(Window owner)
+    {
+        if (!AppBuildChannel.IsBeta)
+            return;
+
+        if (HasRunningGameProcess())
+        {
+            MessageBox.Show(owner,
+                "請先完全關閉 FFXIV，再執行版本回退。遊戲仍在執行時，插件設定檔可能持續變動。",
+                "無法返回正式版", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var backup = _channelBackupService.GetBackupInfo();
+        if (backup is null)
+        {
+            MessageBox.Show(owner,
+                "找不到有效的 Stable 備份，或備份驗證失敗。為避免覆蓋資料，已取消回退。",
+                "無法返回正式版", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        var stableExecutable = StableInstallationLocator.FindExecutable();
+        if (stableExecutable is null)
+        {
+            MessageBox.Show(owner,
+                "找不到已安裝的 Stable 版本。請先重新安裝正式版，再使用此功能回退。\n\n正式版下載頁：https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
+                "找不到正式版", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (StableInstallationLocator.IsRunning(stableExecutable))
+        {
+            MessageBox.Show(owner,
+                "偵測到正式版 Enhancer 仍在執行。請先關閉正式版，再執行回退，避免覆寫正在使用的資料。",
+                "正式版仍在執行", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var answer = MessageBox.Show(owner,
+            $"將使用以下備份還原正式版：\n{backup.ToDisplayString()}\n\nBeta 期間在測試版新增的設定不會合併到 Stable；Beta 專屬資料會保留在獨立資料夾。\n\n要還原備份並啟動正式版嗎？",
+            "確認返回正式版", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            StatusTextBlock.Text = "正在驗證並還原 Stable 備份...";
+            _channelBackupService.RestoreStableData();
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = stableExecutable,
+                UseShellExecute = true
+            });
+
+            StatusTextBlock.Text = "Stable 資料已還原，正在啟動正式版...";
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"返回正式版失敗：{ex.Message}";
+            MessageBox.Show(owner,
+                $"還原失敗，Beta 程式仍可繼續使用。備份檔會保留，方便再次嘗試。\n\n{ex.Message}",
+                "返回正式版失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static bool HasRunningGameProcess()
+    {
+        Process[] dx11 = [];
+        Process[] legacy = [];
+        try
+        {
+            dx11 = Process.GetProcessesByName("ffxiv_dx11");
+            legacy = Process.GetProcessesByName("ffxiv");
+
+            return dx11.Concat(legacy).Any(process =>
+            {
+                try { return !process.HasExited; }
+                catch { return true; }
+            });
+        }
+        catch
+        {
+            // If process inspection fails, fail closed rather than snapshot files
+            // while the game may still be writing into an active Dalamud profile.
+            return true;
+        }
+        finally
+        {
+            foreach (var process in dx11.Concat(legacy))
+                process.Dispose();
+        }
     }
 
     private void LaunchModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
