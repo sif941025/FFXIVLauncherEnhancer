@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
 
@@ -124,7 +125,7 @@ public sealed class LauncherLocator
 
         // Look through Add/Remove Programs entries. The official installer is an EXE
         // installer, but Windows may still register an uninstall entry here.
-        ScanUninstallRegistry(AddExecutable, AddInstallRoot);
+        ScanUninstallRegistry((path, source, priority) => AddExecutable(path, source, priority), AddInstallRoot);
 
         var ordered = found.Values
             .OrderByDescending(item => item.Candidate.IsRunning)
@@ -136,7 +137,7 @@ public sealed class LauncherLocator
     }
 
     private static void ScanUninstallRegistry(
-        Action<string?, string, int, bool> addExecutable,
+        Action<string?, string, int> addExecutable,
         Action<string?, string, int> addInstallRoot)
     {
         var registryViews = new[] { RegistryView.Registry64, RegistryView.Registry32 };
