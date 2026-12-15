@@ -259,7 +259,7 @@
                         <TextBlock Text="Only http:// and https:// URLs are accepted. Changes are saved when you click Save Settings."
                                    Foreground="#8994A6" FontSize="10" Margin="0,8,0,0"/>
                     </StackPanel>
-                </Border>       </Border>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
