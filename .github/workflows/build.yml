@@ -84,8 +84,10 @@ jobs:
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/beta' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
         shell: pwsh
         run: |
-          dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=0.1.19.999 -p:AssemblyVersion=0.1.19.999 -p:FileVersion=0.1.19.999 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '0.1.19.999' }
+          dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
           Remove-Item artifacts/beta-win-x64/*.pdb -ErrorAction SilentlyContinue
 
       - name: Remove development symbols
@@ -115,7 +117,7 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
-          & $iscc "/DMyAppVersion=0.1.19.999" installer/FFXIVLauncherEnhancer.Beta.iss
+          & $iscc "/DMyAppVersion=$env:BETA_VERSION" installer/FFXIVLauncherEnhancer.Beta.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload installer artifact
