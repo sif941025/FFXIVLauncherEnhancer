@@ -75,6 +75,54 @@ public sealed class GameSessionTracker
         }
     }
 
+    /// <summary>
+    /// True only when the recorded game process is definitely gone or its PID
+    /// has been reused by a different process. Access-denied/inspection failures
+    /// are treated as unknown, not as proof that the game has exited.
+    /// </summary>
+    public static bool IsGameSessionDefinitelyEnded(TrackedGameSession session)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(session.GameProcessId);
+            if (process.HasExited)
+                return true;
+
+            try
+            {
+                var actualStart = process.StartTime.ToUniversalTime();
+                var actualPath = process.MainModule?.FileName;
+                if (string.IsNullOrWhiteSpace(actualPath))
+                    return false;
+
+                return !MatchesTrackedProcessIdentity(
+                    session, process.Id, actualStart, actualPath);
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            }
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
+        catch
+        {
+            // Unknown must not be treated as ended; this prevents closing a
+            // launcher while an inaccessible elevated game process is running.
+            return false;
+        }
+    }
+
     public async Task<IReadOnlyList<TrackedGameSession>> WaitForAndTrackAsync(
         int launcherProcessId,
         DateTime launcherStartUtc,
