@@ -191,7 +191,7 @@ jobs:
         shell: pwsh
         run: |
           $mainXaml = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
-          foreach ($required in @('x:Name="AddOtpAccountButton"', 'Content="＋ 新增帳號資訊"', 'x:Name="DeleteOtpButton"', '已保存的帳號資訊', 'Ctrl + Shift')) {
+          foreach ($required in @('x:Name="AddOtpAccountButton"', 'Content="＋ 新增帳號"', 'x:Name="DeleteOtpButton"', '已保存的帳號資訊', 'Ctrl + Shift')) {
             if (-not $mainXaml.Contains($required)) { throw "Main account OTP UI is missing: $required" }
           }
 
