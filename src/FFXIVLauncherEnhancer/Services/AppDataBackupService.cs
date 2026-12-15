@@ -428,7 +428,7 @@ public sealed class AppDataBackupService
         PropertyNameCaseInsensitive = true
     };
 
-    private sealed class BackupManifest
+    public sealed class BackupManifest
     {
         public int FormatVersion { get; set; }
         public string SourceVersion { get; set; } = string.Empty;
@@ -436,7 +436,7 @@ public sealed class AppDataBackupService
         public List<BackupFileEntry> Files { get; set; } = [];
     }
 
-    private sealed class BackupFileEntry
+    public sealed class BackupFileEntry
     {
         public string Path { get; set; } = string.Empty;
         public long Length { get; set; }
