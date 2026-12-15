@@ -213,6 +213,8 @@ public partial class LauncherSettingsWindow : Window
             "Universalis" => ("Universalis", "https://universalis.app/"),
             "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
             "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+            "HuijiWiki" => ("灰機 Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
+            "FFLogs" => ("FFLogs", "https://www.fflogs.com/"),
             _ => (string.Empty, string.Empty)
         };
 
@@ -234,6 +236,8 @@ public partial class LauncherSettingsWindow : Window
                 "Universalis" => ("Universalis", "https://universalis.app/"),
                 "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
                 "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+            "HuijiWiki" => ("灰機 Wiki", "https://ff14.huijiwiki.com/wiki/首页"),
+            "FFLogs" => ("FFLogs", "https://www.fflogs.com/"),
                 _ => (string.Empty, string.Empty)
             };
 
