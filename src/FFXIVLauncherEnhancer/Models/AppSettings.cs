@@ -15,7 +15,10 @@ public sealed class AppSettings
     // session after that game exits, preventing the old launcher window reappearing.
     public bool CloseLauncherAfterGameExit { get; set; } = true;
 
-    // User-defined website shortcuts shown on the main screen.
+    // Built-in shortcuts are user-configurable (default URL, custom URL, or disabled).
+    public List<QuickLinkSetting> BuiltInQuickLinks { get; set; } = QuickLinkSetting.CreateBuiltInDefaults();
+
+    // Additional user-defined website shortcuts shown on the main screen.
     public List<QuickLinkSetting> CustomQuickLinks { get; set; } = [];
 
     // Named isolated Dalamud profiles. An empty profile ID means XIVLauncher's current shared setup.
