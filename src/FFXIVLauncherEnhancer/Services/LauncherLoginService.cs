@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Net;
+using System.IO;
 using System.Net.Http;
 
 namespace FFXIVLauncherEnhancer.Services;
