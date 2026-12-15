@@ -1,6 +1,5 @@
 # FFXIV Launcher Enhancer
 
-> Latest development update: v0.1.20 detects when the exact XIVLauncher process is closed during OTP/login and releases the pending account lock immediately, allowing a clean retry.
 
 > Test build refresh: Windows x64 installer and portable EXE are rebuilt from the current main branch for clean reinstall testing.
 
@@ -56,6 +55,14 @@ XIVLauncher.exe 的自動偵測、手動選擇與資料夾位置，以及遊戲�
 啟動模式下拉選單使用完整的深色 ControlTemplate，收合時的選取文字與展開清單都固定使用高對比文字色，不依賴 Windows 的預設 ComboBox 樣式。
 
 啟動模式下拉選單使用明確的深色項目模板，確保選取文字、下拉清單與滑過狀態都有足夠對比。
+
+## 測試版通道與版本回退（v1.0.0）
+
+- 在「設定 → 測試版通道」啟用測試版開關，可提前安裝最新 Beta。
+- 安裝 Beta 前會建立並驗證 Stable 資料備份，內容包含 Enhancer 設定、隔離的 Dalamud Profiles 與遊戲程序紀錄。
+- Stable / Beta 使用獨立安裝目錄與資料目錄，不會互相覆蓋。
+- 在 Beta 版「設定 → 返回正式版」可用備份還原 Stable 資料並啟動正式版；毀損或缺少備份時會拒絕回退。
+- 備份不包含也不修改 XIVLauncher 帳密；OTP Secret 仍留在 Windows Credential Manager 的各自通道命名空間。
 
 ## 系統需求
 
