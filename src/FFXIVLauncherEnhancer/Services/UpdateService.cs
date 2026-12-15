@@ -190,7 +190,6 @@ try {
         System.Windows.Application.Current.Shutdown();
     }
 
-#if !BETA_BUILD
     public async Task<UpdateCheckResult> CheckForLatestBetaReleaseAsync(
         CancellationToken cancellationToken = default)
     {
@@ -290,9 +289,25 @@ try {
         return installerPath;
     }
 
-    public void StartBetaInstallerAndExit(string installerPath) =>
-        StartInstallerAndExit(installerPath);
+    public void StartBetaInstallerAndExit(string installerPath)
+    {
+        if (!File.Exists(installerPath))
+            throw new FileNotFoundException("找不到測試版安裝程式。", installerPath);
 
+        var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = installerPath,
+            Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
+            UseShellExecute = true
+        });
+        if (process is null)
+            throw new InvalidOperationException("Windows 無法啟動測試版安裝程式。");
+
+        process.Dispose();
+        System.Windows.Application.Current.Shutdown();
+    }
+
+#if !BETA_BUILD
     public async Task<string> DownloadAndVerifyInstallerAsync(
         UpdateCheckResult update,
         IProgress<double>? progress = null,
