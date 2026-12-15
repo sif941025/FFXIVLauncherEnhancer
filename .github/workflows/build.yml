@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 0.1.24'
+        description: '正式版版本號（僅 stable 通道使用），例如 0.1.25'
         required: false
         type: string
 
@@ -54,7 +54,7 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '0.1.24'
+            $version = '0.1.25'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -127,6 +127,23 @@ jobs:
             if (-not $window.Contains('BasedOn="{StaticResource RefinedButtonStyle}"')) {
               throw "The shared refined button style is not applied in $windowPath"
             }
+          }
+
+      - name: Verify selectable injector error dialog
+        shell: pwsh
+        run: |
+          $dialogXaml = Get-Content "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml" -Raw
+          $dialogCode = Get-Content "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml.cs" -Raw
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+
+          foreach ($required in @('IsReadOnly="True"', 'IsReadOnlyCaretVisible="True"', 'SelectionBrush=', 'VerticalScrollBarVisibility="Auto"', 'CopyButton_Click')) {
+            if (-not $dialogXaml.Contains($required)) { throw "Selectable error dialog is missing: $required" }
+          }
+          if (-not $dialogCode.Contains("Clipboard.SetText(ErrorDetailsTextBox.Text)")) {
+            throw "Selectable error dialog does not copy its complete error text."
+          }
+          if (-not $mainWindow.Contains("new SelectableErrorDialog(")) {
+            throw "Dalamud injection failures are not routed to the selectable error dialog."
           }
 
       - name: Publish Windows x64
