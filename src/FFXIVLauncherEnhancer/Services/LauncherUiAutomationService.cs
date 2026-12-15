@@ -245,7 +245,7 @@ public sealed class LauncherUiAutomationService
         if (loginRect.IsEmpty)
             return null;
 
-        var all = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+        var all = root.FindAll(TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition);
         AutomationElement? best = null;
         var bestScore = double.MaxValue;
 
