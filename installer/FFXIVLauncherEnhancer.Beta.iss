@@ -20,6 +20,7 @@ OutputBaseFilename=FFXIVLauncherEnhancer-Beta-Setup-win-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+ShowLanguageDialog=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
