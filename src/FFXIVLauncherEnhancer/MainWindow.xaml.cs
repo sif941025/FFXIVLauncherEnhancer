@@ -58,7 +58,7 @@ public partial class MainWindow : Window
 
         _otpTimer.Tick += (_, _) => RefreshOtpPreview();
         _sessionTimer.Tick += (_, _) => RefreshAccountSessionStatuses();
-        _restartConfirmTimer.Tick += (_, _) => UpdateRestartConfirmationCountdown();
+        _restartConfirmTimer.Tick += UpdateRestartConfirmationCountdown;
 
         _otpTimer.Start();
         _sessionTimer.Start();
