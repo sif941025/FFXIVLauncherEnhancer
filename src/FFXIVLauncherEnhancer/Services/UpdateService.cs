@@ -186,6 +186,68 @@ try {
         System.Windows.Application.Current.Shutdown();
     }
 
+#if !BETA_BUILD
+    public async Task<string> DownloadAndVerifyInstallerAsync(
+        UpdateCheckResult update,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!update.HasUpdate || string.IsNullOrWhiteSpace(update.UpdateUrl) ||
+            string.IsNullOrWhiteSpace(update.Sha256))
+            throw new InvalidOperationException("沒有可下載的有效更新。");
+
+        var tempDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SIF Shifts", "FFXIVLauncherEnhancer", "Updates");
+        Directory.CreateDirectory(tempDirectory);
+        var installerPath = Path.Combine(tempDirectory, $"FFXIVLauncherEnhancer-Setup-{update.LatestVersion}.exe");
+
+        using var response = await Http.GetAsync(update.UpdateUrl,
+            HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var totalBytes = response.Content.Headers.ContentLength;
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using (var output = new FileStream(installerPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            var buffer = new byte[81920];
+            long received = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                received += read;
+                if (totalBytes is > 0) progress?.Report((double)received / totalBytes.Value);
+            }
+        }
+
+        await using var file = File.OpenRead(installerPath);
+        var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
+        if (!actualHash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(installerPath);
+            throw new InvalidDataException("安裝檔 SHA-256 驗證失敗，已取消更新。");
+        }
+        progress?.Report(1);
+        return installerPath;
+    }
+
+    public void StartInstallerAndExit(string installerPath)
+    {
+        if (!File.Exists(installerPath))
+            throw new FileNotFoundException("找不到下載的更新安裝檔。", installerPath);
+        var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = installerPath,
+            Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
+            UseShellExecute = true
+        });
+        if (process is null) throw new InvalidOperationException("Windows 無法啟動更新安裝程式。");
+        process.Dispose();
+        System.Windows.Application.Current.Shutdown();
+    }
+#endif
+
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
