@@ -22,10 +22,10 @@
                 <TextBlock Text="XIVLauncher Accounts" Foreground="#AAB4C5" FontSize="12"/>
                 <TextBlock x:Name="AccountNameTextBlock" Foreground="#FFFFFF" FontSize="16"
                            FontWeight="SemiBold" Margin="0,5,0,15"/>
-                <TextBlock Text="OTP Secret Key（Base32）" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
+                <TextBlock Text="OTP Secret Key (Base32)" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
                 <PasswordBox x:Name="OtpSecretPasswordBox" Height="42" Padding="10,8"
                              Background="#0B1019" Foreground="#E5E7EB" BorderBrush="#4A5670" FontSize="14"/>
-                <TextBlock Text="密鑰只會保存在 Windows Credential Manager，並scoped to this XIVLauncher account ID. It is not written to regular settings或修改 XIVLauncher 密碼。"
+                <TextBlock Text="The secret is stored securely in Windows Credential Manager and scoped to this XIVLauncher account ID. It is not written to regular settings or used to modify your XIVLauncher password."
                            Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
                 <TextBlock x:Name="ReplaceWarningTextBlock" Text="This account already has an OTP secret. Saving a new one will replace it."
                            Foreground="#F5C86B" FontSize="11" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,9,0,0"/>
