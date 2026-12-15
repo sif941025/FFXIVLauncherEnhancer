@@ -156,7 +156,7 @@
                         <TextBlock Text="自訂網站捷徑" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="主畫面會固定顯示 Mog Station、水晶商城及開啟 XIVLauncher。你可以在這裡新增常用攻略網站或其他工具網站。"
                                    Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
-                        <ListBox x:Name="CustomLinksListBox" Height="170" Background="#111722"
+                        <ListBox x:Name="CustomLinksListBox" Height="170" PreviewMouseWheel="CustomLinksListBox_PreviewMouseWheel" Background="#111722"
                                  BorderBrush="#374151" Foreground="#F3F4F6"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
