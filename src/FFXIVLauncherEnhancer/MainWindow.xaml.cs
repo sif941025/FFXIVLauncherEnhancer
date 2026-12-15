@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private XivLauncherAccount? _selectedAccount;
     private bool _isSyncingAccounts;
     private bool _isUpdatingProfileSelection;
+    private bool _isInitializingLaunchMode = true;
     private string? _pendingRestartAccountId;
     private LaunchMode _pendingRestartMode;
     private DateTime _restartConfirmExpiresUtc;
@@ -43,11 +44,18 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowIconHelper.TryApply(this);
+
+        Title = AppBuildChannel.DisplayName;
+        BetaUpdateButton.Visibility = AppBuildChannel.IsBeta ? Visibility.Visible : Visibility.Collapsed;
 
         _settings = _settingsStore.Load();
+        LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
+        _isInitializingLaunchMode = false;
         AccountsListBox.ItemsSource = _accounts;
 
         _settings.CustomQuickLinks ??= [];
+        _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
         _dalamudProfileService.NormalizeSettings(_settings);
         RefreshCustomQuickLinks();
         RefreshDalamudProfileSelector();
@@ -232,6 +240,45 @@ public partial class MainWindow : Window
         await OpenSettingsAsync(focusQuickLinks: false);
     }
 
+    private async void BetaUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!AppBuildChannel.IsBeta)
+            return;
+
+        BetaUpdateButton.IsEnabled = false;
+        try
+        {
+            StatusTextBlock.Text = "正在檢查最新測試版...";
+            var update = await _updateService.CheckForUpdateAsync();
+            if (!update.HasUpdate)
+            {
+                StatusTextBlock.Text = $"測試版已是最新版本（{update.CurrentVersion}）。";
+                MessageBox.Show(this,
+                    $"目前測試版 {update.CurrentVersion} 已是最新版本。",
+                    "測試版更新", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            StatusTextBlock.Text = $"發現測試版 {update.LatestVersion}，正在下載...";
+            var progress = new Progress<double>(value =>
+                StatusTextBlock.Text = $"正在下載測試版 {update.LatestVersion}... {value:P0}");
+
+            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
+            StatusTextBlock.Text = "測試版下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
+            _updateService.StartSelfUpdateAndExit(updatePath);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"測試版更新失敗：{ex.Message}";
+            MessageBox.Show(this, $"測試版更新失敗，現有版本不受影響。\n\n{ex.Message}",
+                "測試版更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            BetaUpdateButton.IsEnabled = true;
+        }
+    }
+
     private async void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
         await OpenSettingsAsync(focusQuickLinks: true);
@@ -242,7 +289,7 @@ public partial class MainWindow : Window
         var window = new LauncherSettingsWindow(
             _settings.LauncherExecutablePath,
             _settings.CloseLauncherAfterGameExit,
-            _settings.LaunchMode,
+            _settings.BuiltInQuickLinks,
             _settings.CustomQuickLinks,
             OfferAndInstallXivLauncherAsync,
             CheckForUpdatesAsync,
@@ -256,16 +303,30 @@ public partial class MainWindow : Window
 
         _settings.LauncherExecutablePath = window.SelectedLauncherPath;
         _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
-        _settings.LaunchMode = window.SelectedLaunchMode;
+        _settings.BuiltInQuickLinks = window.BuiltInQuickLinks.Select(x => x.Clone()).ToList();
         _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
         SaveSettings();
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
 
-        var selectedModeLabel = _settings.LaunchMode.ToDisplayName();
-        StatusTextBlock.Text = $"設定已儲存。啟動模式：{selectedModeLabel}。";
+        StatusTextBlock.Text = "設定已儲存。";
 
         await DetectLauncherAsync();
+    }
+
+    private void LaunchModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingLaunchMode ||
+            !Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode))
+            return;
+
+        if (_settings.LaunchMode == mode)
+            return;
+
+        _settings.LaunchMode = mode;
+        SaveSettings();
+        ResetRestartConfirmation();
+        StatusTextBlock.Text = "已更新遊戲啟動模式：" + mode.ToDisplayName() + "。";
     }
 
     private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
@@ -283,9 +344,26 @@ public partial class MainWindow : Window
 
     private void RefreshCustomQuickLinks()
     {
+        _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
         _settings.CustomQuickLinks ??= [];
-        CustomQuickLinksItemsControl.ItemsSource = null;
-        CustomQuickLinksItemsControl.ItemsSource = _settings.CustomQuickLinks;
+
+        var links = new List<QuickLinkSetting>();
+        foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
+        {
+            var configured = _settings.BuiltInQuickLinks.FirstOrDefault(x => x.Id == defaultItem.Id)
+                ?? defaultItem;
+            if (configured.UrlMode == "Disabled")
+                continue;
+
+            var visible = configured.Clone();
+            visible.Url = configured.UrlMode == "Custom"
+                ? configured.Url
+                : configured.DefaultUrl;
+            links.Add(visible);
+        }
+
+        links.AddRange(_settings.CustomQuickLinks.Select(x => x.Clone()));
+        CustomQuickLinksItemsControl.ItemsSource = links;
     }
 
     private static bool TryGetSafeWebUrl(string? value, out Uri uri)
@@ -315,38 +393,21 @@ public partial class MainWindow : Window
         });
     }
 
-    private void MogStationButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            OpenExternalUrl("https://www.mogstation.com");
-        }
-        catch (Exception ex)
-        {
-            StatusTextBlock.Text = $"無法開啟 Mog Station：{ex.Message}";
-        }
-    }
-
-    private void CrystalStoreButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            // The user uses an EU/UK service account; this opens the GBP Online Store.
-            OpenExternalUrl("https://store.finalfantasyxiv.com/ffxivstore/en-gb/");
-        }
-        catch (Exception ex)
-        {
-            StatusTextBlock.Text = $"無法開啟水晶商城：{ex.Message}";
-        }
-    }
-
-    private void CustomQuickLinkButton_Click(object sender, RoutedEventArgs e)
+    private async void CustomQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not System.Windows.Controls.Button button ||
-            button.Tag is not string url ||
-            !TryGetSafeWebUrl(url, out var uri))
+            button.Tag is not QuickLinkSetting link)
+            return;
+
+        if (link.Id == "xivlauncher" && link.UrlMode == "Default")
         {
-            MessageBox.Show(this, "這個自訂網站網址無效。請到設定檢查網址。",
+            await OpenXivLauncherAsync();
+            return;
+        }
+
+        if (!TryGetSafeWebUrl(link.Url, out var uri))
+        {
+            MessageBox.Show(this, "這個捷徑的網址無效。請到設定檢查網址。",
                 "無法開啟網站", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -361,7 +422,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OpenXivLauncherButton_Click(object sender, RoutedEventArgs e)
+    private async Task OpenXivLauncherAsync()
     {
         try
         {
@@ -487,14 +548,9 @@ public partial class MainWindow : Window
         string? otpSecret = null;
         if (account.UseOtp)
         {
+            // A saved secret enables automatic OTP entry. Without one, the user
+            // can enter the current code directly in XIVLauncher's OTP dialog.
             otpSecret = _otpSecretStore.ReadSecret(account.Id);
-            if (string.IsNullOrWhiteSpace(otpSecret))
-            {
-                MessageBox.Show(this,
-                    "這個帳號已啟用 OTP，但 Enhancer 尚未保存它的 OTP Secret。請先在右側設定密鑰。",
-                    "尚未設定 OTP", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
         }
 
         var profileId = _dalamudProfileService.GetAssignedProfileId(_settings, account.Id);
@@ -897,7 +953,7 @@ public partial class MainWindow : Window
                 {
                     account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
                         ? "已設定 OTP 密鑰"
-                        : account.UseOtp ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+                        : account.UseOtp ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
 
                     var sessions = _sessionTracker.GetActiveSessions(account.Id);
                     account.SessionStatus = sessions.Count == 0
@@ -1128,7 +1184,7 @@ public partial class MainWindow : Window
         {
             _otpSecretStore.DeleteSecret(_selectedAccount.Id);
             _selectedAccount.OtpStatus = _selectedAccount.UseOtp
-                ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+                ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
@@ -1170,7 +1226,9 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(secret))
             {
                 OtpCodeTextBlock.Text = "------";
-                OtpCountdownTextBlock.Text = "尚未設定 OTP 密鑰";
+                OtpCountdownTextBlock.Text = _selectedAccount.UseOtp
+                    ? "未保存密鑰；登入時可手動輸入驗證碼"
+                    : "尚未設定 OTP 密鑰";
                 OtpCountdownProgressBar.Value = 0;
                 CopyOtpButton.IsEnabled = false;
                 DeleteOtpButton.IsEnabled = false;
@@ -1238,9 +1296,15 @@ public partial class MainWindow : Window
             var progress = new Progress<double>(value =>
                 StatusTextBlock.Text = $"正在下載更新... {value:P0}");
 
+#if BETA_BUILD
+            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
+            StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
+            _updateService.StartSelfUpdateAndExit(updatePath);
+#else
             var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
             StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在啟動安裝程式...";
             _updateService.StartInstallerAndExit(installerPath);
+#endif
         }
         catch (Exception ex)
         {
