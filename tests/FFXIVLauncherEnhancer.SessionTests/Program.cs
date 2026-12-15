@@ -75,9 +75,27 @@ static int RunDalamudProfileTests()
         var expectedRoaming = Path.Combine(root, "XIVLauncher");
         Check("shared configuration uses the XIVLauncher roaming root",
             shared.ConfigurationPath == Path.Combine(expectedRoaming, "dalamudConfig.json"));
-        Check("shared VFS and plugin configs use the same roaming root",
+        Check("legacy shared VFS and plugin configs use the XIVLauncher roaming root",
             shared.VfsDatabasePath == Path.Combine(expectedRoaming, "dalamudVfs.db") &&
             shared.PluginConfigsDirectory == Path.Combine(expectedRoaming, "pluginConfigs"));
+        Check("shared dev plugins use the XIVLauncher roaming root",
+            shared.DevPluginDirectory == Path.Combine(expectedRoaming, "devPlugins"));
+
+        // Current official AppContainer builds migrate config state into this folder.
+        var modernDataRoot = Path.Combine(expectedRoaming, "dalamudUserData");
+        Directory.CreateDirectory(modernDataRoot);
+        File.WriteAllText(Path.Combine(modernDataRoot, "dalamudVfs.db"), "modern-marker");
+        shared = service.ResolvePaths(DalamudProfileService.SharedProfileId);
+
+        Check("modern shared configuration prefers migrated dalamudUserData",
+            shared.ConfigurationPath == Path.Combine(modernDataRoot, "dalamudConfig.json"));
+        Check("modern VFS and plugin configs follow the migrated config directory",
+            shared.VfsDatabasePath == Path.Combine(modernDataRoot, "dalamudVfs.db") &&
+            shared.PluginConfigsDirectory == Path.Combine(modernDataRoot, "pluginConfigs"));
+        Check("installed and dev plugin binaries remain in XIVLauncher root",
+            shared.PluginDirectory == Path.Combine(expectedRoaming, "installedPlugins") &&
+            shared.DevPluginDirectory == Path.Combine(expectedRoaming, "devPlugins"));
+
         Directory.CreateDirectory(shared.PluginDirectory);
         Directory.CreateDirectory(shared.DevPluginDirectory);
         Directory.CreateDirectory(shared.PluginConfigsDirectory);
@@ -196,6 +214,6 @@ static int RunDalamudProfileTests()
         }
     }
 
-    Console.WriteLine($"{18 - failures}/{18} profile tests passed.");
+    Console.WriteLine($"{22 - failures}/{22} profile tests passed.");
     return failures;
 }
