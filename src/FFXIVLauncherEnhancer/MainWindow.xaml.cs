@@ -199,21 +199,32 @@ public partial class MainWindow : Window
 
             if (_selectedAccount.UseOtp)
             {
-                var progress = new Progress<string>(message => StatusTextBlock.Text = message);
-                var delivered = await _loginService.SendOtpWhenPromptIsReadyAsync(
-                    _otpSecretStore.ReadSecret(_selectedAccount.Id)!,
-                    TimeSpan.FromMinutes(5),
-                    progress);
-
-                if (delivered)
+                var runningInstances = _loginService.GetRunningLauncherCount();
+                if (runningInstances > 1)
                 {
-                    StatusTextBlock.Text = $"已將 {_selectedAccount.UserName} 的 OTP 傳送至本機 XIVLauncher OTP 接收端。請確認驗證碼出現在正確的啟動器視窗。";
+                    StatusTextBlock.Text = "已開啟新帳號視窗。偵測到多個 XIVLauncher，為避免把驗證碼送錯帳號，已停用本次自動 OTP 傳送。";
+                    MessageBox.Show(this,
+                        "已成功開啟指定帳號的 XIVLauncher。\n\n但目前有多個 XIVLauncher 程序同時執行。原版 XIVLauncher 的 OTP 本機接收服務固定使用 127.0.0.1:4646，無法指定要把驗證碼送到哪一個視窗。\n\n為避免把 A 帳號的 OTP 傳給 B 帳號，本次不會自動傳送。請使用 Enhancer 顯示的驗證碼，在新開啟的視窗手動輸入。",
+                        "多開模式：OTP 請手動輸入", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 else
                 {
-                    MessageBox.Show(this,
-                        "在 5 分鐘內沒有偵測到可用的 XIVLauncher OTP 接收端。\n\n注意：XIVLauncher 的 OTP 接收服務固定使用本機連接埠 4646。多個啟動器同時執行時，通常只有成功啟動接收服務的那個視窗能接收自動 OTP。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
-                        "未能自動傳送 OTP", MessageBoxButton.OK, MessageBoxImage.Information);
+                    var progress = new Progress<string>(message => StatusTextBlock.Text = message);
+                    var delivered = await _loginService.SendOtpWhenPromptIsReadyAsync(
+                        _otpSecretStore.ReadSecret(_selectedAccount.Id)!,
+                        TimeSpan.FromMinutes(5),
+                        progress);
+
+                    if (delivered)
+                    {
+                        StatusTextBlock.Text = $"已將 {_selectedAccount.UserName} 的 OTP 傳送至本機 XIVLauncher OTP 接收端。";
+                    }
+                    else
+                    {
+                        MessageBox.Show(this,
+                            "在 5 分鐘內沒有偵測到可用的 XIVLauncher OTP 接收端。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
+                            "未能自動傳送 OTP", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
                 }
             }
             else
