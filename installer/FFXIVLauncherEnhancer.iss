@@ -20,6 +20,7 @@ OutputBaseFilename=FFXIVLauncherEnhancer-Setup-win-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+ShowLanguageDialog=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
@@ -27,8 +28,20 @@ CloseApplications=yes
 RestartApplications=yes
 SetupLogging=yes
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinesetraditional"; MessagesFile: "Languages\ChineseTraditional.isl"
+
+[CustomMessages]
+english.DesktopIconTask=Create a desktop shortcut
+chinesetraditional.DesktopIconTask=建立桌面捷徑
+english.AdditionalShortcuts=Additional shortcuts:
+chinesetraditional.AdditionalShortcuts=額外捷徑：
+english.LaunchApp=Launch {#MyAppName}
+chinesetraditional.LaunchApp=啟動 {#MyAppName}
+
 [Tasks]
-Name: "desktopicon"; Description: "建立桌面捷徑"; GroupDescription: "額外捷徑："; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:AdditionalShortcuts}"; Flags: unchecked
 
 [Files]
 Source: "..\artifacts\win-x64\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -38,4 +51,4 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFile
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "啟動 {#MyAppName}"; Flags: nowait
+Filename: "{app}\\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait

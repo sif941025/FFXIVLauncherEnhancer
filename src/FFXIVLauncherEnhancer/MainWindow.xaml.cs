@@ -52,6 +52,8 @@ public partial class MainWindow : Window
         BetaUpdateButton.Visibility = AppBuildChannel.IsBeta ? Visibility.Visible : Visibility.Collapsed;
 
         _settings = _settingsStore.Load();
+        _settings.Language = LocalizationService.Normalize(_settings.Language);
+        LocalizationService.Apply(this, _settings.Language);
         LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
         _isInitializingLaunchMode = false;
         AccountsListBox.ItemsSource = _accounts;
@@ -308,7 +310,8 @@ public partial class MainWindow : Window
             AppBuildChannel.IsBeta,
             _settings.EnableBetaChannel,
             rollbackBackup is not null,
-            rollbackBackup?.ToDisplayString())
+            rollbackBackup?.ToDisplayString(),
+            _settings.Language)
         {
             Owner = this
         };
@@ -322,6 +325,8 @@ public partial class MainWindow : Window
         _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
         _settings.AutoCheckForUpdates = window.AutoCheckForUpdates;
         _settings.EnableBetaChannel = window.EnableBetaChannel;
+        _settings.Language = window.SelectedLanguage;
+        LocalizationService.Apply(this, _settings.Language);
         SaveSettings();
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
