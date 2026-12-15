@@ -796,18 +796,105 @@ public partial class MainWindow : Window
             return;
 
         SelectedAccountTextBlock.Text =
-            $"{_selectedAccount.DisplayName}\n帳號：{_selectedAccount.UserName}\n" +
-            $"XIVLauncher 密碼保存：{(_selectedAccount.SavePassword ? "是" : "否")}\n" +
-            $"XIVLauncher OTP：{(_selectedAccount.UseOtp ? "已啟用" : "未啟用")}\n" +
-            $"Steam 服務帳號：{(_selectedAccount.UseSteamServiceAccount ? "是" : "否")}";
+            _selectedAccount.DisplayName + "\n帳號：" + _selectedAccount.UserName + "\n" +
+            "XIVLauncher 密碼保存：" + (_selectedAccount.SavePassword ? "是" : "否") + "\n" +
+            "XIVLauncher OTP：" + (_selectedAccount.UseOtp ? "已啟用" : "未啟用") + "\n" +
+            "Steam 服務帳號：" + (_selectedAccount.UseSteamServiceAccount ? "是" : "否");
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
+        RefreshDalamudProfileSelector();
         OtpSecretPasswordBox.Clear();
         SetOtpPanelVisibility(false);
         SaveOtpButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
         RefreshOtpPreview();
         UpdateGameSessionDisplay(_selectedAccount);
+    }
+
+    private void RefreshDalamudProfileSelector()
+    {
+        _isUpdatingProfileSelection = true;
+        try
+        {
+            _dalamudProfileService.NormalizeSettings(_settings);
+            DalamudProfileComboBox.ItemsSource = _dalamudProfileService.GetOptions(_settings);
+            DalamudProfileComboBox.IsEnabled = _selectedAccount is not null;
+            DalamudProfileComboBox.SelectedValue = _selectedAccount is null
+                ? DalamudProfileService.SharedProfileId
+                : _dalamudProfileService.GetAssignedProfileId(_settings, _selectedAccount.Id);
+            UpdateDalamudProfileHint();
+        }
+        finally
+        {
+            _isUpdatingProfileSelection = false;
+        }
+    }
+
+    private void UpdateDalamudProfileHint()
+    {
+        if (_selectedAccount is null)
+        {
+            DalamudProfileHintTextBlock.Text = "請先選擇帳號，再指定這個帳號要使用的 Dalamud 插件環境。";
+            return;
+        }
+
+        var profileId = _dalamudProfileService.GetAssignedProfileId(_settings, _selectedAccount.Id);
+        if (string.IsNullOrWhiteSpace(profileId))
+        {
+            DalamudProfileHintTextBlock.Text =
+                "共用設定：沿用 XIVLauncher 目前的插件、設定與共用資料夾。";
+            return;
+        }
+
+        var profile = _dalamudProfileService.FindProfile(_settings, profileId);
+        DalamudProfileHintTextBlock.Text = profile is null
+            ? "找不到這個設定檔，已回退至共用設定。"
+            : "獨立環境：" + profile.Name +
+              "。登入時會先讓 XIVLauncher 不載入 Dalamud，再由 Enhancer 對這個帳號的遊戲程序載入指定環境。開發插件目錄目前仍是共用的。";
+    }
+
+    private void DalamudProfileComboBox_SelectionChanged(
+        object sender,
+        System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isUpdatingProfileSelection || _selectedAccount is null)
+            return;
+
+        try
+        {
+            var selectedId = DalamudProfileComboBox.SelectedValue?.ToString()
+                ?? DalamudProfileService.SharedProfileId;
+
+            _dalamudProfileService.SetAssignedProfileId(_settings, _selectedAccount.Id, selectedId);
+            SaveSettings();
+            UpdateDalamudProfileHint();
+            StatusTextBlock.Text = "已為 " + _selectedAccount.UserName + " 指定 Dalamud 插件設定檔。";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "無法變更插件設定檔",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            RefreshDalamudProfileSelector();
+        }
+    }
+
+    private void ManageDalamudProfilesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new DalamudProfileManagementWindow(_settings)
+        {
+            Owner = this
+        };
+
+        if (window.ShowDialog() != true)
+            return;
+
+        _settings.DalamudProfiles = window.UpdatedProfiles.Select(x => x.Clone()).ToList();
+        _settings.AccountDalamudProfileIds = new Dictionary<string, string>(
+            window.UpdatedAccountMappings, StringComparer.OrdinalIgnoreCase);
+        _dalamudProfileService.NormalizeSettings(_settings);
+        SaveSettings();
+        RefreshDalamudProfileSelector();
+        StatusTextBlock.Text = "Dalamud 設定檔已更新；各帳號的設定檔指派已保留。";
     }
 
     private void CopyOtpButton_Click(object sender, RoutedEventArgs e)
@@ -893,6 +980,7 @@ public partial class MainWindow : Window
         SaveOtpButton.IsEnabled = false;
         DeleteOtpButton.IsEnabled = false;
         LoginSelectedAccountButton.IsEnabled = false;
+        RefreshDalamudProfileSelector();
         SetOtpPanelVisibility(false);
         ResetRestartConfirmation();
     }
