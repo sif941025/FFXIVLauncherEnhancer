@@ -41,7 +41,7 @@ public sealed class LauncherStarter
     public LauncherStartResult Start(string executablePath)
     {
         if (!File.Exists(executablePath))
-            throw new FileNotFoundException("找不到 XIVLauncher.exe。", executablePath);
+            throw new FileNotFoundException("XIVLauncher.exe could not be found.", executablePath);
 
         var existingProcessDetected = IsRunning();
         var workingDirectory = Path.GetDirectoryName(executablePath)
@@ -56,7 +56,7 @@ public sealed class LauncherStarter
 
         var process = Process.Start(startInfo);
         if (process is null)
-            throw new InvalidOperationException("Windows 未能送出 XIVLauncher 啟動要求。");
+            throw new InvalidOperationException("Windows could not send the XIVLauncher launch request.");
 
         process.Dispose();
         return new LauncherStartResult(
