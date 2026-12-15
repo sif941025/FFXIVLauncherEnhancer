@@ -32,7 +32,7 @@ public partial class UpdateAvailableDialog : Window
     private static string FormatReleaseNotes(string notes)
     {
         var formatted = Regex.Replace(notes, @"(?m)^#{1,6}\s*", string.Empty);
-        formatted = Regex.Replace(formatted, @"(?m)^\s*[-*]\s+", "• ");
+        formatted = Regex.Replace(formatted, @"\[([^\]]+)\]\([^)]+\)", "$1");
         formatted = Regex.Replace(formatted, @"\*\*(.*?)\*\*", "$1");
         formatted = Regex.Replace(formatted, @"`([^`]+)`", "$1");
         formatted = Regex.Replace(formatted, @"\[([^\]]+)\]\\([^)]+\\)", "$1");
