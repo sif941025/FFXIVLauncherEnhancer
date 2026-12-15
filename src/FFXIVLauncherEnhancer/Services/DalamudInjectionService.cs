@@ -29,6 +29,7 @@ public sealed class DalamudInjectionService
         var install = ResolveOfficialInstall();
         Directory.CreateDirectory(profilePaths.Root);
         Directory.CreateDirectory(profilePaths.PluginDirectory);
+        Directory.CreateDirectory(profilePaths.DevPluginDirectory);
         Directory.CreateDirectory(profilePaths.PluginConfigsDirectory);
         Directory.CreateDirectory(profilePaths.LogsDirectory);
         Directory.CreateDirectory(profilePaths.TempDirectory);
