@@ -269,7 +269,7 @@
                                 </StackPanel>
                             </Border>
                             <Button x:Name="AddOtpAccountButton"
-                                    Content="＋ 新增帳號資訊"
+                                    Content="＋ 新增帳號"
                                     Click="AddOtpAccountButton_Click"
                                     HorizontalAlignment="Stretch"
                                     Height="42"
