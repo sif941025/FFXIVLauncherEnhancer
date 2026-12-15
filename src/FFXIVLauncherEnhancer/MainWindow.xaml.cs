@@ -335,6 +335,13 @@ public partial class MainWindow : Window
         if (AppBuildChannel.IsBeta)
             return;
 
+        if (!_settings.EnableBetaChannel)
+        {
+            MessageBox.Show(owner, "請先啟用「測試版通道」開關，再安裝測試版。",
+                "測試版通道尚未啟用", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         if (HasRunningGameProcess())
         {
             MessageBox.Show(owner,
@@ -344,7 +351,7 @@ public partial class MainWindow : Window
         }
 
         var answer = MessageBox.Show(owner,
-            "即將先備份目前 Stable 版本的 Enhancer 設定、隔離插件設定檔與遊戲程序紀錄，再下載並安裝最新測試版。\\n\\n測試版會安裝在獨立資料夾，不會覆蓋正式版。\\n\\n要繼續嗎？",
+            "即將先備份目前 Stable 版本的 Enhancer 設定、隔離插件設定檔與遊戲程序紀錄，再下載並安裝最新測試版。\n\n測試版會安裝在獨立資料夾，不會覆蓋正式版。\n\n要繼續嗎？",
             "啟用測試版通道", MessageBoxButton.YesNo, MessageBoxImage.Information);
         if (answer != MessageBoxResult.Yes)
             return;
@@ -362,7 +369,7 @@ public partial class MainWindow : Window
             if (!update.HasUpdate)
             {
                 MessageBox.Show(owner,
-                    $"目前 Stable 版本為 v{update.CurrentVersion}，GitHub 尚未提供更新的 Beta 版本。\\n\\nStable 資料備份已完成，可以稍後再試。",
+                    $"目前 Stable 版本為 v{update.CurrentVersion}，GitHub 尚未提供更新的 Beta 版本。\n\nStable 資料備份已完成，可以稍後再試。",
                     "目前沒有較新的測試版", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -372,7 +379,7 @@ public partial class MainWindow : Window
             var installerPath = await _updateService.DownloadAndVerifyBetaInstallerAsync(update, progress);
 
             var installAnswer = MessageBox.Show(owner,
-                $"測試版 v{update.LatestVersion} 已下載，SHA-256 驗證成功。\\n\\nStable 備份已保存。安裝程式會將 Beta 安裝到獨立資料夾，原本的正式版會保留。\\n\\n現在啟動安裝嗎？",
+                $"測試版 v{update.LatestVersion} 已下載，SHA-256 驗證成功。\n\nStable 備份已保存。安裝程式會將 Beta 安裝到獨立資料夾，原本的正式版會保留。\n\n現在啟動安裝嗎？",
                 "測試版已準備完成", MessageBoxButton.YesNo, MessageBoxImage.Information);
             if (installAnswer == MessageBoxResult.Yes)
             {
@@ -388,7 +395,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = $"安裝測試版失敗：{ex.Message}";
             MessageBox.Show(owner,
-                $"測試版安裝失敗，正式版不受影響。\\n\\n若備份已完成，仍可稍後重新嘗試。\\n\\n{ex.Message}",
+                $"測試版安裝失敗，正式版不受影響。\n\n若備份已完成，仍可稍後重新嘗試。\n\n{ex.Message}",
                 "測試版安裝失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -419,7 +426,7 @@ public partial class MainWindow : Window
         if (stableExecutable is null)
         {
             MessageBox.Show(owner,
-                "找不到已安裝的 Stable 版本。請先重新安裝正式版，再使用此功能回退。\\n\\n正式版下載頁：https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
+                "找不到已安裝的 Stable 版本。請先重新安裝正式版，再使用此功能回退。\n\n正式版下載頁：https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
                 "找不到正式版", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -433,7 +440,7 @@ public partial class MainWindow : Window
         }
 
         var answer = MessageBox.Show(owner,
-            $"將使用以下備份還原正式版：\\n{backup.ToDisplayString()}\\n\\nBeta 期間在測試版新增的設定不會合併到 Stable；Beta 專屬資料會保留在獨立資料夾。\\n\\n要還原備份並啟動正式版嗎？",
+            $"將使用以下備份還原正式版：\n{backup.ToDisplayString()}\n\nBeta 期間在測試版新增的設定不會合併到 Stable；Beta 專屬資料會保留在獨立資料夾。\n\n要還原備份並啟動正式版嗎？",
             "確認返回正式版", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
@@ -456,7 +463,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = $"返回正式版失敗：{ex.Message}";
             MessageBox.Show(owner,
-                $"還原失敗，Beta 程式仍可繼續使用。備份檔會保留，方便再次嘗試。\\n\\n{ex.Message}",
+                $"還原失敗，Beta 程式仍可繼續使用。備份檔會保留，方便再次嘗試。\n\n{ex.Message}",
                 "返回正式版失敗", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -465,8 +472,17 @@ public partial class MainWindow : Window
     {
         try
         {
-            return Process.GetProcessesByName("ffxiv_dx11").Length > 0 ||
-                   Process.GetProcessesByName("ffxiv").Length > 0;
+            foreach (var process in Process.GetProcessesByName("ffxiv_dx11")
+                         .Concat(Process.GetProcessesByName("ffxiv")))
+            {
+                using (process)
+                {
+                    if (!process.HasExited)
+                        return true;
+                }
+            }
+
+            return false;
         }
         catch
         {
