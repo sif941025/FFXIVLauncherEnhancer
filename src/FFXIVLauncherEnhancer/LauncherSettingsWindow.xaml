@@ -158,6 +158,7 @@
                                    Foreground="#8994A6" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
                         <ListBox x:Name="BuiltInLinksListBox" Height="210" Background="#111722"
                                  BorderBrush="#374151" Foreground="#F3F4F6"
+                                 HorizontalContentAlignment="Stretch"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -169,7 +170,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="170"/>
                                             <ColumnDefinition Width="150"/>
-                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="2*"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBox Grid.Row="0" Grid.Column="0" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
                                                  Margin="0,0,8,0" ToolTip="主畫面顯示名稱"/>
@@ -181,7 +182,9 @@
                                             <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="自訂網址" Tag="Custom"/>
                                             <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="停用" Tag="Disabled"/>
                                         </ComboBox>
-                                        <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
+                                        <TextBox Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch"
+                                                 MinWidth="280"
+                                                 Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="選擇自訂網址時使用；XIVLauncher 項目可填入自訂網站網址">
                                             <TextBox.Style>
                                                 <Style TargetType="{x:Type TextBox}">
