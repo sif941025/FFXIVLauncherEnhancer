@@ -265,13 +265,13 @@ public partial class MainWindow : Window
     private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
     private void OtpVisibilityButton_Click(object sender, RoutedEventArgs e)
     {
-        var show = OtpPanelBorder.Visibility != Visibility.Visible;
+        var show = OtpSettingsPanel.Visibility != Visibility.Visible;
         SetOtpPanelVisibility(show);
     }
 
     private void SetOtpPanelVisibility(bool visible)
     {
-        OtpPanelBorder.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        OtpSettingsPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         OtpVisibilityButton.Content = visible ? "隱藏 OTP" : "顯示 OTP";
     }
 
