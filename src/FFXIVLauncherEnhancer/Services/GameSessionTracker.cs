@@ -17,7 +17,8 @@ public sealed record TrackedGameSession(
     LaunchMode LaunchMode,
     DateTime StartedUtc,
     DateTime LauncherStartUtc = default,
-    string LauncherExecutablePath = "");
+    string LauncherExecutablePath = "",
+    string DalamudProfileId = "");
 
 public sealed class GameSessionTracker
 {
@@ -130,6 +131,7 @@ public sealed class GameSessionTracker
         string accountId,
         string accountName,
         LaunchMode launchMode,
+        string? dalamudProfileId,
         TimeSpan timeout,
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
@@ -165,7 +167,8 @@ public sealed class GameSessionTracker
                             launchMode,
                             DateTime.UtcNow,
                             launcherStartUtc,
-                            launcherExecutablePath);
+                            launcherExecutablePath,
+                            dalamudProfileId ?? string.Empty);
                         current.Add(session);
                         tracked.Add(session);
                     }
