@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
@@ -14,30 +15,39 @@ public partial class LauncherSettingsWindow : Window
     private readonly LauncherLocator _launcherLocator = new();
     private readonly Func<Window, Task<LauncherCandidate?>>? _installLauncherAsync;
     private readonly Func<Window, Task>? _checkForUpdatesAsync;
+    private readonly ObservableCollection<QuickLinkSetting> _builtInLinks = [];
     private readonly ObservableCollection<QuickLinkSetting> _customLinks = [];
 
     public string? SelectedLauncherPath { get; private set; }
     public bool CloseLauncherAfterGameExit { get; private set; }
-    public LaunchMode SelectedLaunchMode { get; private set; } = LaunchMode.Normal;
+    public IReadOnlyList<QuickLinkSetting> BuiltInQuickLinks { get; private set; } = [];
     public IReadOnlyList<QuickLinkSetting> CustomQuickLinks { get; private set; } = [];
 
     public LauncherSettingsWindow(
         string? currentPath,
         bool closeLauncherAfterGameExit,
-        LaunchMode launchMode,
+        IEnumerable<QuickLinkSetting>? builtInQuickLinks,
         IEnumerable<QuickLinkSetting>? customQuickLinks,
         Func<Window, Task<LauncherCandidate?>>? installLauncherAsync,
         Func<Window, Task>? checkForUpdatesAsync,
         bool focusQuickLinks = false)
     {
         InitializeComponent();
+        WindowIconHelper.TryApply(this);
 
         LauncherPathTextBox.Text = currentPath ?? string.Empty;
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
 
-        LaunchModeComboBox.SelectedValue = launchMode.ToString();
+        var configuredBuiltIns = builtInQuickLinks?.ToList() ?? QuickLinkSetting.CreateBuiltInDefaults();
+        foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
+        {
+            var existing = configuredBuiltIns.FirstOrDefault(x => x.Id == defaultItem.Id);
+            _builtInLinks.Add(existing?.Clone() ?? defaultItem);
+        }
+
+        BuiltInLinksListBox.ItemsSource = _builtInLinks;
 
         if (customQuickLinks is not null)
         {
@@ -139,33 +149,119 @@ public partial class LauncherSettingsWindow : Window
         }
     }
 
+    private void CustomLinksListBox_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        var listScrollViewer = FindVisualChild<ScrollViewer>(CustomLinksListBox);
+        if (listScrollViewer is null)
+            return;
+
+        // Keep the ListBox's own scrolling when its content actually overflows.
+        var canScrollList = e.Delta > 0
+            ? listScrollViewer.VerticalOffset > 0
+            : listScrollViewer.VerticalOffset < listScrollViewer.ScrollableHeight;
+
+        if (canScrollList)
+            return;
+
+        // The ListBox is empty or has reached its edge. Continue scrolling the page.
+        SettingsScrollViewer.ScrollToVerticalOffset(
+            SettingsScrollViewer.VerticalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+                return match;
+
+            var descendant = FindVisualChild<T>(child);
+            if (descendant is not null)
+                return descendant;
+        }
+
+        return null;
+    }
+
+    private void QuickLinkPresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (NewQuickLinkNameTextBox is null || NewQuickLinkUrlTextBox is null ||
+            QuickLinkPresetComboBox.SelectedItem is not ComboBoxItem selected)
+            return;
+
+        var preset = selected.Tag?.ToString() ?? "Custom";
+        var isCustom = preset == "Custom";
+        NewQuickLinkNameTextBox.IsEnabled = isCustom;
+        NewQuickLinkUrlTextBox.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+
+        var recommendation = preset switch
+        {
+            "Lodestone" => ("The Lodestone", "https://na.finalfantasyxiv.com/lodestone/"),
+            "Universalis" => ("Universalis", "https://universalis.app/"),
+            "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
+            "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+            _ => (string.Empty, string.Empty)
+        };
+
+        NewQuickLinkNameTextBox.Text = isCustom ? string.Empty : recommendation.Item1;
+        NewQuickLinkUrlTextBox.Text = recommendation.Item2;
+    }
+
     private void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
+        var preset = (QuickLinkPresetComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Custom";
         var name = NewQuickLinkNameTextBox.Text.Trim();
         var urlText = NewQuickLinkUrlTextBox.Text.Trim();
 
-        if (string.IsNullOrWhiteSpace(name))
+        if (preset != "Custom")
         {
-            MessageBox.Show(this, "請輸入按鈕名稱。", "無法新增網站",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            NewQuickLinkNameTextBox.Focus();
-            return;
+            var recommendation = preset switch
+            {
+                "Lodestone" => ("The Lodestone", "https://na.finalfantasyxiv.com/lodestone/"),
+                "Universalis" => ("Universalis", "https://universalis.app/"),
+                "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
+                "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+                _ => (string.Empty, string.Empty)
+            };
+
+            if (_customLinks.Any(x => string.Equals(x.Url, recommendation.Item2, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(this, "這個推薦捷徑已經新增過了。", "無法新增捷徑",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            _customLinks.Add(new QuickLinkSetting
+            {
+                Name = recommendation.Item1,
+                Url = recommendation.Item2
+            });
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                MessageBox.Show(this, "請輸入捷徑名稱。", "無法新增捷徑",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                NewQuickLinkNameTextBox.Focus();
+                return;
+            }
+
+            if (!TryNormalizeWebUrl(urlText, out var normalizedUrl))
+            {
+                MessageBox.Show(this, "請輸入有效的 http:// 或 https:// 網址。",
+                    "無法新增捷徑", MessageBoxButton.OK, MessageBoxImage.Warning);
+                NewQuickLinkUrlTextBox.Focus();
+                return;
+            }
+
+            _customLinks.Add(new QuickLinkSetting { Name = name, Url = normalizedUrl });
         }
 
-        if (!TryNormalizeWebUrl(urlText, out var normalizedUrl))
-        {
-            MessageBox.Show(this, "請輸入有效的 http:// 或 https:// 網址。",
-                "無法新增網站", MessageBoxButton.OK, MessageBoxImage.Warning);
-            NewQuickLinkUrlTextBox.Focus();
-            return;
-        }
-
-        _customLinks.Add(new QuickLinkSetting
-        {
-            Name = name,
-            Url = normalizedUrl
-        });
-
+        QuickLinkPresetComboBox.SelectedIndex = 0;
         NewQuickLinkNameTextBox.Clear();
         NewQuickLinkUrlTextBox.Clear();
         NewQuickLinkNameTextBox.Focus();
@@ -212,11 +308,37 @@ public partial class LauncherSettingsWindow : Window
             return;
         }
 
-        if (!Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode))
+        foreach (var link in _builtInLinks)
         {
-            MessageBox.Show(this, "請選擇有效的遊戲啟動模式。",
-                "無法儲存", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            var recommended = QuickLinkSetting.CreateBuiltInDefaults()
+                .First(x => x.Id == link.Id);
+
+            if (!new[] { "Default", "Custom", "Disabled" }.Contains(link.UrlMode) ||
+                (link.Id == "xivlauncher" && link.UrlMode == "Custom"))
+            {
+                MessageBox.Show(this, "請為內建捷徑選擇有效的使用方式；XIVLauncher 不支援自訂網址。",
+                    "內建捷徑設定無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (link.UrlMode == "Custom")
+            {
+                if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
+                    !TryNormalizeWebUrl(link.Url, out var normalizedUrl))
+                {
+                    MessageBox.Show(this, "自訂模式必須輸入有效的捷徑名稱（最多 36 個字）與 http:// 或 https:// 網址。",
+                        "內建捷徑資料無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                link.Name = link.Name.Trim();
+                link.Url = normalizedUrl;
+            }
+            else
+            {
+                // Recommended entries keep their built-in name and URL.
+                link.Name = recommended.Name;
+                link.Url = recommended.DefaultUrl;
+            }
         }
 
         foreach (var link in _customLinks)
@@ -236,7 +358,7 @@ public partial class LauncherSettingsWindow : Window
 
         SelectedLauncherPath = path;
         CloseLauncherAfterGameExit = CloseLauncherAfterGameExitCheckBox.IsChecked == true;
-        SelectedLaunchMode = mode;
+        BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();
         CustomQuickLinks = _customLinks.Select(x => x.Clone()).ToList();
         DialogResult = true;
     }

@@ -96,6 +96,21 @@ static int RunDalamudProfileTests()
             shared.PluginDirectory == Path.Combine(expectedRoaming, "installedPlugins") &&
             shared.DevPluginDirectory == Path.Combine(expectedRoaming, "devPlugins"));
 
+        // A stale modern folder must not override an existing legacy config.
+        var legacyConfig = Path.Combine(expectedRoaming, "dalamudConfig.json");
+        File.WriteAllText(legacyConfig, "{\"legacy\":true}");
+        Directory.CreateDirectory(Path.Combine(modernDataRoot, "pluginConfigs"));
+        shared = service.ResolvePaths(DalamudProfileService.SharedProfileId);
+        Check("legacy config remains authoritative over stale modern pluginConfigs",
+            shared.ConfigurationPath == legacyConfig);
+
+        // Once the modern config exists, it becomes the authoritative location.
+        File.Delete(legacyConfig);
+        File.WriteAllText(Path.Combine(modernDataRoot, "dalamudConfig.json"), "{}");
+        shared = service.ResolvePaths(DalamudProfileService.SharedProfileId);
+        Check("modern config file is authoritative when both layouts are possible",
+            shared.ConfigurationPath == Path.Combine(modernDataRoot, "dalamudConfig.json"));
+
         Directory.CreateDirectory(shared.PluginDirectory);
         Directory.CreateDirectory(shared.DevPluginDirectory);
         Directory.CreateDirectory(shared.PluginConfigsDirectory);
@@ -214,6 +229,6 @@ static int RunDalamudProfileTests()
         }
     }
 
-    Console.WriteLine($"{22 - failures}/{22} profile tests passed.");
+    Console.WriteLine($"{24 - failures}/{24} profile tests passed.");
     return failures;
 }
