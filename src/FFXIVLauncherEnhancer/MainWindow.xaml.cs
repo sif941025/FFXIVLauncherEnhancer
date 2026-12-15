@@ -1004,7 +1004,7 @@ public partial class MainWindow : Window
         DalamudProfileHintTextBlock.Text = profile is null
             ? "找不到這個設定檔，已回退至共用設定。"
             : "獨立環境：" + profile.Name +
-              "。登入時會先讓 XIVLauncher 不載入 Dalamud，再由 Enhancer 對這個帳號的遊戲程序載入指定環境。開發插件目錄目前仍是共用的。";
+              "。登入時會先讓 XIVLauncher 不載入共用 Dalamud，再由 Enhancer 對這個帳號的遊戲程序載入指定環境。已安裝插件、標準 devPlugins、插件設定、UI 與 VFS 都會使用這份獨立資料。";
     }
 
     private void DalamudProfileComboBox_SelectionChanged(
