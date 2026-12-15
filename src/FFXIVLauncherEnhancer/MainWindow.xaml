@@ -277,10 +277,25 @@
 
         <Border Grid.Row="2" Margin="0,18,0,0" Padding="12,12" Background="#191F2B" BorderBrush="#34425B" BorderThickness="1" CornerRadius="12">
             <StackPanel>
-                <Button x:Name="LoginSelectedAccountButton" Content="啟動遊戲"
-                        FontSize="20" FontWeight="SemiBold" Height="64" Margin="0"
-                        Background="#7256D8" BorderBrush="#8069E8"
-                        Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2.2*"/>
+                        <ColumnDefinition Width="1.2*"/>
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="LoginSelectedAccountButton" Grid.Column="0" Content="啟動遊戲"
+                            FontSize="20" FontWeight="SemiBold" Height="64" Margin="0,0,10,0"
+                            Background="#7256D8" BorderBrush="#8069E8"
+                            Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+                    <ComboBox x:Name="LaunchModeComboBox" Grid.Column="1" Height="64"
+                              Style="{StaticResource LaunchModeComboBoxStyle}"
+                              SelectedValuePath="Tag"
+                              SelectionChanged="LaunchModeComboBox_SelectionChanged"
+                              ToolTip="選擇本次遊戲啟動模式">
+                        <ComboBoxItem Content="一般模式" Tag="Normal"/>
+                        <ComboBoxItem Content="停用 Dalamud" Tag="WithoutDalamud"/>
+                        <ComboBoxItem Content="停用所有外掛" Tag="WithoutAllPlugins"/>
+                    </ComboBox>
+                </Grid>
                 <TextBlock x:Name="RestartPromptTextBlock" Visibility="Collapsed"
                            Foreground="#F5C86B" FontSize="11" TextWrapping="Wrap"
                            Margin="2,7,2,0"/>
