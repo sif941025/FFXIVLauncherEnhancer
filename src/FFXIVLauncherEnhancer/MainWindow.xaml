@@ -224,7 +224,7 @@
                                        Text="No game process tracked for this account."
                                        Foreground="#A9B8D0" FontSize="13" FontWeight="SemiBold"
                                        TextWrapping="Wrap" Margin="0,0,0,16"/>
-                            <TextBlock Text="Dalamud 插件Profile" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
+                            <TextBlock Text="Dalamud Plugin Profile" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -245,7 +245,7 @@
                                         Margin="8,0,0,0" Padding="12,7"/>
                             </Grid>
                             <TextBlock x:Name="DalamudProfileHintTextBlock"
-                                       Text="共用Settings會沿用 XIVLauncher 目前的插件與Settings。"
+                                       Text="Shared mode uses XIVLauncher's current plugins and settings."
                                        Foreground="#8994A6" FontSize="10" TextWrapping="Wrap"
                                        Margin="0,0,0,12"/>
                             <Button x:Name="OtpVisibilityButton" Content="Show OTP" Click="OtpVisibilityButton_Click"
