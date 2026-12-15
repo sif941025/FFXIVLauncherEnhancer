@@ -182,7 +182,18 @@
                                             <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="停用" Tag="Disabled"/>
                                         </ComboBox>
                                         <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="選擇自訂網址時使用；XIVLauncher 項目可填入自訂網站網址"/>
+                                                 ToolTip="選擇自訂網址時使用；XIVLauncher 項目可填入自訂網站網址">
+                                            <TextBox.Style>
+                                                <Style TargetType="{x:Type TextBox}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding UrlMode}" Value="Custom">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                         <DockPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" LastChildFill="True" Margin="2,5,0,0">
                                             <TextBlock Text="官方預設網址：" Foreground="#748198" FontSize="10"/>
                                             <TextBlock Text="{Binding DefaultUrl}" Foreground="#748198" FontSize="10"
