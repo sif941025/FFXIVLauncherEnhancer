@@ -30,7 +30,7 @@ SetupLogging=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "chinesetraditional"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
+Name: "chinesetraditional"; MessagesFile: "Languages\ChineseTraditional.isl"
 
 [CustomMessages]
 english.DesktopIconTask=Create a desktop shortcut
@@ -41,7 +41,7 @@ english.LaunchApp=Launch {#MyAppName}
 chinesetraditional.LaunchApp=啟動 {#MyAppName}
 
 [Tasks]
-Name: "desktopicon"; Description: "建立 Beta 桌面捷徑"; GroupDescription: "額外捷徑："; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:AdditionalShortcuts}"; Flags: unchecked
 
 [Files]
 Source: "..\artifacts\beta-win-x64\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
