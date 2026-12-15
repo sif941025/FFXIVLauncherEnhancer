@@ -13,6 +13,8 @@ public partial class MainWindow : Window
 {
     private readonly LauncherLocator _launcherLocator = new();
     private readonly LauncherStarter _launcherStarter = new();
+    private readonly LauncherLoginService _loginService = new();
+    private readonly XivLauncherSettingsReader _launcherSettingsReader = new();
     private readonly SettingsStore _settingsStore = new();
     private readonly UpdateService _updateService = new();
     private readonly XivLauncherAccountService _accountService = new();
@@ -131,6 +133,121 @@ public partial class MainWindow : Window
         await DetectLauncherAsync(allowAutoStart: false);
     }
 
+    private async void LoginSelectedAccountButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedAccount is null || _selectedCandidate is null)
+        {
+            MessageBox.Show(this, "請先選擇一個 XIVLauncher 帳號，並確認已找到啟動器。",
+                "無法登入", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (_loginService.IsLauncherRunning())
+        {
+            MessageBox.Show(this,
+                "偵測到 XIVLauncher 已經在執行。\n\n請先正常關閉 XIVLauncher，再從 Enhancer 選擇帳號登入。這樣才能確保 --account 參數確實套用到這次啟動。",
+                "請先關閉 XIVLauncher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (_selectedAccount.UseOtp)
+        {
+            var secret = _otpSecretStore.ReadSecret(_selectedAccount.Id);
+            if (string.IsNullOrWhiteSpace(secret))
+            {
+                MessageBox.Show(this, "這個帳號已啟用 OTP，但 Enhancer 尚未保存它的 OTP Secret。請先在右側設定密鑰。",
+                    "尚未設定 OTP", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            bool otpServerEnabled;
+            try
+            {
+                otpServerEnabled = _launcherSettingsReader.IsOtpServerEnabled();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"無法讀取 XIVLauncher 設定：{ex.Message}",
+                    "讀取設定失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (!otpServerEnabled)
+            {
+                MessageBox.Show(this,
+                    "請先在 XIVLauncher 開啟 OTP 本機接收功能：\n\n設定 → 遊戲 → 勾選「Enable XL Authenticator app/OTP macro support」→ 儲存。\n\n這是 XIVLauncher 原生提供的 OTP 介面；Enhancer 不會擅自修改你的啟動器設定。",
+                    "需要啟用 OTP 接收功能", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+        }
+
+        if (!_selectedAccount.SavePassword)
+        {
+            var answer = MessageBox.Show(this,
+                "XIVLauncher 沒有為這個帳號保存密碼。\n\nEnhancer 不會另外保存或讀取你的密碼。是否仍要開啟 XIVLauncher，讓你手動輸入密碼？",
+                "帳號沒有保存密碼", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                using var process = _loginService.StartSelectedAccount(
+                    _selectedCandidate.ExecutablePath, _selectedAccount);
+                StatusTextBlock.Text = "已開啟指定帳號。請在 XIVLauncher 輸入密碼完成登入。";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "無法啟動登入流程",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            return;
+        }
+
+        LoginSelectedAccountButton.IsEnabled = false;
+        LaunchButton.IsEnabled = false;
+        try
+        {
+            using var process = _loginService.StartSelectedAccount(
+                _selectedCandidate.ExecutablePath, _selectedAccount);
+            StatusTextBlock.Text = $"已使用帳號 {_selectedAccount.UserName} 啟動 XIVLauncher，正在等待登入流程...";
+
+            if (_selectedAccount.UseOtp)
+            {
+                var progress = new Progress<string>(message => StatusTextBlock.Text = message);
+                var delivered = await _loginService.SendOtpWhenPromptIsReadyAsync(
+                    _otpSecretStore.ReadSecret(_selectedAccount.Id)!,
+                    TimeSpan.FromSeconds(90),
+                    progress);
+
+                if (delivered)
+                {
+                    StatusTextBlock.Text = $"已將 {_selectedAccount.UserName} 的 OTP 傳送給 XIVLauncher。後續登入由 XIVLauncher 處理。";
+                }
+                else
+                {
+                    MessageBox.Show(this,
+                        "在 90 秒內沒有偵測到 XIVLauncher 的 OTP 輸入視窗。\n\n可能原因：啟動器尚未進入 OTP 步驟、UID Cache 已略過 OTP、或登入流程尚未開始。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
+                        "未能自動傳送 OTP", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            else
+            {
+                StatusTextBlock.Text = $"已使用 {_selectedAccount.UserName} 啟動 XIVLauncher 自動登入。";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"登入啟動失敗：{ex.Message}";
+            MessageBox.Show(this, ex.Message, "無法啟動登入流程",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null && _selectedCandidate is not null;
+            LaunchButton.IsEnabled = _selectedCandidate is not null;
+        }
+    }
+
     private void LaunchButton_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedCandidate is null)
@@ -220,7 +337,10 @@ public partial class MainWindow : Window
         SelectedAccountTextBlock.Text =
             $"{_selectedAccount.DisplayName}\n帳號：{_selectedAccount.UserName}\n" +
             $"XIVLauncher 密碼保存：{(_selectedAccount.SavePassword ? "是" : "否")}\n" +
-            $"XIVLauncher OTP：{(_selectedAccount.UseOtp ? "已啟用" : "未啟用")}";
+            $"XIVLauncher OTP：{(_selectedAccount.UseOtp ? "已啟用" : "未啟用")}\n" +
+            $"Steam 服務帳號：{(_selectedAccount.UseSteamServiceAccount ? "是" : "否")}";
+
+        LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
 
         OtpSecretPasswordBox.Clear();
         SaveOtpButton.IsEnabled = true;
@@ -287,6 +407,7 @@ public partial class MainWindow : Window
         OtpCountdownTextBlock.Text = "尚未設定 OTP";
         SaveOtpButton.IsEnabled = false;
         DeleteOtpButton.IsEnabled = false;
+        LoginSelectedAccountButton.IsEnabled = false;
     }
 
     private void RefreshOtpPreview()
