@@ -47,8 +47,10 @@ public sealed class LauncherLoginService
         var workingDirectory = Path.GetDirectoryName(executablePath)
             ?? Environment.CurrentDirectory;
 
-        // Use ArgumentList so Windows receives each switch as a distinct argument.
-        // Avoid manual quote escaping: malformed quoting caused the previous build to fail.
+        // Always suppress XIVLauncher's automatic default-mode login. Enhancer
+        // must first choose the user's requested native action (Normal / no Dalamud /
+        // no plugins) from the launcher dropdown. Saved passwords remain in XL's
+        // Credential Manager and are still prefilled into its login form.
         var startInfo = new ProcessStartInfo
         {
             FileName = executablePath,
@@ -59,7 +61,7 @@ public sealed class LauncherLoginService
 
         startInfo.ArgumentList.Add("--account");
         startInfo.ArgumentList.Add(account.Id);
-        startInfo.ArgumentList.Add(account.SavePassword ? "--autologin" : "--noautologin");
+        startInfo.ArgumentList.Add("--noautologin");
 
         var process = Process.Start(startInfo);
         return process
