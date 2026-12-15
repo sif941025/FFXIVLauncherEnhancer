@@ -11,9 +11,15 @@ namespace FFXIVLauncherEnhancer.Services;
 
 public sealed class UpdateService
 {
+#if BETA_BUILD
+    private const string LatestReleaseApi =
+        "https://api.github.com/repos/sif941025/FFXIVLauncherEnhancer/releases?per_page=30";
+    private const string UpdateAssetName = "FFXIVLauncherEnhancer-Beta-Portable-win-x64.exe";
+#else
     private const string LatestReleaseApi =
         "https://api.github.com/repos/sif941025/FFXIVLauncherEnhancer/releases/latest";
     private const string InstallerAssetName = "FFXIVLauncherEnhancer-Setup-win-x64.exe";
+#endif
 
     private static readonly HttpClient Http = CreateHttpClient();
 
@@ -28,61 +34,82 @@ public sealed class UpdateService
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+#if BETA_BUILD
+        var releases = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(
+            stream, cancellationToken: cancellationToken);
+        var release = releases?
+            .Where(item => item.Prerelease &&
+                item.TagName?.StartsWith("beta-", StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(item => item.PublishedAt ?? item.CreatedAt)
+            .FirstOrDefault();
+#else
         var release = await JsonSerializer.DeserializeAsync<GitHubRelease>(
             stream, cancellationToken: cancellationToken);
+#endif
 
         if (release is null || string.IsNullOrWhiteSpace(release.TagName))
             throw new InvalidDataException("GitHub 沒有回傳有效的版本資訊。");
 
+#if BETA_BUILD
+        var versionText = release.TagName["beta-".Length..];
+#else
         var versionText = release.TagName.Trim().TrimStart('v', 'V');
+#endif
         if (!Version.TryParse(versionText, out var latestVersion))
             throw new InvalidDataException($"無法識別版本號：{release.TagName}");
 
         if (latestVersion <= CurrentVersion)
             return new UpdateCheckResult(false, CurrentVersion, latestVersion, release.HtmlUrl, null, null);
 
-        var installer = release.Assets?.FirstOrDefault(asset =>
+#if BETA_BUILD
+        var updateAsset = release.Assets?.FirstOrDefault(asset =>
+            string.Equals(asset.Name, UpdateAssetName, StringComparison.OrdinalIgnoreCase));
+#else
+        var updateAsset = release.Assets?.FirstOrDefault(asset =>
             string.Equals(asset.Name, InstallerAssetName, StringComparison.OrdinalIgnoreCase));
+#endif
 
-        if (installer is null || string.IsNullOrWhiteSpace(installer.BrowserDownloadUrl))
-            throw new InvalidDataException("最新版本沒有附上 Windows 安裝檔。");
+        if (updateAsset is null || string.IsNullOrWhiteSpace(updateAsset.BrowserDownloadUrl))
+            throw new InvalidDataException("最新版本沒有附上可用的 Windows 更新檔。");
 
-        var expectedHash = installer.Digest;
+        var expectedHash = updateAsset.Digest;
         if (string.IsNullOrWhiteSpace(expectedHash) ||
             !expectedHash.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("發布檔缺少 SHA-256 摘要，為安全起見不會安裝。");
 
         return new UpdateCheckResult(
             true, CurrentVersion, latestVersion, release.HtmlUrl,
-            installer.BrowserDownloadUrl, expectedHash["sha256:".Length..]);
+            updateAsset.BrowserDownloadUrl, expectedHash["sha256:".Length..]);
     }
 
-    public async Task<string> DownloadAndVerifyInstallerAsync(
+    public async Task<string> DownloadAndVerifyUpdateAsync(
         UpdateCheckResult update,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
     {
         if (!update.HasUpdate ||
-            string.IsNullOrWhiteSpace(update.InstallerUrl) ||
+            string.IsNullOrWhiteSpace(update.UpdateUrl) ||
             string.IsNullOrWhiteSpace(update.Sha256))
             throw new InvalidOperationException("沒有可下載的有效更新。");
 
         var tempDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SIF Shifts", "FFXIVLauncherEnhancer", "Updates");
+#if BETA_BUILD
+            "SIF Shifts", "FFXIVLauncherEnhancer-Beta", "Updates", update.LatestVersion.ToString());
+#else
+            "SIF Shifts", "FFXIVLauncherEnhancer", "Updates", update.LatestVersion.ToString());
+#endif
         Directory.CreateDirectory(tempDirectory);
-
-        var installerPath = Path.Combine(
-            tempDirectory, $"FFXIVLauncherEnhancer-Setup-{update.LatestVersion}.exe");
+        var updatePath = Path.Combine(tempDirectory, "FFXIVLauncherEnhancer.exe");
 
         using var response = await Http.GetAsync(
-            update.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            update.UpdateUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var totalBytes = response.Content.Headers.ContentLength;
         await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using (var output = new FileStream(
-            installerPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            updatePath, FileMode.Create, FileAccess.Write, FileShare.None,
             81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
         {
             var buffer = new byte[81920];
@@ -97,6 +124,103 @@ public sealed class UpdateService
             }
         }
 
+        await using var file = File.OpenRead(updatePath);
+        var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
+        if (!actualHash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(updatePath);
+            throw new InvalidDataException("更新檔 SHA-256 驗證失敗，已取消更新。");
+        }
+
+        progress?.Report(1);
+        return updatePath;
+    }
+
+    public void StartSelfUpdateAndExit(string updatePath)
+    {
+        if (!File.Exists(updatePath))
+            throw new FileNotFoundException("找不到下載的更新檔。", updatePath);
+
+        var targetPath = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(targetPath) ||
+            !string.Equals(Path.GetFileName(targetPath), "FFXIVLauncherEnhancer.exe", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("無法安全識別目前 Enhancer 的執行檔位置。");
+
+        var processId = Environment.ProcessId;
+        var scriptPath = Path.Combine(Path.GetDirectoryName(updatePath)!, "apply-update.ps1");
+        var script = """
+param(
+    [Parameter(Mandatory=$true)][int]$ProcessId,
+    [Parameter(Mandatory=$true)][string]$SourcePath,
+    [Parameter(Mandatory=$true)][string]$TargetPath
+)
+$ErrorActionPreference = 'Stop'
+try {
+    Wait-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    $replacement = "$TargetPath.new"
+    Copy-Item -LiteralPath $SourcePath -Destination $replacement -Force
+    Move-Item -LiteralPath $replacement -Destination $TargetPath -Force
+    Start-Process -FilePath $TargetPath
+    Start-Sleep -Seconds 3
+    Remove-Item -LiteralPath $SourcePath -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+} catch {
+    Add-Content -LiteralPath (Join-Path $env:TEMP 'FFXIVLauncherEnhancer-update.log') -Value $_
+}
+""";
+        File.WriteAllText(scriptPath, script, System.Text.Encoding.UTF8);
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\" -ProcessId {processId} -SourcePath \"{updatePath}\" -TargetPath \"{targetPath}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        var updater = Process.Start(startInfo);
+        if (updater is null)
+            throw new InvalidOperationException("Windows 無法啟動自動更新程序。");
+
+        updater.Dispose();
+        System.Windows.Application.Current.Shutdown();
+    }
+
+#if !BETA_BUILD
+    public async Task<string> DownloadAndVerifyInstallerAsync(
+        UpdateCheckResult update,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!update.HasUpdate || string.IsNullOrWhiteSpace(update.UpdateUrl) ||
+            string.IsNullOrWhiteSpace(update.Sha256))
+            throw new InvalidOperationException("沒有可下載的有效更新。");
+
+        var tempDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SIF Shifts", "FFXIVLauncherEnhancer", "Updates");
+        Directory.CreateDirectory(tempDirectory);
+        var installerPath = Path.Combine(tempDirectory, $"FFXIVLauncherEnhancer-Setup-{update.LatestVersion}.exe");
+
+        using var response = await Http.GetAsync(update.UpdateUrl,
+            HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var totalBytes = response.Content.Headers.ContentLength;
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using (var output = new FileStream(installerPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            var buffer = new byte[81920];
+            long received = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                received += read;
+                if (totalBytes is > 0) progress?.Report((double)received / totalBytes.Value);
+            }
+        }
+
         await using var file = File.OpenRead(installerPath);
         var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
         if (!actualHash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -104,7 +228,6 @@ public sealed class UpdateService
             File.Delete(installerPath);
             throw new InvalidDataException("安裝檔 SHA-256 驗證失敗，已取消更新。");
         }
-
         progress?.Report(1);
         return installerPath;
     }
@@ -113,23 +236,17 @@ public sealed class UpdateService
     {
         if (!File.Exists(installerPath))
             throw new FileNotFoundException("找不到下載的更新安裝檔。", installerPath);
-
-        var startInfo = new ProcessStartInfo
+        var process = Process.Start(new ProcessStartInfo
         {
             FileName = installerPath,
             Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
             UseShellExecute = true
-        };
-
-        var installerProcess = Process.Start(startInfo);
-        if (installerProcess is null)
-            throw new InvalidOperationException("Windows 無法啟動更新安裝程式。");
-
-        installerProcess.Dispose();
-
-        // Give Windows a moment to start the installer before releasing our own files.
+        });
+        if (process is null) throw new InvalidOperationException("Windows 無法啟動更新安裝程式。");
+        process.Dispose();
         System.Windows.Application.Current.Shutdown();
     }
+#endif
 
     private static HttpClient CreateHttpClient()
     {
@@ -151,6 +268,15 @@ public sealed class UpdateService
 
         [JsonPropertyName("assets")]
         public List<GitHubReleaseAsset>? Assets { get; set; }
+
+        [JsonPropertyName("prerelease")]
+        public bool Prerelease { get; set; }
+
+        [JsonPropertyName("published_at")]
+        public DateTimeOffset? PublishedAt { get; set; }
+
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset? CreatedAt { get; set; }
     }
 
     private sealed class GitHubReleaseAsset
@@ -171,5 +297,5 @@ public sealed record UpdateCheckResult(
     Version CurrentVersion,
     Version LatestVersion,
     string? ReleaseUrl,
-    string? InstallerUrl,
+    string? UpdateUrl,
     string? Sha256);
