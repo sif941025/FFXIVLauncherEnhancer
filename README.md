@@ -1,37 +1,46 @@
 # FFXIV Launcher Enhancer
 
-讓 XIVLauncher 的帳號切換與 OTP 登入流程更方便的 Windows 輔助工具。
+讓 XIVLauncher 的帳號切換、啟動模式、OTP 與遊戲程序管理更方便的 Windows 輔助工具。
 
-Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另外保存 XIVLauncher 的帳號密碼。
+Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另存 XIVLauncher 的帳號密碼。
 
 ## 下載與安裝
 
 [下載最新 Windows 安裝程式](https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest)
 
-下載後執行 EXE 安裝程式。預設安裝到目前 Windows 使用者的資料夾，不需要系統管理員權限。
+下載 EXE 安裝程式並安裝。首次安裝後，後續版本可透過程式內的「檢查更新」取得。
 
-安裝後可由程式內的「檢查更新」取得後續版本。
-
-## 帳號登入
+## 帳號與登入
 
 - 自動讀取 XIVLauncher 已保存的帳號清單。
-- 選擇帳號後，透過 XIVLauncher 原生 `--account` 啟動指定帳號。
-- 有保存密碼時，透過原生 `--autologin` 啟動自動登入。
-- Enhancer 會先等待 XIVLauncher 的原生更新檢查視窗（XIVLauncher Update）完成，再等待真正的登入視窗及帳密控制項出現，才自動提交登入。
-- 如果帳號未保存密碼，會開啟指定帳號供使用者手動輸入密碼；Enhancer 不會保存或讀取密碼。
-- OTP 視窗也會以該次啟動器的程序識別碼定位，將對應帳號的 TOTP 填入正確視窗，避免多開時送錯帳號。
+- 帳號密碼仍由 XIVLauncher 管理；Enhancer 不讀取、不複製，也不保存密碼。
+- 啟動時使用 `--account` 指定帳號，並使用 `--noautologin` 防止 XIVLauncher 在 Enhancer 選擇啟動模式前自行執行預設登入。
+- 等待 XIVLauncher 原生更新檢查完成後，再操作登入視窗。
+- 從 XIVLauncher 原生登入按鈕旁的下拉選單選擇啟動方式：
+  - 一般模式（載入 Dalamud）
+  - 啟動時停用 Dalamud
+  - 啟動時停用所有外掛程式
+- 已保存密碼的帳號由 XIVLauncher 自己預填；Enhancer 自動選擇模式並提交登入。
+- 未保存密碼的帳號仍需使用者手動輸入密碼。
 
 ## OTP
 
 - 每個 XIVLauncher 帳號可獨立保存 OTP Secret。
-- OTP Secret 使用 Windows Credential Manager 保存，不會寫入 Enhancer 設定檔。
+- OTP Secret 使用 Windows Credential Manager 保存，不會寫入 Enhancer 或 XIVLauncher 設定檔。
 - 顯示即時六位數 TOTP、30 秒倒數及一鍵複製。
-- 已設定 OTP 的帳號快速登入時，Enhancer 會在該次啟動器的 OTP 對話框自動填入驗證碼。
-- 若無法辨識登入或 OTP 控制項，會停止自動操作並顯示原因，不會改為操作其他啟動器視窗。
+- 自動登入流程會定位本次啟動器的 OTP 對話框，填入該帳號驗證碼。
 
-## 啟動模式
+## 帳號與遊戲程序關聯
 
-目前提供一般模式。乾淨模式（不載入 Dalamud）仍在開發中。
+- Enhancer 會記錄由該次啟動的 XIVLauncher 程序樹建立的 FFXIV 遊戲 PID，並關聯帳號、啟動模式、執行檔路徑與啟動時間。
+- 程序紀錄保存在目前 Windows 使用者的 LocalAppData，重開 Enhancer 後仍可核對。
+- 選擇同一帳號再次啟動時，如果偵測到該帳號先前啟動的遊戲程序，必須在 8 秒內連續按兩次啟動按鈕，才會強制結束舊的 FFXIV 遊戲程序並以新模式重新啟動。
+- 強制結束只針對 Enhancer 能確認的該帳號 FFXIV PID；不會關閉其他帳號，也不會關閉 XIVLauncher 本身。
+- 強制結束遊戲可能造成未儲存的遊戲進度遺失。未由 Enhancer 追蹤的外部啟動程序不會被猜測或關閉。
+
+## 設定
+
+XIVLauncher.exe 的自動偵測、手動選擇與資料夾位置已收納於主畫面的「設定」視窗，日常使用不會占用主畫面空間。
 
 ## 系統需求
 
