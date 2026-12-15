@@ -263,7 +263,7 @@ public sealed class LauncherWindowRetirementManager : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);
 
-    [DllImport("user32.dll)]
+    [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
 
     [DllImport("user32.dll")]
