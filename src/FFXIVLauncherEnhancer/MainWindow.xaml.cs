@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         AccountsListBox.ItemsSource = _accounts;
 
         _settings.CustomQuickLinks ??= [];
+        _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
         _dalamudProfileService.NormalizeSettings(_settings);
         RefreshCustomQuickLinks();
         RefreshDalamudProfileSelector();
@@ -286,6 +287,7 @@ public partial class MainWindow : Window
         var window = new LauncherSettingsWindow(
             _settings.LauncherExecutablePath,
             _settings.CloseLauncherAfterGameExit,
+            _settings.BuiltInQuickLinks,
             _settings.CustomQuickLinks,
             OfferAndInstallXivLauncherAsync,
             CheckForUpdatesAsync,
@@ -299,6 +301,7 @@ public partial class MainWindow : Window
 
         _settings.LauncherExecutablePath = window.SelectedLauncherPath;
         _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
+        _settings.BuiltInQuickLinks = window.BuiltInQuickLinks.Select(x => x.Clone()).ToList();
         _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
         SaveSettings();
         RefreshCustomQuickLinks();
@@ -339,9 +342,26 @@ public partial class MainWindow : Window
 
     private void RefreshCustomQuickLinks()
     {
+        _settings.BuiltInQuickLinks ??= QuickLinkSetting.CreateBuiltInDefaults();
         _settings.CustomQuickLinks ??= [];
-        CustomQuickLinksItemsControl.ItemsSource = null;
-        CustomQuickLinksItemsControl.ItemsSource = _settings.CustomQuickLinks;
+
+        var links = new List<QuickLinkSetting>();
+        foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
+        {
+            var configured = _settings.BuiltInQuickLinks.FirstOrDefault(x => x.Id == defaultItem.Id)
+                ?? defaultItem;
+            if (configured.UrlMode == "Disabled")
+                continue;
+
+            var visible = configured.Clone();
+            visible.Url = configured.UrlMode == "Custom"
+                ? configured.Url
+                : configured.DefaultUrl;
+            links.Add(visible);
+        }
+
+        links.AddRange(_settings.CustomQuickLinks.Select(x => x.Clone()));
+        CustomQuickLinksItemsControl.ItemsSource = links;
     }
 
     private static bool TryGetSafeWebUrl(string? value, out Uri uri)
@@ -371,38 +391,21 @@ public partial class MainWindow : Window
         });
     }
 
-    private void MogStationButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            OpenExternalUrl("https://www.mogstation.com");
-        }
-        catch (Exception ex)
-        {
-            StatusTextBlock.Text = $"無法開啟 Mog Station：{ex.Message}";
-        }
-    }
-
-    private void CrystalStoreButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            // The user uses an EU/UK service account; this opens the GBP Online Store.
-            OpenExternalUrl("https://store.finalfantasyxiv.com/ffxivstore/en-gb/");
-        }
-        catch (Exception ex)
-        {
-            StatusTextBlock.Text = $"無法開啟水晶商城：{ex.Message}";
-        }
-    }
-
-    private void CustomQuickLinkButton_Click(object sender, RoutedEventArgs e)
+    private async void CustomQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not System.Windows.Controls.Button button ||
-            button.Tag is not string url ||
-            !TryGetSafeWebUrl(url, out var uri))
+            button.Tag is not QuickLinkSetting link)
+            return;
+
+        if (link.Id == "xivlauncher" && link.UrlMode == "Default")
         {
-            MessageBox.Show(this, "這個自訂網站網址無效。請到設定檢查網址。",
+            await OpenXivLauncherAsync();
+            return;
+        }
+
+        if (!TryGetSafeWebUrl(link.Url, out var uri))
+        {
+            MessageBox.Show(this, "這個捷徑的網址無效。請到設定檢查網址。",
                 "無法開啟網站", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -417,7 +420,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OpenXivLauncherButton_Click(object sender, RoutedEventArgs e)
+    private async Task OpenXivLauncherAsync()
     {
         try
         {
@@ -529,14 +532,9 @@ public partial class MainWindow : Window
         string? otpSecret = null;
         if (account.UseOtp)
         {
+            // A saved secret enables automatic OTP entry. Without one, the user
+            // can enter the current code directly in XIVLauncher's OTP dialog.
             otpSecret = _otpSecretStore.ReadSecret(account.Id);
-            if (string.IsNullOrWhiteSpace(otpSecret))
-            {
-                MessageBox.Show(this,
-                    "這個帳號已啟用 OTP，但 Enhancer 尚未保存它的 OTP Secret。請先在右側設定密鑰。",
-                    "尚未設定 OTP", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
         }
 
         var profileId = _dalamudProfileService.GetAssignedProfileId(_settings, account.Id);
@@ -934,7 +932,7 @@ public partial class MainWindow : Window
                 {
                     account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
                         ? "已設定 OTP 密鑰"
-                        : account.UseOtp ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+                        : account.UseOtp ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
 
                     var sessions = _sessionTracker.GetActiveSessions(account.Id);
                     account.SessionStatus = sessions.Count == 0
@@ -1165,7 +1163,7 @@ public partial class MainWindow : Window
         {
             _otpSecretStore.DeleteSecret(_selectedAccount.Id);
             _selectedAccount.OtpStatus = _selectedAccount.UseOtp
-                ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+                ? "OTP 已啟用（可手動輸入）" : "XIVLauncher 未啟用 OTP";
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
@@ -1207,7 +1205,9 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(secret))
             {
                 OtpCodeTextBlock.Text = "------";
-                OtpCountdownTextBlock.Text = "尚未設定 OTP 密鑰";
+                OtpCountdownTextBlock.Text = _selectedAccount.UseOtp
+                    ? "未保存密鑰；登入時可手動輸入驗證碼"
+                    : "尚未設定 OTP 密鑰";
                 OtpCountdownProgressBar.Value = 0;
                 CopyOtpButton.IsEnabled = false;
                 DeleteOtpButton.IsEnabled = false;
