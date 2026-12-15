@@ -134,7 +134,7 @@
         </Grid>
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,18,0,0">
-            <Button x:Name="LoginSelectedAccountButton" Content="使用選定帳號登入" Background="#7256D8" BorderBrush="#8069E8" Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+            <Button x:Name="LoginSelectedAccountButton" Content="快速登入（自動）" Background="#7256D8" BorderBrush="#8069E8" Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
             <Button x:Name="LaunchButton" Content="開啟 XIVLauncher" Click="LaunchButton_Click" IsEnabled="False"/>
             <Button x:Name="UpdateButton" Content="檢查更新" Click="UpdateButton_Click"/>
             <Button Content="官方下載頁" Click="OfficialDownloadButton_Click" Margin="0"/>
