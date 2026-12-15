@@ -11,11 +11,13 @@ public partial class LauncherSettingsWindow : Window
     private readonly LauncherLocator _launcherLocator = new();
 
     public string? SelectedLauncherPath { get; private set; }
+    public bool CloseLauncherAfterGameExit { get; private set; }
 
-    public LauncherSettingsWindow(string? currentPath)
+    public LauncherSettingsWindow(string? currentPath, bool closeLauncherAfterGameExit)
     {
         InitializeComponent();
         LauncherPathTextBox.Text = currentPath ?? string.Empty;
+        CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
     }
 
     private void DetectButton_Click(object sender, RoutedEventArgs e)
@@ -90,6 +92,7 @@ public partial class LauncherSettingsWindow : Window
         }
 
         SelectedLauncherPath = path;
+        CloseLauncherAfterGameExit = CloseLauncherAfterGameExitCheckBox.IsChecked == true;
         DialogResult = true;
     }
 }
