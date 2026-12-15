@@ -124,6 +124,55 @@ public sealed class LauncherUiAutomationService
         return await FillOtpAsync(otpWindow, otpSecret, cancellationToken);
     }
 
+    /// <summary>
+    /// Selects an XIVLauncher launch mode without submitting the login form.
+    /// This is used when the user must enter the password manually.
+    /// </summary>
+    public async Task<bool> SelectLaunchModeAsync(
+        Process launchedProcess,
+        LaunchMode launchMode,
+        IProgress<string>? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (launchMode == LaunchMode.Normal)
+            return true;
+
+        status?.Report("正在準備 XIVLauncher 的手動登入啟動模式...");
+        var mainWindow = await WaitForMainWindowAsync(
+            launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
+
+        if (mainWindow == IntPtr.Zero)
+            return false;
+
+        AutomationElement root;
+        try
+        {
+            root = AutomationElement.FromHandle(mainWindow);
+        }
+        catch
+        {
+            return false;
+        }
+
+        var loginButton = FindLoginButton(root);
+        if (loginButton is null)
+            return false;
+
+        var optionsButton = FindLoginOptionsButton(root, loginButton);
+        if (optionsButton is null || !InvokeOrClick(optionsButton, mainWindow))
+            return false;
+
+        status?.Report("正在將登入模式設為「" + launchMode.ToDisplayName() + "」...");
+        var menuItem = await WaitForLaunchModeMenuItemAsync(
+            launchedProcess.Id, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
+
+        if (menuItem is null || !InvokeOrClick(menuItem, mainWindow))
+            return false;
+
+        status?.Report("已選擇「" + launchMode.ToDisplayName() + "」。請輸入密碼後再按下登入。");
+        return true;
+    }
+
     private static AutomationElement? FindLoginButton(AutomationElement root)
     {
         var buttons = root.FindAll(TreeScope.Descendants,
