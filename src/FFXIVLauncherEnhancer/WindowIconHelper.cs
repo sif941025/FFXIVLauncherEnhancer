@@ -1,67 +1,73 @@
-using System.Diagnostics;
-using System.Runtime.InteropServices;
+using System.IO;
+using System.Reflection;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 
 namespace FFXIVLauncherEnhancer;
 
 /// <summary>
-/// Applies the icon embedded in the executable without using a WPF pack URI.
-/// All failures are intentionally non-fatal so icon loading can never prevent startup.
+/// Loads the window icon from an embedded assembly resource.
+/// Icon failures are logged and never prevent the application from starting.
 /// </summary>
 internal static class WindowIconHelper
 {
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint ExtractIconEx(
-        string lpszFile,
-        int nIconIndex,
-        [Out] nint[]? phiconLarge,
-        [Out] nint[]? phiconSmall,
-        uint nIcons);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(nint hIcon);
+    private const string ResourceName = "FFXIVLauncherEnhancer.Assets.FFXIVLauncherEnhancer.ico";
 
     public static void TryApply(Window window)
     {
-        nint[] largeIcons = new[] { nint.Zero };
-        nint[] smallIcons = new[] { nint.Zero };
-
         try
         {
-            var executablePath = Process.GetCurrentProcess().MainModule?.FileName;
-            if (string.IsNullOrWhiteSpace(executablePath))
+            var assembly = typeof(WindowIconHelper).Assembly;
+            using var stream = assembly.GetManifestResourceStream(ResourceName);
+
+            if (stream is null)
+            {
+                WriteDiagnostic("Embedded icon resource was not found. Available resources: " +
+                    string.Join(", ", assembly.GetManifestResourceNames()));
                 return;
+            }
 
-            var extracted = ExtractIconEx(executablePath, 0, largeIcons, smallIcons, 1);
-            if (extracted == 0)
+            var decoder = BitmapDecoder.Create(
+                stream,
+                BitmapCreateOptions.PreservePixelFormat,
+                BitmapCacheOption.OnLoad);
+
+            var frame = decoder.Frames
+                .OrderByDescending(x => x.PixelWidth * x.PixelHeight)
+                .FirstOrDefault();
+
+            if (frame is null)
+            {
+                WriteDiagnostic("The embedded ICO did not contain a decodable image frame.");
                 return;
+            }
 
-            var iconHandle = smallIcons[0] != nint.Zero ? smallIcons[0] : largeIcons[0];
-            if (iconHandle == nint.Zero)
-                return;
+            frame.Freeze();
+            window.Icon = frame;
+            WriteDiagnostic($"Applied embedded icon ({frame.PixelWidth}x{frame.PixelHeight}) to {window.GetType().Name}.");
+        }
+        catch (Exception ex)
+        {
+            WriteDiagnostic("Failed to apply embedded icon: " + ex);
+        }
+    }
 
-            var iconSource = Imaging.CreateBitmapSourceFromHIcon(
-                iconHandle,
-                Int32Rect.Empty,
-                BitmapSizeOptions.FromEmptyOptions());
-
-            iconSource.Freeze();
-            window.Icon = iconSource;
+    private static void WriteDiagnostic(string message)
+    {
+        try
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "FFXIVLauncherEnhancer",
+                "logs");
+            Directory.CreateDirectory(directory);
+            File.AppendAllText(
+                Path.Combine(directory, "icon-debug.log"),
+                $"[{DateTimeOffset.Now:O}] {message}{Environment.NewLine}");
         }
         catch
         {
-            // Icon rendering is cosmetic. Never allow it to block application startup.
-        }
-        finally
-        {
-            if (largeIcons[0] != nint.Zero)
-                _ = DestroyIcon(largeIcons[0]);
-
-            if (smallIcons[0] != nint.Zero)
-                _ = DestroyIcon(smallIcons[0]);
+            // Diagnostics must never interfere with application startup.
         }
     }
 }
