@@ -72,7 +72,7 @@ public sealed class AppDataBackupService
     public AppDataBackupInfo CreateBackup(string sourceVersion)
     {
         if (string.IsNullOrWhiteSpace(sourceVersion))
-            throw new ArgumentException("必須提供目前 Stable 版本號。", nameof(sourceVersion));
+            throw new ArgumentException("The current Stable version must be specified.", nameof(sourceVersion));
 
         Directory.CreateDirectory(_backupDirectory);
         var temporaryArchive = BackupArchivePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -118,7 +118,7 @@ public sealed class AppDataBackupService
     public void RestoreStableData()
     {
         if (!File.Exists(BackupArchivePath))
-            throw new FileNotFoundException("找不到返回 Stable 所需的資料備份。", BackupArchivePath);
+            throw new FileNotFoundException("The backup required to return to Stable could not be found.", BackupArchivePath);
 
         // Validate the entire archive before touching either Stable data directory.
         var manifest = ReadAndVerifyBackup(BackupArchivePath);
@@ -146,7 +146,7 @@ public sealed class AppDataBackupService
 
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     var entry = archive.GetEntry(file.Path)
-                        ?? throw new InvalidDataException($"備份缺少檔案：{file.Path}");
+                        ?? throw new InvalidDataException($"The backup is missing a file: {file.Path}");
 
                     using var source = entry.Open();
                     using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -165,7 +165,7 @@ public sealed class AppDataBackupService
                     if (copied != file.Length ||
                         !digest.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new InvalidDataException($"備份檔案驗證失敗：{file.Path}");
+                        throw new InvalidDataException($"Backup file verification failed: {file.Path}");
                     }
                 }
             }
@@ -289,7 +289,7 @@ public sealed class AppDataBackupService
         using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read, leaveOpen: false);
 
         var manifestEntry = archive.GetEntry(ManifestEntryName)
-            ?? throw new InvalidDataException("備份缺少索引檔，無法安全還原。");
+            ?? throw new InvalidDataException("The backup index is missing. Restore cannot continue safely.");
 
         BackupManifest? manifest;
         using (var stream = manifestEntry.Open())
@@ -301,7 +301,7 @@ public sealed class AppDataBackupService
             manifest.Files is null ||
             manifest.Files.Count > 50000)
         {
-            throw new InvalidDataException("備份格式不受支援或索引內容無效。");
+            throw new InvalidDataException("The backup format is unsupported or the index is invalid.");
         }
 
         var listedEntries = new HashSet<string>(StringComparer.Ordinal);
@@ -309,17 +309,17 @@ public sealed class AppDataBackupService
         {
             ValidateArchivePath(file.Path);
             if (!listedEntries.Add(file.Path))
-                throw new InvalidDataException("備份索引包含重複檔案。");
+                throw new InvalidDataException("The backup index contains duplicate files.");
 
             var entry = archive.GetEntry(file.Path)
-                ?? throw new InvalidDataException($"備份缺少檔案：{file.Path}");
+                ?? throw new InvalidDataException($"The backup is missing a file: {file.Path}");
             if (entry.Length != file.Length)
-                throw new InvalidDataException($"備份檔案大小不符：{file.Path}");
+                throw new InvalidDataException($"Backup file size mismatch: {file.Path}");
 
             using var entryStream = entry.Open();
             var digest = Convert.ToHexString(SHA256.HashData(entryStream));
             if (!digest.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"備份檔案雜湊不符：{file.Path}");
+                throw new InvalidDataException($"Backup file hash mismatch: {file.Path}");
         }
 
         foreach (var entry in archive.Entries)
@@ -327,7 +327,7 @@ public sealed class AppDataBackupService
             if (entry.FullName == ManifestEntryName)
                 continue;
             if (!listedEntries.Contains(entry.FullName))
-                throw new InvalidDataException("備份包含未列入索引的額外內容。");
+                throw new InvalidDataException("The backup contains additional content not listed in the index.");
         }
 
         return manifest;
@@ -341,7 +341,7 @@ public sealed class AppDataBackupService
             path.Contains('\\') ||
             Path.IsPathRooted(path))
         {
-            throw new InvalidDataException("備份包含不安全的檔案路徑。");
+            throw new InvalidDataException("The backup contains an unsafe file path.");
         }
 
         var segments = path.Split('/');
@@ -350,7 +350,7 @@ public sealed class AppDataBackupService
                 segment is "." or ".." ||
                 segment.Contains(':')))
         {
-            throw new InvalidDataException("備份包含不安全的檔案路徑。");
+            throw new InvalidDataException("The backup contains an unsafe file path.");
         }
     }
 
@@ -362,7 +362,7 @@ public sealed class AppDataBackupService
             + Path.DirectorySeparatorChar;
 
         if (!destination.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("備份檔案路徑超出還原目錄。");
+            throw new InvalidDataException("The backup file path is outside the restore directory.");
 
         return destination;
     }
@@ -373,7 +373,7 @@ public sealed class AppDataBackupService
             return;
 
         var node = JsonNode.Parse(File.ReadAllText(settingsPath)) as JsonObject
-            ?? throw new InvalidDataException("Stable 設定檔不是有效的 JSON 物件。");
+            ?? throw new InvalidDataException("The Stable settings file is not a valid JSON object.");
 
         var property = node.Select(pair => pair.Key)
             .FirstOrDefault(key => string.Equals(key, "EnableBetaChannel", StringComparison.OrdinalIgnoreCase));
@@ -457,5 +457,5 @@ public sealed record AppDataBackupInfo(
     long ArchiveSizeBytes)
 {
     public string ToDisplayString() =>
-        $"備份版本 v{SourceVersion} · {CreatedUtc.ToLocalTime():yyyy/MM/dd HH:mm} · {FileCount:N0} 個檔案";
+        $"備份版本 v{SourceVersion} · {CreatedUtc.ToLocalTime():yyyy/MM/dd HH:mm} · {FileCount:N0} files";
 }
