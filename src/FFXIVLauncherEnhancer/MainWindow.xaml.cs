@@ -34,7 +34,7 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         Closing += (_, _) => _accountService.Dispose();
         _accountService.AccountsChanged += (_, _) =>
-            Dispatcher.BeginInvoke(SyncAccountsFromDisk);
+            Dispatcher.BeginInvoke(new Action(SyncAccountsFromDisk));
         _otpTimer.Tick += (_, _) => RefreshOtpPreview();
         _otpTimer.Start();
     }
