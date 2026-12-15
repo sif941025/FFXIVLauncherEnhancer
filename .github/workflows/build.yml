@@ -77,11 +77,13 @@ jobs:
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=$env:BUILD_CHANNEL -p:Version=$env:APP_VERSION -p:AssemblyVersion=$assemblyVersion -p:FileVersion=$assemblyVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Compile Beta channel
+      - name: Publish Beta Windows x64
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
         shell: pwsh
         run: |
-          dotnet build src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release -p:BuildChannel=Beta -p:Version=0.1.19.999 -p:AssemblyVersion=0.1.19.999 -p:FileVersion=0.1.19.999
+          dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=0.1.19.999 -p:AssemblyVersion=0.1.19.999 -p:FileVersion=0.1.19.999 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item artifacts/beta-win-x64/*.pdb -ErrorAction SilentlyContinue
 
       - name: Remove development symbols
         shell: pwsh
@@ -103,11 +105,36 @@ jobs:
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Build Beta EXE installer
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc "/DMyAppVersion=0.1.19.999" installer/FFXIVLauncherEnhancer.Beta.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.BUILD_CHANNEL == 'Beta' && 'FFXIVLauncherEnhancer-Beta-Setup-win-x64' || 'FFXIVLauncherEnhancer-Setup-win-x64' }}
           path: installer-output/FFXIVLauncherEnhancer-${{ env.BUILD_CHANNEL == 'Beta' && 'Beta-' || '' }}Setup-win-x64.exe
+          if-no-files-found: error
+
+      - name: Upload Beta installer artifact
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
+        uses: actions/upload-artifact@v7
+        with:
+          name: FFXIVLauncherEnhancer-Beta-Setup-win-x64
+          path: installer-output/FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe
+          if-no-files-found: error
+
+      - name: Upload Beta portable executable
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')
+        uses: actions/upload-artifact@v7
+        with:
+          name: FFXIVLauncherEnhancer-Beta-Portable-win-x64
+          path: artifacts/beta-win-x64/FFXIVLauncherEnhancer.exe
           if-no-files-found: error
 
       - name: Upload portable executable
