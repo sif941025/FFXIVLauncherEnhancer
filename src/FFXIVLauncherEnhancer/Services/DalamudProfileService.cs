@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using FFXIVLauncherEnhancer.Models;
 
 namespace FFXIVLauncherEnhancer.Services;
@@ -101,6 +103,7 @@ public sealed class DalamudProfileService
             Root: profileRoot,
             ConfigurationPath: Path.Combine(profileRoot, "dalamudConfig.json"),
             PluginDirectory: Path.Combine(profileRoot, "installedPlugins"),
+            DevPluginDirectory: Path.Combine(profileRoot, "devPlugins"),
             PluginConfigsDirectory: Path.Combine(profileRoot, "pluginConfigs"),
             UiConfigurationPath: Path.Combine(profileRoot, "dalamudUI.ini"),
             VfsDatabasePath: Path.Combine(profileRoot, "dalamudVfs.db"),
@@ -136,6 +139,7 @@ public sealed class DalamudProfileService
             {
                 var sourcePaths = ResolvePaths(copyFromProfileId);
                 CopyProfileData(sourcePaths, targetPaths);
+                RebaseDevPluginReferences(targetPaths, sourcePaths.DevPluginDirectory);
             }
 
             if (!File.Exists(targetPaths.ConfigurationPath))
@@ -202,6 +206,7 @@ public sealed class DalamudProfileService
     {
         Directory.CreateDirectory(paths.Root);
         Directory.CreateDirectory(paths.PluginDirectory);
+        Directory.CreateDirectory(paths.DevPluginDirectory);
         Directory.CreateDirectory(paths.PluginConfigsDirectory);
         Directory.CreateDirectory(paths.LogsDirectory);
         Directory.CreateDirectory(paths.TempDirectory);
@@ -285,11 +290,119 @@ public sealed class DalamudProfileService
         if (Directory.Exists(source.PluginDirectory))
             CopyDirectoryRecursive(source.PluginDirectory, destination.PluginDirectory);
 
+        if (Directory.Exists(source.DevPluginDirectory))
+            CopyDirectoryRecursive(source.DevPluginDirectory, destination.DevPluginDirectory);
+
         if (Directory.Exists(source.PluginConfigsDirectory))
             CopyDirectoryRecursive(source.PluginConfigsDirectory, destination.PluginConfigsDirectory);
 
-        // Official Dalamud's current Injector does not expose a per-profile devPlugins
-        // argument; devPlugins therefore remain at XIVLauncher's global devPlugins folder.
+    }
+
+    /// <summary>
+    /// Repoints dev-plugin locations and their per-DLL settings from the source profile
+    /// to the copied profile. The official Injector has no devPlugins command-line
+    /// switch; Dalamud reads these absolute locations from dalamudConfig.json.
+    /// </summary>
+    private static void RebaseDevPluginReferences(
+        DalamudProfilePaths destination,
+        string sourceDevPluginDirectory)
+    {
+        if (!File.Exists(destination.ConfigurationPath))
+            return;
+
+        var json = JsonNode.Parse(File.ReadAllText(destination.ConfigurationPath)) as JsonObject;
+        if (json is null)
+            return;
+
+        if (TryGetProperty(json, "DevPluginLoadLocations", out var locationsNode) &&
+            locationsNode is JsonArray locations)
+        {
+            foreach (var location in locations)
+            {
+                if (location is not JsonObject locationObject ||
+                    !TryGetProperty(locationObject, "Path", out var pathNode) ||
+                    pathNode is not JsonValue pathValue ||
+                    !pathValue.TryGetValue<string>(out var sourcePath) ||
+                    string.IsNullOrWhiteSpace(sourcePath))
+                    continue;
+
+                var mapped = MapProfilePath(
+                    sourcePath,
+                    sourceDevPluginDirectory,
+                    destination.DevPluginDirectory);
+                if (mapped is not null)
+                    SetProperty(locationObject, "Path", JsonValue.Create(mapped));
+            }
+        }
+
+        if (TryGetProperty(json, "DevPluginSettings", out var settingsNode) &&
+            settingsNode is JsonObject settings)
+        {
+            var remapped = new JsonObject();
+            foreach (var entry in settings)
+            {
+                var newKey = MapProfilePath(
+                    entry.Key,
+                    sourceDevPluginDirectory,
+                    destination.DevPluginDirectory) ?? entry.Key;
+                remapped[newKey] = entry.Value?.DeepClone();
+            }
+
+            SetProperty(json, "DevPluginSettings", remapped);
+        }
+
+        File.WriteAllText(
+            destination.ConfigurationPath,
+            json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    private static string? MapProfilePath(
+        string sourcePath,
+        string sourceRoot,
+        string destinationRoot)
+    {
+        try
+        {
+            var fullSourceRoot = Path.GetFullPath(sourceRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var fullSourcePath = Path.GetFullPath(sourcePath);
+            var prefix = fullSourceRoot + Path.DirectorySeparatorChar;
+
+            if (string.Equals(fullSourcePath, fullSourceRoot, StringComparison.OrdinalIgnoreCase))
+                return Path.GetFullPath(destinationRoot);
+
+            if (!fullSourcePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            var relative = Path.GetRelativePath(fullSourceRoot, fullSourcePath);
+            return Path.GetFullPath(Path.Combine(destinationRoot, relative));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool TryGetProperty(JsonObject obj, string name, out JsonNode? value)
+    {
+        foreach (var pair in obj)
+        {
+            if (string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase))
+            {
+                value = pair.Value;
+                return true;
+            }
+        }
+
+        value = null;
+        return false;
+    }
+
+    private static void SetProperty(JsonObject obj, string name, JsonNode? value)
+    {
+        var existingKey = obj.Select(pair => pair.Key)
+            .FirstOrDefault(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase));
+        obj[existingKey ?? name] = value;
     }
 
     private string GetProfileRoot(string profileId)
@@ -395,6 +508,7 @@ public sealed record DalamudProfilePaths(
     string Root,
     string ConfigurationPath,
     string PluginDirectory,
+    string DevPluginDirectory,
     string PluginConfigsDirectory,
     string UiConfigurationPath,
     string VfsDatabasePath,
