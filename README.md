@@ -4,13 +4,13 @@
 
 Enhancer 會與原版 XIVLauncher 搭配使用，不會取代它。
 
-## 下載
+## 下載與安裝
 
-請前往 GitHub Actions 的最新成功建置，下載 **FFXIVLauncherEnhancer-win-x64**：
+請前往 GitHub Actions 的最新成功建置，下載 **FFXIVLauncherEnhancer-Setup-win-x64**。
 
 https://github.com/sif941025/FFXIVLauncherEnhancer/actions
 
-下載後解壓縮，執行 `FFXIVLauncherEnhancer.exe` 即可。
+下載後執行安裝程式，依照畫面指示完成安裝。安裝程式預設只安裝到目前 Windows 使用者的資料夾，不需要系統管理員權限。
 
 ## 目前功能
 
@@ -28,6 +28,6 @@ https://github.com/sif941025/FFXIVLauncherEnhancer/actions
 
 ## 專案資訊
 
-本工具仍在早期測試階段。帳號管理與 OTP 功能尚在規劃及開發中。
+本工具仍在早期測試階段。帳號管理與 OTP 功能尚在開發中。
 
 官方 XIVLauncher：https://goatcorp.github.io/
