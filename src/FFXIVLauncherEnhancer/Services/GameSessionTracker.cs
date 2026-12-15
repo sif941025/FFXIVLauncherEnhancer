@@ -214,13 +214,23 @@ public sealed class GameSessionTracker
             return false;
 
         var actualFileName = Path.GetFileName(actualExecutablePath);
-        var expectedFileName = Path.GetFileName(expected.GameExecutablePath);
-
         if (string.IsNullOrWhiteSpace(actualFileName) ||
-            !string.Equals(actualFileName, expectedFileName, StringComparison.OrdinalIgnoreCase))
+            !GameExecutableNames.Contains(actualFileName))
             return false;
 
-        return GameExecutableNames.Contains(actualFileName);
+        try
+        {
+            var actualFullPath = Path.GetFullPath(actualExecutablePath);
+            var expectedFullPath = Path.GetFullPath(expected.GameExecutablePath);
+
+            // Require the exact recorded executable path as well as PID and start time.
+            // This prevents matching a same-named game process from another installation.
+            return string.Equals(actualFullPath, expectedFullPath, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static IReadOnlyList<DiscoveredGameProcess> FindGameProcessesInTree(
