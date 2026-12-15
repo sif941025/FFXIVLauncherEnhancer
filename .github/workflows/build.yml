@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 0.1.23'
+        description: '正式版版本號（僅 stable 通道使用），例如 0.1.24'
         required: false
         type: string
 
@@ -54,7 +54,7 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '0.1.23'
+            $version = '0.1.24'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -101,6 +101,32 @@ jobs:
           }
           if (-not $betaInstaller.Contains('IconFilename: "{app}\{#MyAppExeName}"')) {
             throw "Beta Start Menu/Desktop shortcuts do not explicitly use the application icon."
+          }
+
+      - name: Verify refined button interaction style
+        shell: pwsh
+        run: |
+          $stylePath = "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml"
+          if (-not (Test-Path $stylePath)) { throw "Shared button style resource is missing." }
+          $style = Get-Content $stylePath -Raw
+          foreach ($required in @("RefinedButtonStyle", "IsMouseOver", "IsPressed", "IsKeyboardFocused", "HoverWash", "PressShade", "DropShadowEffect", "DoubleAnimation")) {
+            if (-not $style.Contains($required)) { throw "Button style is missing required interaction: $required" }
+          }
+
+          $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
+          if (-not $app.Contains('Styles/RefinedButtonStyles.xaml')) {
+            throw "Shared button styles are not merged into application resources."
+          }
+
+          foreach ($windowPath in @(
+            "src/FFXIVLauncherEnhancer/MainWindow.xaml",
+            "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml",
+            "src/FFXIVLauncherEnhancer/DalamudProfileManagementWindow.xaml"
+          )) {
+            $window = Get-Content $windowPath -Raw
+            if (-not $window.Contains('BasedOn="{StaticResource RefinedButtonStyle}"')) {
+              throw "The shared refined button style is not applied in $windowPath"
+            }
           }
 
       - name: Publish Windows x64
