@@ -175,8 +175,8 @@ public partial class MainWindow : Window
             var existingLauncherInstances = _loginService.GetRunningLauncherCount();
             using var process = _loginService.StartSelectedAccount(candidate.ExecutablePath, account);
             StatusTextBlock.Text = manualPasswordRequired
-                ? $"已另外開啟帳號 {account.UserName}。請在新視窗輸入密碼。"
-                : $"已另外開啟帳號 {account.UserName} 的 XIVLauncher。";
+                ? $"已開啟帳號 {account.UserName}。此帳號未保存密碼，請在 XIVLauncher 輸入密碼後登入。"
+                : $"已開啟帳號 {account.UserName}，並要求 XIVLauncher 使用已保存的密碼自動登入。";
 
             if (account.UseOtp && otpSecret is not null)
             {
