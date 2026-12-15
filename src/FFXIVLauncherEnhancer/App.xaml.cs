@@ -7,9 +7,15 @@ namespace FFXIVLauncherEnhancer;
 
 public partial class App : System.Windows.Application
 {
+#if BETA_BUILD
+    private static readonly string LogDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "SIF Shifts", "FFXIVLauncherEnhancer-Beta", "Logs");
+#else
     private static readonly string LogDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "SIF Shifts", "FFXIVLauncherEnhancer", "Logs");
+#endif
 
     private static string LogPath => Path.Combine(LogDirectory, "startup.log");
 
