@@ -46,10 +46,12 @@ public static class StableInstallationLocator
     public static bool IsRunning(string stableExecutablePath)
     {
         var expectedPath = Path.GetFullPath(stableExecutablePath);
+        var processes = Process.GetProcessesByName("FFXIVLauncherEnhancer");
+        var found = false;
 
-        foreach (var process in Process.GetProcessesByName("FFXIVLauncherEnhancer"))
+        try
         {
-            using (process)
+            foreach (var process in processes)
             {
                 try
                 {
@@ -57,28 +59,38 @@ public static class StableInstallationLocator
                         continue;
 
                     var actualPath = process.MainModule?.FileName;
-                    if (string.IsNullOrWhiteSpace(actualPath))
-                        return true;
-
-                    if (string.Equals(
+                    if (string.IsNullOrWhiteSpace(actualPath) ||
+                        string.Equals(
                             Path.GetFullPath(actualPath),
                             expectedPath,
                             StringComparison.OrdinalIgnoreCase))
-                        return true;
+                    {
+                        found = true;
+                    }
                 }
                 catch (Win32Exception)
                 {
                     // Fail closed: an inaccessible same-name process could be Stable.
-                    return true;
+                    found = true;
                 }
                 catch (InvalidOperationException)
                 {
                     // The process exited while being inspected.
                 }
+                catch
+                {
+                    // Unknown process identity must not permit Stable data replacement.
+                    found = true;
+                }
             }
         }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
 
-        return false;
+        return found;
     }
 
     private static void AddMatchingUninstallEntries(RegistryKey? root, List<string> candidates)
