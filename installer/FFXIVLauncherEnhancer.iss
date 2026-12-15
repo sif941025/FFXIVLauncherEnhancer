@@ -30,7 +30,7 @@ SetupLogging=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "chinesetraditional"; MessagesFile: "compiler:Languages\\ChineseTraditional.isl"
+Name: "chinesetraditional"; MessagesFile: "Languages\\ChineseTraditional.isl"
 
 [CustomMessages]
 english.DesktopIconTask=Create a desktop shortcut
