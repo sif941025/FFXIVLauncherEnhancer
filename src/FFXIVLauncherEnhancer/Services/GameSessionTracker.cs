@@ -54,7 +54,7 @@ public sealed class GameSessionTracker
             // Keep ended-session metadata. The launcher retirement manager needs
             // the launcher PID/start time after FFXIV exits, when XL would otherwise
             // restore its own main window.
-            var active = Load().Where(IsSameRunningProcess).ToList();
+            var active = Load().Where(x => !IsGameSessionDefinitelyEnded(x)).ToList();
 
             return string.IsNullOrWhiteSpace(accountId)
                 ? active
