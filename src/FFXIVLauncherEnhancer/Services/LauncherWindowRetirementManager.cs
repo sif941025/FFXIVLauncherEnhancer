@@ -20,7 +20,9 @@ public sealed class LauncherWindowRetirementManager : IDisposable
     private readonly Dictionary<int, HookEntry> _hooks = new();
     private bool _disposed;
 
-    public void RetireEndedLaunchers(IReadOnlyList<TrackedGameSession> sessions)
+    public void RetireEndedLaunchers(
+        IReadOnlyList<TrackedGameSession> sessions,
+        string? fallbackLauncherPath = null)
     {
         if (_disposed)
             return;
@@ -30,11 +32,18 @@ public sealed class LauncherWindowRetirementManager : IDisposable
             .Select(x => x.LauncherProcessId)
             .ToHashSet();
 
-        var endedSessions = sessions
-            .Where(x => !GameSessionTracker.IsGameSessionRunning(x))
-            .Where(x => !activeLauncherIds.Contains(x.LauncherProcessId))
-            .Where(x => x.LauncherStartUtc != default &&
-                        !string.IsNullOrWhiteSpace(x.LauncherExecutablePath))
+        var endedSessions = new List<TrackedGameSession>();
+        foreach (var session in sessions)
+        {
+            if (GameSessionTracker.IsGameSessionRunning(session) ||
+                activeLauncherIds.Contains(session.LauncherProcessId))
+                continue;
+
+            if (TryResolveLauncherIdentity(session, fallbackLauncherPath, out var resolved))
+                endedSessions.Add(resolved);
+        }
+
+        endedSessions = endedSessions
             .GroupBy(x => (x.LauncherProcessId, x.LauncherStartUtc, x.LauncherExecutablePath))
             .Select(x => x.First())
             .ToList();
@@ -66,6 +75,62 @@ public sealed class LauncherWindowRetirementManager : IDisposable
                 // the WinEvent hook catches any later attempt to show it again.
                 CloseVisibleMainWindows(session.LauncherProcessId);
             }
+        }
+    }
+
+    private static bool TryResolveLauncherIdentity(
+        TrackedGameSession session,
+        string? fallbackLauncherPath,
+        out TrackedGameSession resolved)
+    {
+        resolved = session;
+
+        var expectedPath = !string.IsNullOrWhiteSpace(session.LauncherExecutablePath)
+            ? session.LauncherExecutablePath
+            : fallbackLauncherPath;
+
+        if (string.IsNullOrWhiteSpace(expectedPath))
+            return false;
+
+        try
+        {
+            using var process = Process.GetProcessById(session.LauncherProcessId);
+            if (process.HasExited ||
+                !string.Equals(process.ProcessName, "XIVLauncher", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var actualPath = process.MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(actualPath) ||
+                !string.Equals(Path.GetFullPath(actualPath), Path.GetFullPath(expectedPath),
+                    StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var actualStartUtc = process.StartTime.ToUniversalTime();
+
+            if (session.LauncherStartUtc != default)
+            {
+                if (Math.Abs((actualStartUtc - session.LauncherStartUtc).TotalSeconds) > 2)
+                    return false;
+            }
+            else
+            {
+                // v0.1.15 session records did not store launcher start time or path.
+                // Migration is allowed only when the still-running launcher started
+                // before this recorded game session, which rejects PID reuse by a later instance.
+                if (actualStartUtc > session.GameStartUtc.AddSeconds(2))
+                    return false;
+            }
+
+            resolved = session with
+            {
+                LauncherStartUtc = actualStartUtc,
+                LauncherExecutablePath = actualPath
+            };
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
