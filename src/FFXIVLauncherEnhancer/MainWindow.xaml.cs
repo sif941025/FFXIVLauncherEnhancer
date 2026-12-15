@@ -44,8 +44,8 @@ public partial class MainWindow : Window
         _settings = _settingsStore.Load();
         AccountsListBox.ItemsSource = _accounts;
 
-        LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
-        _isInitializingLaunchMode = false;
+        _settings.CustomQuickLinks ??= [];
+        RefreshCustomQuickLinks();
 
         Loaded += MainWindow_Loaded;
         Closing += (_, _) =>
@@ -224,34 +224,177 @@ public partial class MainWindow : Window
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        await OpenSettingsAsync(focusQuickLinks: false);
+    }
+
+    private async void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
+    {
+        await OpenSettingsAsync(focusQuickLinks: true);
+    }
+
+    private async Task OpenSettingsAsync(bool focusQuickLinks)
+    {
         var window = new LauncherSettingsWindow(
             _settings.LauncherExecutablePath,
             _settings.CloseLauncherAfterGameExit,
-            OfferAndInstallXivLauncherAsync)
+            _settings.LaunchMode,
+            _settings.CustomQuickLinks,
+            OfferAndInstallXivLauncherAsync,
+            CheckForUpdatesAsync,
+            focusQuickLinks)
         {
             Owner = this
         };
 
-        if (window.ShowDialog() != true || string.IsNullOrWhiteSpace(window.SelectedLauncherPath))
+        if (window.ShowDialog() != true)
             return;
 
+        var oldLauncherPath = _settings.LauncherExecutablePath;
         _settings.LauncherExecutablePath = window.SelectedLauncherPath;
         _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
+        _settings.LaunchMode = window.SelectedLaunchMode;
+        _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
         SaveSettings();
-        await DetectLauncherAsync();
+        RefreshCustomQuickLinks();
+        ResetRestartConfirmation();
+
+        var selectedModeLabel = _settings.LaunchMode.ToDisplayName();
+        StatusTextBlock.Text = $"設定已儲存。啟動模式：{selectedModeLabel}。";
+
+        if (!string.Equals(oldLauncherPath, _settings.LauncherExecutablePath, StringComparison.OrdinalIgnoreCase))
+            await DetectLauncherAsync();
     }
 
-    private void LaunchModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (_isInitializingLaunchMode)
-            return;
+    private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
 
-        if (Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode))
+    private void OtpVisibilityButton_Click(object sender, RoutedEventArgs e)
+    {
+        var show = OtpPanelBorder.Visibility != Visibility.Visible;
+        SetOtpPanelVisibility(show);
+    }
+
+    private void SetOtpPanelVisibility(bool visible)
+    {
+        OtpPanelBorder.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        OtpVisibilityButton.Content = visible ? "隱藏 OTP" : "顯示 OTP";
+    }
+
+    private void RefreshCustomQuickLinks()
+    {
+        _settings.CustomQuickLinks ??= [];
+        CustomQuickLinksItemsControl.ItemsSource = null;
+        CustomQuickLinksItemsControl.ItemsSource = _settings.CustomQuickLinks;
+    }
+
+    private static bool TryGetSafeWebUrl(string? value, out Uri uri)
+    {
+        if (Uri.TryCreate(value, UriKind.Absolute, out var parsed) &&
+            (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps) &&
+            !string.IsNullOrWhiteSpace(parsed.Host) &&
+            string.IsNullOrEmpty(parsed.UserInfo))
         {
-            _settings.LaunchMode = mode;
-            SaveSettings();
-            ResetRestartConfirmation();
-            StatusTextBlock.Text = $"已選擇啟動模式：{mode.ToDisplayName()}。";
+            uri = parsed;
+            return true;
+        }
+
+        uri = null!;
+        return false;
+    }
+
+    private static void OpenExternalUrl(string url)
+    {
+        if (!TryGetSafeWebUrl(url, out var uri))
+            throw new InvalidOperationException("網站網址無效，只允許 http:// 或 https:// 網址。");
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = uri.AbsoluteUri,
+            UseShellExecute = true
+        });
+    }
+
+    private void MogStationButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            OpenExternalUrl("https://www.mogstation.com");
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"無法開啟 Mog Station：{ex.Message}";
+        }
+    }
+
+    private void CrystalStoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // The user uses an EU/UK service account; this opens the GBP Online Store.
+            OpenExternalUrl("https://store.finalfantasyxiv.com/ffxivstore/en-gb/");
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"無法開啟水晶商城：{ex.Message}";
+        }
+    }
+
+    private void CustomQuickLinkButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button button ||
+            button.Tag is not string url ||
+            !TryGetSafeWebUrl(url, out var uri))
+        {
+            MessageBox.Show(this, "這個自訂網站網址無效。請到設定檢查網址。",
+                "無法開啟網站", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            OpenExternalUrl(uri.AbsoluteUri);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"無法開啟網站：{ex.Message}";
+        }
+    }
+
+    private async void OpenXivLauncherButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var candidate = _selectedCandidate;
+            if (candidate is null || !File.Exists(candidate.ExecutablePath))
+            {
+                candidate = await OfferAndInstallXivLauncherAsync(this);
+                if (candidate is null)
+                    return;
+
+                _selectedCandidate = candidate;
+                _settings.LauncherExecutablePath = candidate.ExecutablePath;
+                SaveSettings();
+            }
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = candidate.ExecutablePath,
+                WorkingDirectory = Path.GetDirectoryName(candidate.ExecutablePath) ?? Environment.CurrentDirectory,
+                UseShellExecute = false
+            };
+            startInfo.ArgumentList.Add("--noautologin");
+
+            var launcher = Process.Start(startInfo);
+            if (launcher is null)
+                throw new InvalidOperationException("Windows 無法啟動 XIVLauncher。");
+
+            launcher.Dispose();
+            StatusTextBlock.Text = "已開啟 XIVLauncher（不登入）。";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"無法開啟 XIVLauncher：{ex.Message}";
+            MessageBox.Show(this, ex.Message, "無法開啟 XIVLauncher",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -666,6 +809,7 @@ public partial class MainWindow : Window
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
         OtpSecretPasswordBox.Clear();
+        SetOtpPanelVisibility(false);
         SaveOtpButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
         RefreshOtpPreview();
@@ -755,6 +899,7 @@ public partial class MainWindow : Window
         SaveOtpButton.IsEnabled = false;
         DeleteOtpButton.IsEnabled = false;
         LoginSelectedAccountButton.IsEnabled = false;
+        SetOtpPanelVisibility(false);
         ResetRestartConfirmation();
     }
 
@@ -799,8 +944,7 @@ public partial class MainWindow : Window
             var update = await _updateService.CheckForUpdateAsync();
             if (update.HasUpdate)
             {
-                UpdateButton.Content = $"更新至 v{update.LatestVersion}";
-                StatusTextBlock.Text = $"發現 Enhancer 新版本 v{update.LatestVersion}，可按「更新至 v{update.LatestVersion}」進行更新。";
+                StatusTextBlock.Text = $"發現 Enhancer 新版本 v{update.LatestVersion}，請到「設定」執行檢查更新。";
             }
         }
         catch
@@ -809,11 +953,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    private async Task CheckForUpdatesAsync(Window owner)
     {
-        UpdateButton.IsEnabled = false;
-        var originalContent = UpdateButton.Content?.ToString() ?? "檢查更新";
-
         try
         {
             StatusTextBlock.Text = "正在檢查 Enhancer 更新...";
@@ -822,13 +963,13 @@ public partial class MainWindow : Window
             if (!update.HasUpdate)
             {
                 StatusTextBlock.Text = $"目前已是最新版本（v{update.CurrentVersion}）。";
-                MessageBox.Show(this, $"目前版本 v{update.CurrentVersion} 已是最新版本。",
+                MessageBox.Show(owner, $"目前版本 v{update.CurrentVersion} 已是最新版本。",
                     "檢查更新", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             var answer = MessageBox.Show(
-                this,
+                owner,
                 $"發現新版本 v{update.LatestVersion}。\n\n目前版本：v{update.CurrentVersion}\n最新版本：v{update.LatestVersion}\n\n要立即下載並安裝更新嗎？",
                 "發現新版本",
                 MessageBoxButton.YesNo,
@@ -848,23 +989,9 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = $"更新失敗：{ex.Message}";
-            MessageBox.Show(this, $"更新失敗，原有版本不受影響。\n\n{ex.Message}",
+            MessageBox.Show(owner, $"更新失敗，原有版本不受影響。\n\n{ex.Message}",
                 "更新失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        finally
-        {
-            UpdateButton.IsEnabled = true;
-            UpdateButton.Content = originalContent;
-        }
-    }
-
-    private void OfficialDownloadButton_Click(object sender, RoutedEventArgs e)
-    {
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "https://goatcorp.github.io/",
-            UseShellExecute = true
-        });
     }
 
     private void SaveSettings()
