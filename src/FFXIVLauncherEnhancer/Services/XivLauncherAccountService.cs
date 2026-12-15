@@ -119,4 +119,5 @@ public sealed record XivLauncherAccount(
             ? $"{CharacterName} @ {CharacterWorld}"
             : UserName;
     public string OtpStatus { get; set; } = "尚未檢查 OTP 狀態";
+    public string SessionStatus { get; set; } = "尚未啟動遊戲";
 }
