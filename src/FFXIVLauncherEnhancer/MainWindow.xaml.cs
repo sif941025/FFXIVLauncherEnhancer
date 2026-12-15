@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private XivLauncherAccount? _selectedAccount;
     private bool _isSyncingAccounts;
     private bool _isUpdatingProfileSelection;
+    private bool _isInitializingLaunchMode = true;
     private string? _pendingRestartAccountId;
     private LaunchMode _pendingRestartMode;
     private DateTime _restartConfirmExpiresUtc;
@@ -47,6 +48,8 @@ public partial class MainWindow : Window
         BetaUpdateButton.Visibility = AppBuildChannel.IsBeta ? Visibility.Visible : Visibility.Collapsed;
 
         _settings = _settingsStore.Load();
+        LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
+        _isInitializingLaunchMode = false;
         AccountsListBox.ItemsSource = _accounts;
 
         _settings.CustomQuickLinks ??= [];
@@ -283,7 +286,6 @@ public partial class MainWindow : Window
         var window = new LauncherSettingsWindow(
             _settings.LauncherExecutablePath,
             _settings.CloseLauncherAfterGameExit,
-            _settings.LaunchMode,
             _settings.CustomQuickLinks,
             OfferAndInstallXivLauncherAsync,
             CheckForUpdatesAsync,
@@ -297,16 +299,29 @@ public partial class MainWindow : Window
 
         _settings.LauncherExecutablePath = window.SelectedLauncherPath;
         _settings.CloseLauncherAfterGameExit = window.CloseLauncherAfterGameExit;
-        _settings.LaunchMode = window.SelectedLaunchMode;
         _settings.CustomQuickLinks = window.CustomQuickLinks.Select(x => x.Clone()).ToList();
         SaveSettings();
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
 
-        var selectedModeLabel = _settings.LaunchMode.ToDisplayName();
-        StatusTextBlock.Text = $"設定已儲存。啟動模式：{selectedModeLabel}。";
+        StatusTextBlock.Text = "設定已儲存。";
 
         await DetectLauncherAsync();
+    }
+
+    private void LaunchModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingLaunchMode ||
+            !Enum.TryParse<LaunchMode>(LaunchModeComboBox.SelectedValue?.ToString(), out var mode))
+            return;
+
+        if (_settings.LaunchMode == mode)
+            return;
+
+        _settings.LaunchMode = mode;
+        SaveSettings();
+        ResetRestartConfirmation();
+        StatusTextBlock.Text = "已更新遊戲啟動模式：" + mode.ToDisplayName() + "。";
     }
 
     private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
