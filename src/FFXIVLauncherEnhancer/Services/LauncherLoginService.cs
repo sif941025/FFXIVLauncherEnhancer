@@ -42,7 +42,7 @@ public sealed class LauncherLoginService
     public Process StartSelectedAccount(string executablePath, XivLauncherAccount account)
     {
         if (!File.Exists(executablePath))
-            throw new FileNotFoundException("找不到 XIVLauncher.exe。", executablePath);
+            throw new FileNotFoundException("XIVLauncher.exe could not be found.", executablePath);
 
         var workingDirectory = Path.GetDirectoryName(executablePath)
             ?? Environment.CurrentDirectory;
@@ -65,7 +65,7 @@ public sealed class LauncherLoginService
 
         var process = Process.Start(startInfo);
         return process
-            ?? throw new InvalidOperationException("Windows 無法啟動 XIVLauncher。");
+            ?? throw new InvalidOperationException("Windows could not start XIVLauncher.");
     }
 
     public async Task<bool> SendOtpWhenPromptIsReadyAsync(
@@ -95,11 +95,11 @@ public sealed class LauncherLoginService
                     if (document.RootElement.TryGetProperty("app", out var appName) &&
                         string.Equals(appName.GetString(), "XIVLauncher", StringComparison.Ordinal))
                     {
-                        status?.Report("XIVLauncher 已接收 OTP 驗證碼。");
+                        status?.Report("XIVLauncher received the OTP code.");
                         return true;
                     }
 
-                    lastError = new InvalidDataException("127.0.0.1:4646 並非 XIVLauncher OTP 服務。");
+                    lastError = new InvalidDataException("127.0.0.1:4646  is not the XIVLauncher OTP service.");
                 }
                 else
                 {
@@ -114,13 +114,13 @@ public sealed class LauncherLoginService
                 lastError = ex;
             }
 
-            status?.Report("等待 XIVLauncher 顯示 OTP 輸入視窗...");
+            status?.Report("Waiting for the XIVLauncher OTP prompt...");
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
         }
 
         status?.Report(lastError is null
-            ? "等待 OTP 輸入視窗逾時。"
-            : $"無法連線至 XIVLauncher OTP 介面：{lastError.Message}");
+            ? "Timed out while waiting for the OTP prompt."
+            : $"Unable to connect to the XIVLauncher OTP interface: {lastError.Message}");
         return false;
     }
 }
