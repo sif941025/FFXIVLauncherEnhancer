@@ -17,7 +17,7 @@ Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另外�
 - 自動讀取 XIVLauncher 已保存的帳號清單。
 - 選擇帳號後，透過 XIVLauncher 原生 `--account` 啟動指定帳號。
 - 有保存密碼時，透過原生 `--autologin` 啟動自動登入。
-- Enhancer 會使用 Windows UI Automation，針對這次啟動的 XIVLauncher 視窗按下登入，不會只停留在帳號選取畫面。
+- Enhancer 會先等待 XIVLauncher 的原生更新檢查視窗（XIVLauncher Update）完成，再等待真正的登入視窗及帳密控制項出現，才自動提交登入。
 - 如果帳號未保存密碼，會開啟指定帳號供使用者手動輸入密碼；Enhancer 不會保存或讀取密碼。
 - OTP 視窗也會以該次啟動器的程序識別碼定位，將對應帳號的 TOTP 填入正確視窗，避免多開時送錯帳號。
 
