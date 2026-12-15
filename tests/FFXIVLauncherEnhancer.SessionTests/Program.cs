@@ -52,6 +52,9 @@ Console.WriteLine($"{cases.Length - failures}/{cases.Length} process identity te
 var profileFailures = RunDalamudProfileTests();
 failures += profileFailures;
 
+var quickLinkFailures = RunQuickLinkPreferenceTests();
+failures += quickLinkFailures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
@@ -237,3 +240,45 @@ static int RunDalamudProfileTests()
     Console.WriteLine($"{26 - failures}/{26} profile tests passed.");
     return failures;
 }
+
+static int RunQuickLinkPreferenceTests()
+{
+    var failures = 0;
+    var links = QuickLinkSetting.CreateBuiltInDefaults();
+    var settings = new AppSettings();
+
+    Check("Huiji Wiki is included in recommended built-in shortcuts",
+        links.Any(x => x.Id == "huijiwiki" &&
+                       x.Name == "灰機 Wiki" &&
+                       x.DefaultUrl == "https://ff14.huijiwiki.com/wiki/首页"));
+    Check("FFLogs is included in recommended built-in shortcuts",
+        links.Any(x => x.Id == "fflogs" &&
+                       x.Name == "FFLogs" &&
+                       x.DefaultUrl == "https://www.fflogs.com/"));
+    Check("automatic update notifications are enabled by default",
+        settings.AutoCheckForUpdates);
+    Check("no update version is skipped by default",
+        settings.SkippedUpdateVersion is null);
+
+    settings.AutoCheckForUpdates = false;
+    settings.SkippedUpdateVersion = "0.1.26";
+    var serialized = System.Text.Json.JsonSerializer.Serialize(settings);
+    var restored = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(serialized);
+
+    Check("automatic update preference persists through settings serialization",
+        restored?.AutoCheckForUpdates == false);
+    Check("skipped version persists through settings serialization",
+        restored?.SkippedUpdateVersion == "0.1.26");
+
+    Console.WriteLine();
+    Console.WriteLine($"{6 - failures}/{6} shortcut/update preference tests passed.");
+    return failures;
+
+    void Check(string name, bool passed)
+    {
+        Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+        if (!passed)
+            failures++;
+    }
+}
+
