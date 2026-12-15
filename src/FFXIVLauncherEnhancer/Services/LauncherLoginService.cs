@@ -47,19 +47,22 @@ public sealed class LauncherLoginService
         var workingDirectory = Path.GetDirectoryName(executablePath)
             ?? Environment.CurrentDirectory;
 
-        // Launch the executable directly (not through ShellExecute) so the
-        // command-line switches are passed to this exact process instance.
+        // Use ArgumentList so Windows receives each switch as a distinct argument.
+        // Avoid manual quote escaping: malformed quoting caused the previous build to fail.
         var startInfo = new ProcessStartInfo
         {
             FileName = executablePath,
             WorkingDirectory = workingDirectory,
             UseShellExecute = false,
-            CreateNoWindow = false,
-            Arguments = $"--account=\\"{account.Id}\\" " +
-                        (account.SavePassword ? "--autologin" : "--noautologin")
+            CreateNoWindow = false
         };
 
-        return Process.Start(startInfo)
+        startInfo.ArgumentList.Add("--account");
+        startInfo.ArgumentList.Add(account.Id);
+        startInfo.ArgumentList.Add(account.SavePassword ? "--autologin" : "--noautologin");
+
+        var process = Process.Start(startInfo);
+        return process
             ?? throw new InvalidOperationException("Windows 無法啟動 XIVLauncher。");
     }
 
