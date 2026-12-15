@@ -168,10 +168,10 @@
         <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,18">
             <StackPanel DockPanel.Dock="Left">
                 <TextBlock Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                <TextBlock Text="XIVLauncher 的伴隨式增強工具" Margin="0,6,0,0" FontSize="14" Foreground="#9CA3AF"/>
+                <TextBlock Text="A companion utility for XIVLauncher" Margin="0,6,0,0" FontSize="14" Foreground="#9CA3AF"/>
             </StackPanel>
-            <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="設定" Click="SettingsButton_Click" Margin="0" Padding="16,9" VerticalAlignment="Center"/>
-            <Button x:Name="BetaUpdateButton" DockPanel.Dock="Right" Content="更新測試版" Click="BetaUpdateButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center" Background="#5140A5" BorderBrush="#8069E8" Visibility="Collapsed"/>
+            <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Settings" Click="SettingsButton_Click" Margin="0" Padding="16,9" VerticalAlignment="Center"/>
+            <Button x:Name="BetaUpdateButton" DockPanel.Dock="Right" Content="Update Beta" Click="BetaUpdateButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center" Background="#5140A5" BorderBrush="#8069E8" Visibility="Collapsed"/>
         </DockPanel>
 
         <Grid Grid.Row="1">
@@ -180,7 +180,7 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" Margin="0,0,0,14">
-                <TextBlock Text="XIVLauncher 帳號" FontSize="16" FontWeight="SemiBold" Foreground="#E5E7EB" VerticalAlignment="Center"/>
+                <TextBlock Text="XIVLauncher Accounts" FontSize="16" FontWeight="SemiBold" Foreground="#E5E7EB" VerticalAlignment="Center"/>
             </DockPanel>
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
@@ -194,7 +194,7 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock x:Name="AccountCountTextBlock" Text="尚未同步" Foreground="#9CA3AF" FontSize="12" Margin="4,2,4,8"/>
+                        <TextBlock x:Name="AccountCountTextBlock" Text="Not synced yet" Foreground="#9CA3AF" FontSize="12" Margin="4,2,4,8"/>
                         <ListBox x:Name="AccountsListBox" Grid.Row="1" Background="Transparent" BorderThickness="0"
                                  Foreground="#F3F4F6" SelectionChanged="AccountsListBox_SelectionChanged"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -211,20 +211,20 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock x:Name="AccountEmptyTextBlock" Grid.Row="2" Text="請先在 XIVLauncher 新增帳號。" Foreground="#8994A6" FontSize="12" TextWrapping="Wrap" Margin="4,8,4,2"/>
+                        <TextBlock x:Name="AccountEmptyTextBlock" Grid.Row="2" Text="Add an account in XIVLauncher first." Foreground="#8994A6" FontSize="12" TextWrapping="Wrap" Margin="4,8,4,2"/>
                     </Grid>
                 </Border>
 
                 <Border Grid.Column="1" Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="14">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <TextBlock Text="帳號資訊與 OTP" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                            <TextBlock x:Name="SelectedAccountTextBlock" Text="請先選擇左側帳號" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <TextBlock Text="Account & OTP" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="SelectedAccountTextBlock" Text="Select an account on the left" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <TextBlock x:Name="GameSessionTextBlock"
-                                       Text="尚未追蹤此帳號啟動的遊戲程序。"
+                                       Text="No game process tracked for this account."
                                        Foreground="#A9B8D0" FontSize="13" FontWeight="SemiBold"
                                        TextWrapping="Wrap" Margin="0,0,0,16"/>
-                            <TextBlock Text="Dalamud 插件設定檔" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
+                            <TextBlock Text="Dalamud 插件Settings檔" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -241,21 +241,21 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <Button Grid.Column="1" Content="管理..." Click="ManageDalamudProfilesButton_Click"
+                                <Button Grid.Column="1" Content="Manage..." Click="ManageDalamudProfilesButton_Click"
                                         Margin="8,0,0,0" Padding="12,7"/>
                             </Grid>
                             <TextBlock x:Name="DalamudProfileHintTextBlock"
-                                       Text="共用設定會沿用 XIVLauncher 目前的插件與設定。"
+                                       Text="共用Settings會沿用 XIVLauncher 目前的插件與Settings。"
                                        Foreground="#8994A6" FontSize="10" TextWrapping="Wrap"
                                        Margin="0,0,0,12"/>
-                            <Button x:Name="OtpVisibilityButton" Content="顯示 OTP" Click="OtpVisibilityButton_Click"
+                            <Button x:Name="OtpVisibilityButton" Content="Show OTP" Click="OtpVisibilityButton_Click"
                                     HorizontalAlignment="Stretch" Margin="0,0,0,10" Padding="12,9"
                                     Background="#252D3C" BorderBrush="#5140A5"/>
                             <StackPanel x:Name="OtpSettingsPanel" Visibility="Collapsed">
                             <Border x:Name="OtpPanelBorder" Background="#111722" BorderBrush="#5140A5"
                                     BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12">
                                 <StackPanel>
-                                    <TextBlock Text="一次性驗證碼" Foreground="#AAB4C4" FontSize="12" FontWeight="SemiBold"/>
+                                    <TextBlock Text="One-Time Password" Foreground="#AAB4C4" FontSize="12" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="36" FontWeight="Bold" Margin="0,5,0,2" HorizontalAlignment="Center"/>
                                     <ProgressBar x:Name="OtpCountdownProgressBar" Minimum="0" Maximum="30" Value="0" Height="5" Margin="0,3,0,7" Foreground="#8069E8" Background="#30394A"/>
                                     <Grid>
@@ -263,13 +263,13 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="OtpCountdownTextBlock" Text="可保存密鑰自動產生，或登入時手動輸入" Foreground="#AAB4C4" FontSize="11" VerticalAlignment="Center"/>
-                                        <Button x:Name="CopyOtpButton" Grid.Column="1" Content="複製驗證碼" Click="CopyOtpButton_Click" IsEnabled="False" Margin="8,0,0,0" Padding="10,5"/>
+                                        <TextBlock x:Name="OtpCountdownTextBlock" Text="Generated from the saved secret, or enter manually at login" Foreground="#AAB4C4" FontSize="11" VerticalAlignment="Center"/>
+                                        <Button x:Name="CopyOtpButton" Grid.Column="1" Content="Copy Code" Click="CopyOtpButton_Click" IsEnabled="False" Margin="8,0,0,0" Padding="10,5"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>
                             <Button x:Name="AddOtpAccountButton"
-                                    Content="＋ 新增帳號資訊"
+                                    Content="＋ Add Account Info"
                                     Click="AddOtpAccountButton_Click"
                                     HorizontalAlignment="Stretch"
                                     Height="42"
@@ -277,7 +277,7 @@
                                     Background="#5140A5"
                                     BorderBrush="#8069E8"
                                     IsEnabled="False"/>
-                            <TextBlock Text="為目前選取的 XIVLauncher 帳號新增或更新 OTP Secret Key。資料會安全儲存在 Windows Credential Manager，不會修改 XIVLauncher 的登入資料。"
+                            <TextBlock Text="為目前選取的 XIVLauncher Accounts新增或Updates OTP Secret Key。資料會安全儲存在 Windows Credential Manager，不會修改 XIVLauncher 的登入資料。"
                                        Foreground="#8994A6"
                                        FontSize="11"
                                        TextWrapping="Wrap"
@@ -288,17 +288,17 @@
                                     CornerRadius="8"
                                     Padding="11">
                                 <StackPanel>
-                                    <TextBlock Text="已保存的帳號資訊"
+                                    <TextBlock Text="Saved Account Info"
                                                Foreground="#F0C2CC"
                                                FontSize="12"
                                                FontWeight="SemiBold"/>
-                                    <TextBlock Text="刪除目前帳號的 OTP 密鑰時，必須按住 Ctrl + Shift 再點擊下方按鈕，避免誤觸。"
+                                    <TextBlock Text="To delete this account's OTP secret, hold Ctrl + Shift while clicking the button below."
                                                Foreground="#A997A1"
                                                FontSize="11"
                                                TextWrapping="Wrap"
                                                Margin="0,5,0,10"/>
                                     <Button x:Name="DeleteOtpButton"
-                                            Content="刪除目前帳號資訊（Ctrl + Shift）"
+                                            Content="Delete Account Info (Ctrl + Shift)"
                                             Click="DeleteOtpButton_Click"
                                             IsEnabled="False"
                                             HorizontalAlignment="Stretch"
@@ -322,7 +322,7 @@
                         <ColumnDefinition Width="2.2*"/>
                         <ColumnDefinition Width="1.2*"/>
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="LoginSelectedAccountButton" Grid.Column="0" Content="啟動遊戲"
+                    <Button x:Name="LoginSelectedAccountButton" Grid.Column="0" Content="Launch Game"
                             FontSize="20" FontWeight="SemiBold" Height="64" Margin="0,0,10,0"
                             Background="#7256D8" BorderBrush="#8069E8"
                             Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
@@ -330,10 +330,10 @@
                               Style="{StaticResource LaunchModeComboBoxStyle}"
                               SelectedValuePath="Tag"
                               SelectionChanged="LaunchModeComboBox_SelectionChanged"
-                              ToolTip="選擇本次遊戲啟動模式">
-                        <ComboBoxItem Content="一般模式" Tag="Normal"/>
-                        <ComboBoxItem Content="停用 Dalamud" Tag="WithoutDalamud"/>
-                        <ComboBoxItem Content="停用所有外掛" Tag="WithoutAllPlugins"/>
+                              ToolTip="Select the launch mode for this session">
+                        <ComboBoxItem Content="Normal" Tag="Normal"/>
+                        <ComboBoxItem Content="Disable Dalamud" Tag="WithoutDalamud"/>
+                        <ComboBoxItem Content="Disable All Plugins" Tag="WithoutAllPlugins"/>
                     </ComboBox>
                 </Grid>
                 <TextBlock x:Name="RestartPromptTextBlock" Visibility="Collapsed"
@@ -358,7 +358,7 @@
                         FontSize="21" FontWeight="SemiBold" Padding="0" Margin="0,0,0,8"
                         VerticalAlignment="Center"
                         Background="Transparent" BorderBrush="#8069E8" BorderThickness="1"
-                        Click="AddQuickLinkButton_Click" ToolTip="新增自訂網站"/>
+                        Click="AddQuickLinkButton_Click" ToolTip="Add Shortcut"/>
                 </WrapPanel>
             </StackPanel>
         </Border>
