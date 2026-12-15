@@ -87,7 +87,7 @@ public sealed class LauncherLoginService
                     $"XIVLauncher OTP listener returned HTTP {(int)response.StatusCode}.");
             }
             catch (Exception ex) when (
-                ex is HttpRequestException or TaskCanceledException &&
+                (ex is HttpRequestException or TaskCanceledException) &&
                 !cancellationToken.IsCancellationRequested)
             {
                 lastError = ex;
