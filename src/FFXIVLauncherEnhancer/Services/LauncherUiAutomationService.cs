@@ -1,17 +1,18 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Automation;
 
 namespace FFXIVLauncherEnhancer.Services;
 
 /// <summary>
-/// Controls only the exact XIVLauncher process started by this login request.
-/// This safely handles multiple launcher windows without using XL's shared localhost OTP port.
+/// Fully automates the login controls of the exact XIVLauncher process started
+/// by Enhancer. Window/process scoping prevents cross-account clicks during multi-open.
 /// </summary>
 public sealed class LauncherUiAutomationService
 {
-    private const int LoginWindowTimeoutSeconds = 45;
-    private const int OtpDialogTimeoutSeconds = 25;
+    private const int LoginWindowTimeoutSeconds = 60;
+    private const int OtpDialogTimeoutSeconds = 45;
 
     public async Task<LoginAutomationResult> ClickLoginAndHandleOtpAsync(
         Process launchedProcess,
@@ -20,25 +21,26 @@ public sealed class LauncherUiAutomationService
         CancellationToken cancellationToken = default)
     {
         var processId = launchedProcess.Id;
+        status?.Report("等待這次啟動的 XIVLauncher 視窗...");
+
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), cancellationToken);
 
         if (mainWindow == IntPtr.Zero)
         {
-            return new LoginAutomationResult(
-                false, false, true,
-                "新啟動的 XIVLauncher 沒有建立獨立視窗。可能是啟動器把第二次啟動要求轉交給既有視窗；為避免操作錯誤帳號，Enhancer 沒有代替你按登入。");
+            return new LoginAutomationResult(false, false, true,
+                "沒有找到這次啟動程序所屬的獨立 XIVLauncher 視窗。為避免誤操作既有帳號，已停止自動登入。");
         }
 
-        // --autologin may already have opened the OTP dialog before we inspect
-        // the main window. Check this process first to avoid clicking twice.
+        // --autologin can start the native login flow immediately. Check for an
+        // OTP dialog before trying to click the main login button.
         if (!string.IsNullOrWhiteSpace(otpSecret))
         {
-            var existingOtpWindow = FindOtpWindow(processId);
-            if (existingOtpWindow != IntPtr.Zero)
+            var preOpenedOtp = FindOtpWindow(processId);
+            if (preOpenedOtp != IntPtr.Zero)
             {
-                status?.Report("偵測到這個 XIVLauncher 視窗已進入 OTP 驗證，正在填入驗證碼...");
-                return await FillOtpAsync(existingOtpWindow, otpSecret, cancellationToken);
+                status?.Report("XIVLauncher 已進入 OTP 驗證，正在自動填入...");
+                return await FillOtpAsync(preOpenedOtp, otpSecret, cancellationToken);
             }
         }
 
@@ -50,56 +52,245 @@ public sealed class LauncherUiAutomationService
         catch (Exception ex)
         {
             return new LoginAutomationResult(false, false, true,
-                $"無法檢查新啟動器視窗：{ex.Message}");
+                $"無法讀取 XIVLauncher 視窗控制項：{ex.Message}");
         }
 
+        status?.Report("正在辨識 XIVLauncher 的登入按鈕...");
         var loginButton = FindLoginButton(root);
-        var loginButtonClicked = false;
 
-        if (loginButton is not null && loginButton.Current.IsEnabled)
+        if (loginButton is null)
         {
-            status?.Report("已確認指定帳號與登入視窗，正在自動按下登入...");
-            try
-            {
-                ((InvokePattern)loginButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                loginButtonClicked = true;
-            }
-            catch (Exception ex)
-            {
-                return new LoginAutomationResult(false, false, true,
-                    $"已找到登入按鈕，但 Windows 無法觸發它：{ex.Message}");
-            }
+            var diagnostic = GetButtonDiagnostics(root);
+            return new LoginAutomationResult(false, false, true,
+                $"找不到可安全確認的登入按鈕，因此沒有代替你點擊。UI Automation 讀到的按鈕：{diagnostic}");
         }
-        else
+
+        status?.Report("已定位登入按鈕，正在自動提交登入...");
+        var clicked = InvokeOrClick(loginButton, mainWindow);
+        if (!clicked)
         {
-            // With --autologin, XL can already be processing the login while
-            // the main window is disabled or its login button is unavailable.
-            status?.Report("登入按鈕目前不可用，正在確認 XIVLauncher 是否已自行開始登入...");
+            return new LoginAutomationResult(false, false, true,
+                "已定位登入按鈕，但 Windows 無法觸發它。請確認 Enhancer 與 XIVLauncher 的權限等級相同，然後重試。");
         }
 
         if (string.IsNullOrWhiteSpace(otpSecret))
         {
-            return loginButtonClicked
-                ? new LoginAutomationResult(true, false, false, "已自動按下 XIVLauncher 登入。")
-                : new LoginAutomationResult(true, false, false,
-                    "XIVLauncher 沒有顯示可按的登入按鈕；可能已由原生自動登入參數開始處理。請確認啟動器是否正在登入。");
+            return new LoginAutomationResult(true, false, false,
+                "已自動按下登入，正在由 XIVLauncher 繼續登入遊戲。");
         }
 
-        status?.Report("正在等待這個啟動器自己的 OTP 對話框...");
+        status?.Report("登入已提交，等待這個帳號的 OTP 對話框...");
         var otpWindow = await WaitForOtpWindowAsync(
             processId, TimeSpan.FromSeconds(OtpDialogTimeoutSeconds), cancellationToken);
 
-        if (otpWindow != IntPtr.Zero)
-            return await FillOtpAsync(otpWindow, otpSecret, cancellationToken);
-
-        if (!loginButtonClicked)
+        if (otpWindow == IntPtr.Zero)
         {
-            return new LoginAutomationResult(true, false, false,
-                "XIVLauncher 沒有顯示可按的登入按鈕，也沒有出現 OTP 視窗。它可能已自行開始登入或 UID Cache 已略過 OTP；請查看啟動器目前狀態。");
+            return new LoginAutomationResult(true, false, true,
+                "已自動按下登入，但沒有出現 OTP 對話框。可能是 UID Cache 略過驗證，或 XIVLauncher 正在處理登入；請確認啟動器畫面。");
         }
 
-        return new LoginAutomationResult(true, false, true,
-            "已自動按下登入，但在等待時間內沒有出現 OTP 視窗。可能是 UID Cache 略過驗證，也可能登入流程尚未到達 OTP 步驟。請確認 XIVLauncher 畫面。");
+        status?.Report("已找到 OTP 對話框，正在填入驗證碼...");
+        return await FillOtpAsync(otpWindow, otpSecret, cancellationToken);
+    }
+
+    private static AutomationElement? FindLoginButton(AutomationElement root)
+    {
+        var buttons = root.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+
+        // First pass: exact localized button names.
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            var button = buttons[i];
+            if (!IsUsable(button))
+                continue;
+
+            var name = GetAccessibleName(button);
+            if (IsLoginLabel(name))
+                return button;
+        }
+
+        // Second pass: some WPF/MaterialDesign templates expose the visual
+        // label as a child Text element rather than as the Button's own Name.
+        var textElements = root.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
+        for (var i = 0; i < textElements.Count; i++)
+        {
+            var label = textElements[i];
+            if (!IsLoginLabel(label.Current.Name ?? string.Empty))
+                continue;
+
+            var parent = TreeWalker.ControlViewWalker.GetParent(label);
+            while (parent is not null && parent != AutomationElement.RootElement)
+            {
+                if (parent.Current.ControlType == ControlType.Button && IsUsable(parent))
+                    return parent;
+                parent = TreeWalker.ControlViewWalker.GetParent(parent);
+            }
+        }
+
+        // Third pass: geometry fallback. XIVLauncher's login button is directly
+        // below the username/password controls in the right-hand credentials card.
+        // Choose the nearest suitably sized button below those fields, not the
+        // small adjacent dropdown/social buttons.
+        var rootRect = root.Current.BoundingRectangle;
+        if (rootRect.IsEmpty || rootRect.Width <= 0 || rootRect.Height <= 0)
+            return null;
+
+        var edits = root.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+        var credentialBottom = double.NaN;
+        var credentialLeft = double.NaN;
+        var credentialRight = double.NaN;
+
+        for (var i = 0; i < edits.Count; i++)
+        {
+            var rect = edits[i].Current.BoundingRectangle;
+            if (rect.IsEmpty || rect.Width <= 0 || rect.Height <= 0)
+                continue;
+
+            if (double.IsNaN(credentialBottom) || rect.Bottom > credentialBottom)
+            {
+                credentialBottom = rect.Bottom;
+                credentialLeft = rect.Left;
+                credentialRight = rect.Right;
+            }
+        }
+
+        AutomationElement? best = null;
+        var bestScore = double.MaxValue;
+
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            var button = buttons[i];
+            if (!IsUsable(button))
+                continue;
+
+            var rect = button.Current.BoundingRectangle;
+            if (rect.IsEmpty || rect.Width < 48 || rect.Width > 170 ||
+                rect.Height < 16 || rect.Height > 64)
+                continue;
+
+            var centerX = rect.Left + rect.Width / 2;
+            var relativeX = (centerX - rootRect.Left) / rootRect.Width;
+            var relativeY = (rect.Top - rootRect.Top) / rootRect.Height;
+
+            if (relativeX < 0.60 || relativeX > 0.90)
+                continue;
+
+            double verticalGap;
+            if (!double.IsNaN(credentialBottom))
+            {
+                verticalGap = rect.Top - credentialBottom;
+                if (verticalGap < -4 || verticalGap > 130)
+                    continue;
+
+                // Keep the button aligned with the username/password card.
+                if (rect.Right < credentialLeft - 15 || rect.Left > credentialRight + 130)
+                    continue;
+            }
+            else
+            {
+                if (relativeY < 0.35 || relativeY > 0.78)
+                    continue;
+                verticalGap = relativeY * 100;
+            }
+
+            var score = Math.Abs(verticalGap) + Math.Abs(relativeX - 0.74) * 35;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = button;
+            }
+        }
+
+        return best;
+    }
+
+    private static bool IsUsable(AutomationElement element)
+    {
+        try
+        {
+            return element.Current.IsEnabled &&
+                   !element.Current.IsOffscreen &&
+                   element.Current.BoundingRectangle is { IsEmpty: false };
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string GetAccessibleName(AutomationElement element)
+    {
+        try
+        {
+            var name = element.Current.Name ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(name))
+                return name;
+
+            if (element.TryGetCurrentPattern(LegacyIAccessiblePattern.Pattern, out var pattern))
+                return ((LegacyIAccessiblePattern)pattern).Current.Name ?? string.Empty;
+        }
+        catch
+        {
+            // The element may disappear while the UI is changing.
+        }
+
+        return string.Empty;
+    }
+
+    private static bool IsLoginLabel(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var normalized = value.Trim();
+        return normalized.Contains("登入", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("登錄", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("登录", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Equals("Login", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Equals("Log in", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Equals("Sign in", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("ログイン", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("로그인", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("Anmelden", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("Connexion", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("Iniciar sesión", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool InvokeOrClick(AutomationElement button, IntPtr ownerWindow)
+    {
+        try
+        {
+            if (button.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke))
+            {
+                ((InvokePattern)invoke).Invoke();
+                return true;
+            }
+
+            if (button.TryGetCurrentPattern(LegacyIAccessiblePattern.Pattern, out var legacy))
+            {
+                ((LegacyIAccessiblePattern)legacy).DoDefaultAction();
+                return true;
+            }
+
+            // Last resort: click the center of the identified button rectangle.
+            var rect = button.Current.BoundingRectangle;
+            if (rect.IsEmpty || rect.Width <= 0 || rect.Height <= 0)
+                return false;
+
+            SetForegroundWindow(ownerWindow);
+            Thread.Sleep(180);
+            SetCursorPos((int)(rect.Left + rect.Width / 2), (int)(rect.Top + rect.Height / 2));
+            mouse_event(MouseLeftDown, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(MouseLeftUp, 0, 0, 0, UIntPtr.Zero);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static async Task<LoginAutomationResult> FillOtpAsync(
@@ -116,7 +307,6 @@ public sealed class LauncherUiAutomationService
             var valuePattern = (ValuePattern)otpTextBox.GetCurrentPattern(ValuePattern.Pattern);
             var code = TotpGenerator.Generate(secret);
 
-            // Avoid submitting a code that is about to expire.
             var remaining = 30 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30);
             if (remaining <= 3)
             {
@@ -127,25 +317,77 @@ public sealed class LauncherUiAutomationService
             valuePattern.SetValue(code);
 
             var okButton = FindOtpConfirmButton(otpRoot);
-            if (okButton is not null)
+            if (okButton is not null && InvokeOrClick(okButton, otpWindow))
             {
-                ((InvokePattern)okButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-            }
-            else
-            {
-                // Fallback is restricted to the OTP dialog owned by the launched process.
-                SetForegroundWindow(otpWindow);
-                otpTextBox.SetFocus();
-                SendEnterKey();
+                return new LoginAutomationResult(true, true, false,
+                    "已自動填入並提交 OTP，XIVLauncher 正在登入遊戲。");
             }
 
+            SetForegroundWindow(otpWindow);
+            otpTextBox.SetFocus();
+            SendEnterKey();
             return new LoginAutomationResult(true, true, false,
-                "已將此帳號的 OTP 填入並提交至對應的 XIVLauncher 視窗。");
+                "已自動填入 OTP 並送出確認鍵，XIVLauncher 正在登入遊戲。");
         }
         catch (Exception ex)
         {
             return new LoginAutomationResult(true, false, true,
-                $"登入流程已開始，但自動填入 OTP 失敗：{ex.Message}");
+                $"登入已提交，但自動填入 OTP 失敗：{ex.Message}");
+        }
+    }
+
+    private static AutomationElement? FindOtpTextBox(AutomationElement root)
+    {
+        var byId = root.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, "OtpTextBox"));
+        if (byId is not null)
+            return byId;
+
+        return root.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+    }
+
+    private static AutomationElement? FindOtpConfirmButton(AutomationElement root)
+    {
+        var buttons = root.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            var name = GetAccessibleName(buttons[i]);
+            if (name.Equals("OK", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("確定", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("確認", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("确定", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("提交", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("OK", StringComparison.OrdinalIgnoreCase))
+                return buttons[i];
+        }
+
+        return null;
+    }
+
+    private static string GetButtonDiagnostics(AutomationElement root)
+    {
+        try
+        {
+            var buttons = root.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+            var descriptions = new List<string>();
+
+            for (var i = 0; i < buttons.Count && descriptions.Count < 16; i++)
+            {
+                var button = buttons[i];
+                var name = GetAccessibleName(button);
+                var rect = button.Current.BoundingRectangle;
+                descriptions.Add($"{(string.IsNullOrWhiteSpace(name) ? "(無名稱)" : name)} [{rect.Left:0},{rect.Top:0},{rect.Width:0}x{rect.Height:0}]");
+            }
+
+            return descriptions.Count == 0 ? "沒有可存取的按鈕" : string.Join("；", descriptions);
+        }
+        catch (Exception ex)
+        {
+            return $"讀取按鈕資訊失敗：{ex.Message}";
         }
     }
 
@@ -162,13 +404,22 @@ public sealed class LauncherUiAutomationService
                 if (process.HasExited)
                     return IntPtr.Zero;
 
-                var handle = process.MainWindowHandle;
-                if (handle != IntPtr.Zero && IsWindowVisible(handle))
-                    return handle;
+                var main = process.MainWindowHandle;
+                if (main != IntPtr.Zero && IsWindowVisible(main))
+                    return main;
+
+                var windows = GetTopLevelWindows(process.Id);
+                if (windows.Count > 0)
+                    return windows
+                        .Select(handle => (Handle: handle, Rect: GetWindowBounds(handle)))
+                        .Where(item => !item.Rect.IsEmpty && item.Rect.Width > 300 && item.Rect.Height > 200)
+                        .OrderByDescending(item => item.Rect.Width * item.Rect.Height)
+                        .Select(item => item.Handle)
+                        .FirstOrDefault();
             }
             catch
             {
-                return IntPtr.Zero;
+                // Keep waiting while the launcher process initializes.
             }
 
             await Task.Delay(250, cancellationToken);
@@ -220,55 +471,6 @@ public sealed class LauncherUiAutomationService
         title.Contains("一次性", StringComparison.OrdinalIgnoreCase) ||
         title.Contains("驗證碼", StringComparison.OrdinalIgnoreCase);
 
-    private static AutomationElement? FindLoginButton(AutomationElement root)
-    {
-        var buttons = root.FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
-
-        for (var i = 0; i < buttons.Count; i++)
-        {
-            var button = buttons[i];
-            var name = button.Current.Name ?? string.Empty;
-            if (name.Contains("登入", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("登錄", StringComparison.OrdinalIgnoreCase) ||
-                name.Equals("Login", StringComparison.OrdinalIgnoreCase) ||
-                name.Equals("Log in", StringComparison.OrdinalIgnoreCase))
-                return button;
-        }
-
-        return null;
-    }
-
-    private static AutomationElement? FindOtpTextBox(AutomationElement root)
-    {
-        var byId = root.FindFirst(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.AutomationIdProperty, "OtpTextBox"));
-        if (byId is not null)
-            return byId;
-
-        return root.FindFirst(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
-    }
-
-    private static AutomationElement? FindOtpConfirmButton(AutomationElement root)
-    {
-        var buttons = root.FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
-
-        for (var i = 0; i < buttons.Count; i++)
-        {
-            var name = buttons[i].Current.Name ?? string.Empty;
-            if (name.Equals("OK", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("確定", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("確認", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("确定", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("提交", StringComparison.OrdinalIgnoreCase))
-                return buttons[i];
-        }
-
-        return null;
-    }
-
     private static IReadOnlyList<IntPtr> GetTopLevelWindows(int processId)
     {
         var handles = new List<IntPtr>();
@@ -282,13 +484,32 @@ public sealed class LauncherUiAutomationService
         return handles;
     }
 
+    private static Rect GetWindowBounds(IntPtr handle)
+    {
+        return GetWindowRect(handle, out var rect)
+            ? new Rect(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top)
+            : Rect.Empty;
+    }
+
     private static void SendEnterKey()
     {
         keybd_event(0x0D, 0, 0, UIntPtr.Zero);
         keybd_event(0x0D, 0, 2, UIntPtr.Zero);
     }
 
+    private const uint MouseLeftDown = 0x0002;
+    private const uint MouseLeftUp = 0x0004;
+
     private delegate bool EnumWindowsCallback(IntPtr handle, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 
     [DllImport("user32.dll")]
     private static extern bool EnumWindows(EnumWindowsCallback callback, IntPtr lParam);
@@ -300,7 +521,16 @@ public sealed class LauncherUiAutomationService
     private static extern bool IsWindowVisible(IntPtr handle);
 
     [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr handle, out NativeRect rect);
+
+    [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr handle);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
