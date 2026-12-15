@@ -456,8 +456,8 @@ public sealed record AppDataBackupInfo(
     int FileCount,
     long ArchiveSizeBytes)
 {
-    public string ToDisplayString(string? language = null) =>
-        LocalizationService.Normalize(language) == LocalizationService.TraditionalChinese
+    public string ToDisplayString(bool traditionalChinese = false) =>
+        traditionalChinese
             ? $"備份版本 v{SourceVersion} · {CreatedUtc.ToLocalTime():yyyy/MM/dd HH:mm} · {FileCount:N0} files"
             : $"Backup version v{SourceVersion} · {CreatedUtc.ToLocalTime():yyyy/MM/dd HH:mm} · {FileCount:N0} files";
 }
