@@ -1,44 +1,33 @@
 # FFXIV Launcher Enhancer
 
-XIVLauncher 的 Windows 伴隨式增強工具。Enhancer 不取代 XIVLauncher；遊戲更新、登入驗證與遊戲啟動仍由原版 XIVLauncher 負責。
+讓 XIVLauncher 的使用流程更方便的 Windows 輔助工具。
 
-## 目前進度
+Enhancer 會與原版 XIVLauncher 搭配使用，不會取代它。
 
-### v0.1.0 — 啟動器偵測與啟動
-- 自動偵測目前正在執行的 `XIVLauncher.exe`。
-- 掃描官方 Windows 安裝器常見的 `%LocalAppData%\\XIVLauncher`、`current` 與 `app-版本號` 目錄。
-- 嘗試讀取 Windows「已安裝的應用程式」登錄資訊。
-- 支援手動指定 `XIVLauncher.exe` 路徑。
-- 可選擇在啟動 Enhancer 時，自動啟動尚未執行的 XIVLauncher。
-- 設定只保存執行檔路徑與啟動偏好，不保存帳號密碼或 OTP Secret。
+## 下載
 
-## 安裝方式
+請前往 GitHub Actions 的最新成功建置，下載 **FFXIVLauncherEnhancer-win-x64**：
 
-官方 XIVLauncher Windows 安裝方式是下載並執行 `XIVLauncher-win-Setup.exe`，不是 MSI。安裝後通常位於使用者的 Local AppData 目錄。Enhancer 會掃描多個可能位置，不會假設只有單一固定路徑。
+https://github.com/sif941025/FFXIVLauncherEnhancer/actions
 
-官方下載與說明：
-- https://goatcorp.github.io/
-- https://goatcorp.github.io/faq/xl_troubleshooting
+下載後解壓縮，執行 `FFXIVLauncherEnhancer.exe` 即可。
 
-## 開發環境
+## 目前功能
 
-- Windows 10/11 x64
-- .NET 10 LTS SDK
-- WPF
+- 自動尋找電腦上的 XIVLauncher。
+- 支援手動選擇 XIVLauncher.exe。
+- 一鍵啟動 XIVLauncher。
+- 可設定啟動 Enhancer 時自動啟動 XIVLauncher。
+- 即使已有 XIVLauncher 程序，也可以再次送出啟動要求。
 
-建置：
+注意：是否能同時開啟多個 XIVLauncher 視窗，仍取決於 XIVLauncher 本身的行為。
 
-```powershell
-dotnet publish .\src\FFXIVLauncherEnhancer\FFXIVLauncherEnhancer.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true
-```
+## 系統需求
 
-GitHub Actions 會在推送至 `main`、建立 Pull Request 或手動觸發時建置 Windows x64 發布檔。
+- Windows 10 / 11，64 位元。
 
-## 開發方向
+## 專案資訊
 
-1. XIVLauncher 安裝偵測、啟動與伴隨執行。
-2. 帳號資料模型與安全憑證保存。
-3. 每個帳號獨立的 TOTP Secret、手動 Secret Key 輸入與 QR Code 匯入。
-4. 研究可維護且不破壞 XIVLauncher 更新的登入整合方式。
+本工具仍在早期測試階段。帳號管理與 OTP 功能尚在規劃及開發中。
 
-> OTP Secret 與密碼不得以明文寫入 JSON、日誌或 Git 儲存庫。
+官方 XIVLauncher：https://goatcorp.github.io/
