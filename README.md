@@ -1,34 +1,44 @@
 # FFXIV Launcher Enhancer
 
-讓 XIVLauncher 的使用流程更方便的 Windows 輔助工具。
+讓 XIVLauncher 的帳號切換與 OTP 登入流程更方便的 Windows 輔助工具。
 
-Enhancer 會與原版 XIVLauncher 搭配使用，不會取代它。
+Enhancer 與原版 XIVLauncher 搭配使用，不會取代它，也不會另外保存 XIVLauncher 的帳號密碼。
 
 ## 下載與安裝
 
 [下載最新 Windows 安裝程式](https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest)
 
-下載後執行安裝程式，依照畫面指示完成安裝。安裝程式預設只安裝到目前 Windows 使用者的資料夾，不需要系統管理員權限。
+下載後執行 EXE 安裝程式。預設安裝到目前 Windows 使用者的資料夾，不需要系統管理員權限。
 
-安裝後可由程式內的「檢查更新」功能取得後續版本，不需要每次手動下載。
+安裝後可由程式內的「檢查更新」取得後續版本。
 
-## 目前功能
+## 帳號登入
 
-- 自動尋找電腦上的 XIVLauncher。
-- 支援手動選擇 XIVLauncher.exe。
-- 一鍵啟動 XIVLauncher。
-- 可設定啟動 Enhancer 時自動啟動 XIVLauncher。
-- 即使已有 XIVLauncher 程序，也可以再次送出啟動要求。
-- 透過 GitHub Releases 檢查與安裝正式更新。
+- 自動讀取 XIVLauncher 已保存的帳號清單。
+- 選擇帳號後，使用 XIVLauncher 原生 `--account` 參數切換帳號。
+- 若 XIVLauncher 已保存該帳號密碼，使用原生 `--autologin` 參數啟動自動登入。
+- 若帳號未保存密碼，可開啟指定帳號後在 XIVLauncher 手動輸入。
+- Enhancer 不會讀取、複製或另存 XIVLauncher 的密碼。
 
-注意：是否能同時開啟多個 XIVLauncher 視窗，仍取決於 XIVLauncher 本身的行為。
+使用「使用選定帳號登入」前，請先正常關閉已開啟的 XIVLauncher，確保帳號選擇參數能套用到新程序。
+
+## OTP
+
+- 每個 XIVLauncher 帳號可獨立保存 OTP Secret。
+- OTP Secret 使用 Windows Credential Manager 保存，不會寫入 Enhancer 設定檔。
+- 顯示即時 TOTP 驗證碼與倒數。
+- 可透過 XIVLauncher 原生本機 OTP 接收介面自動傳送驗證碼。
+
+首次使用自動 OTP 前，請在 XIVLauncher：
+
+1. 開啟「設定」。
+2. 在「遊戲」頁籤勾選 **Enable XL Authenticator app/OTP macro support**。
+3. 儲存設定並關閉 XIVLauncher。
+4. 回到 Enhancer，選擇已啟用 OTP 且已保存密碼的帳號登入。
+
+若 UID Cache 已讓 XIVLauncher 略過 OTP 輸入步驟，Enhancer 不會強制插入驗證碼。
 
 ## 系統需求
 
 - Windows 10 / 11，64 位元。
-
-## 專案資訊
-
-本工具仍在早期測試階段。帳號管理與 OTP 功能尚在開發中。
-
-官方 XIVLauncher：https://goatcorp.github.io/
+- 已安裝原版 XIVLauncher。
