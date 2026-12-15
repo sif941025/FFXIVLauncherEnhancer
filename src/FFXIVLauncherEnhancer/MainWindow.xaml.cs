@@ -258,6 +258,11 @@ public partial class MainWindow : Window
                 // retain separate FFXIV PIDs even when several game clients are open.
                 StartGameSessionTracking(account, launchMode, launcherProcessId, launcherStartUtc);
             }
+            else
+            {
+                _pendingTrackingAccounts.Remove(account.Id);
+                RefreshAccountSessionStatuses();
+            }
 
             if (!result.LoginFlowStarted || result.RequiresManualAction)
             {
@@ -352,7 +357,7 @@ public partial class MainWindow : Window
             $"PID {x.GameProcessId}／{x.LaunchMode.ToDisplayName()}"));
 
         RestartPromptTextBlock.Text =
-            $"⚠ 已偵測到此帳號啟動的 FFXIV：{details}。若要強制關閉以上遊戲程序，並以「{launchMode.ToDisplayName()}」重新啟動，請在 8 秒內再次按下此按鈕。其他帳號的遊戲不會受到影響。";
+            $"⚠ 已偵測到此帳號啟動的 FFXIV：{details}。若要強制關閉以上遊戲程序，並以「{launchMode.ToDisplayName()}」重新啟動，請在 8 秒內再次按下此按鈕。強制結束可能造成尚未儲存的遊戲進度遺失；其他帳號的遊戲不會受到影響。";
         RestartPromptTextBlock.Visibility = Visibility.Visible;
         StatusTextBlock.Text = "需要再次按下啟動按鈕，才會關閉此帳號原本的遊戲程序。";
     }
