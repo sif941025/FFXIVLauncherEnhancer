@@ -114,7 +114,7 @@
                         <Border Background="#111722" CornerRadius="8" Padding="12" Margin="0,18,0,0">
                             <StackPanel>
                                 <TextBlock Text="目前驗證碼預覽" Foreground="#8994A6" FontSize="11"/>
-                                <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="26" FontWeight="SemiBold" LetterSpacing="3" Margin="0,5,0,0"/>
+                                <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="26" FontWeight="SemiBold" Margin="0,5,0,0"/>
                                 <TextBlock x:Name="OtpCountdownTextBlock" Text="尚未設定 OTP" Foreground="#8994A6" FontSize="11"/>
                             </StackPanel>
                         </Border>
