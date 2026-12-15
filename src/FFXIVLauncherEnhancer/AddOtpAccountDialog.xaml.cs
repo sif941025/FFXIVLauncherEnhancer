@@ -7,13 +7,16 @@ public partial class AddOtpAccountDialog : Window
 {
     public string OtpSecret { get; private set; } = string.Empty;
 
-    public AddOtpAccountDialog(XivLauncherAccount account)
+    public AddOtpAccountDialog(XivLauncherAccount account, bool replacingExistingSecret = false)
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
 
         AccountNameTextBlock.Text =
             $"{account.DisplayName}  ·  {account.UserName}";
+        ReplaceWarningTextBlock.Visibility = replacingExistingSecret
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
