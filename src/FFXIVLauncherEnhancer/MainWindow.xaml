@@ -179,9 +179,8 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <DockPanel Grid.Row="0" Margin="0,0,0,14">
                 <TextBlock Text="XIVLauncher 帳號" FontSize="16" FontWeight="SemiBold" Foreground="#E5E7EB" VerticalAlignment="Center"/>
-                <Button x:Name="SyncAccountsButton" Content="同步帳號" Click="SyncAccountsButton_Click" DockPanel.Dock="Right" Margin="0"/>
             </DockPanel>
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
@@ -221,9 +220,10 @@
                         <StackPanel>
                             <TextBlock Text="帳號資訊與 OTP" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
                             <TextBlock x:Name="SelectedAccountTextBlock" Text="請先選擇左側帳號" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                            <Border Background="#111722" BorderBrush="#34425B" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,12">
-                                <TextBlock x:Name="GameSessionTextBlock" Text="尚未追蹤此帳號啟動的遊戲程序。" Foreground="#9BA8BC" FontSize="11" TextWrapping="Wrap"/>
-                            </Border>
+                            <TextBlock x:Name="GameSessionTextBlock"
+                                       Text="尚未追蹤此帳號啟動的遊戲程序。"
+                                       Foreground="#A9B8D0" FontSize="13" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" Margin="0,0,0,16"/>
                             <TextBlock Text="Dalamud 插件設定檔" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6"/>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
@@ -349,13 +349,14 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Content="{Binding Name}" Tag="{Binding}"
-                                    Click="CustomQuickLinkButton_Click" Padding="13,10"
+                                    Click="CustomQuickLinkButton_Click" Padding="13,10" Margin="0,0,8,8"
                                     ToolTip="{Binding Url}"/>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Button x:Name="AddQuickLinkButton" Content="＋" Width="42" Height="38"
-                        FontSize="21" FontWeight="SemiBold" Padding="0"
+                        FontSize="21" FontWeight="SemiBold" Padding="0" Margin="0,0,0,8"
+                        VerticalAlignment="Center"
                         Background="Transparent" BorderBrush="#8069E8" BorderThickness="1"
                         Click="AddQuickLinkButton_Click" ToolTip="新增自訂網站"/>
                 </WrapPanel>
