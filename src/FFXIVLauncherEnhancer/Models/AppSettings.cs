@@ -14,4 +14,7 @@ public sealed class AppSettings
     // By default, close only the exact XIVLauncher instance started for a game
     // session after that game exits, preventing the old launcher window reappearing.
     public bool CloseLauncherAfterGameExit { get; set; } = true;
+
+    // User-defined website shortcuts shown on the main screen.
+    public List<QuickLinkSetting> CustomQuickLinks { get; set; } = [];
 }
