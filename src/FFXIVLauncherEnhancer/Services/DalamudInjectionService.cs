@@ -194,43 +194,49 @@ public sealed class DalamudInjectionService
             ReadInjectionDelay());
     }
 
-    private int ReadClientLanguage()
+    private string ReadClientLanguage()
     {
         var settingsPath = Path.Combine(_launcherRoot, "launcherConfigV3.json");
         if (!File.Exists(settingsPath))
-            return 1; // Official XIVLauncher ClientLanguage.English.
+            return "english";
 
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllText(settingsPath));
             if (!TryFindProperty(document.RootElement, "Language", out var value))
-                return 1;
+                return "english";
 
             if (value.ValueKind == JsonValueKind.Number &&
-                value.TryGetInt32(out var number) &&
-                number is >= 0 and <= 3)
+                value.TryGetInt32(out var number))
             {
-                return number;
+                return number switch
+                {
+                    0 => "japanese",
+                    1 => "english",
+                    2 => "german",
+                    3 => "french",
+                    _ => "english"
+                };
             }
 
             if (value.ValueKind == JsonValueKind.String)
             {
                 return value.GetString()?.ToLowerInvariant() switch
                 {
-                    "japanese" or "ja" => 0,
-                    "english" or "en" => 1,
-                    "german" or "de" => 2,
-                    "french" or "fr" => 3,
-                    _ => 1
+                    "japanese" or "ja" => "japanese",
+                    "english" or "en" => "english",
+                    "german" or "de" => "german",
+                    "french" or "fr" => "french",
+                    _ => "english"
                 };
             }
         }
         catch
         {
-            // Language is a best-effort setting; the official English enum is safe as fallback.
+            // Language is a best-effort setting; official English is the safe fallback.
         }
 
-        return 1;
+        return "english";
     }
 
     private int ReadInjectionDelay()
@@ -290,6 +296,6 @@ public sealed class DalamudInjectionService
         string InjectorPath,
         string RuntimeDirectory,
         string AssetDirectory,
-        int ClientLanguage,
+        string ClientLanguage,
         int InjectionDelayMs);
 }
