@@ -24,17 +24,51 @@
             <Setter Property="BorderBrush" Value="#374151"/>
             <Setter Property="Padding" Value="9,7"/>
         </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#111722"/>
+        <Style x:Key="LaunchModeComboBoxItemStyle" TargetType="{x:Type ComboBoxItem}">
             <Setter Property="Foreground" Value="#E5E7EB"/>
+            <Setter Property="Background" Value="#191F2B"/>
+            <Setter Property="BorderBrush" Value="#191F2B"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                        <Border x:Name="ItemBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              RecognizesAccessKey="True"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#5140A5"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#38304F"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#687386"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="{x:Type ComboBox}">
+            <Setter Property="Background" Value="#111722"/>
+            <Setter Property="Foreground" Value="#F3F4F6"/>
             <Setter Property="BorderBrush" Value="#4A5670"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="FontSize" Value="14"/>
-        </Style>
-        <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#F3F4F6"/>
-            <Setter Property="Background" Value="#191F2B"/>
-            <Setter Property="Padding" Value="10,9"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource LaunchModeComboBoxItemStyle}"/>
         </Style>
     </Window.Resources>
 
@@ -141,10 +175,12 @@
                 <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
                     <TextBlock Text="啟動模式" Foreground="#AAB4C4" FontSize="12" Margin="0,0,0,7"/>
                     <ComboBox x:Name="LaunchModeComboBox" Height="50" VerticalContentAlignment="Center"
+                              Background="#111722" Foreground="#F3F4F6" BorderBrush="#4A5670"
+                              ItemContainerStyle="{StaticResource LaunchModeComboBoxItemStyle}"
                               SelectedValuePath="Tag" SelectionChanged="LaunchModeComboBox_SelectionChanged">
-                        <ComboBoxItem Content="一般模式（載入 Dalamud）" Tag="Normal"/>
-                        <ComboBoxItem Content="啟動時停用 Dalamud" Tag="WithoutDalamud"/>
-                        <ComboBoxItem Content="啟動時停用所有外掛程式" Tag="WithoutAllPlugins"/>
+                        <ComboBoxItem Style="{StaticResource LaunchModeComboBoxItemStyle}" Content="一般模式（載入 Dalamud）" Tag="Normal"/>
+                        <ComboBoxItem Style="{StaticResource LaunchModeComboBoxItemStyle}" Content="啟動時停用 Dalamud" Tag="WithoutDalamud"/>
+                        <ComboBoxItem Style="{StaticResource LaunchModeComboBoxItemStyle}" Content="啟動時停用所有外掛程式" Tag="WithoutAllPlugins"/>
                     </ComboBox>
                     <TextBlock Text="模式會套用到這次啟動，不會改動 XIVLauncher 的永久設定。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,7,0,0"/>
                 </StackPanel>
