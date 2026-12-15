@@ -1,4 +1,5 @@
 using System.Windows;
+using System.IO;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -120,11 +121,14 @@ public sealed class UpdateService
             UseShellExecute = true
         };
 
-        Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Windows 無法啟動更新安裝程式。");
+        var installerProcess = Process.Start(startInfo);
+        if (installerProcess is null)
+            throw new InvalidOperationException("Windows 無法啟動更新安裝程式。");
+
+        installerProcess.Dispose();
 
         // Give Windows a moment to start the installer before releasing our own files.
-        Application.Current.Shutdown();
+        System.Windows.Application.Current.Shutdown();
     }
 
     private static HttpClient CreateHttpClient()
