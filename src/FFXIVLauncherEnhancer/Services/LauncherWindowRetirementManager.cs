@@ -140,7 +140,8 @@ public sealed class LauncherWindowRetirementManager : IDisposable
             if (objectId != ObjectIdWindow || childId != ChildIdSelf || hwnd == IntPtr.Zero)
                 return;
 
-            if (GetWindowThreadProcessId(hwnd, out var ownerPid) != (uint)session.LauncherProcessId)
+            GetWindowThreadProcessId(hwnd, out var ownerPid);
+            if (ownerPid != (uint)session.LauncherProcessId)
                 return;
 
             IReadOnlyList<TrackedGameSession>? matchingSessions;
@@ -261,6 +262,15 @@ public sealed class LauncherWindowRetirementManager : IDisposable
         catch
         {
             return false;
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            foreach (var processId in _hooks.Keys.ToList())
+                RemoveHook(processId);
         }
     }
 
