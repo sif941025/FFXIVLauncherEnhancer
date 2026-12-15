@@ -29,9 +29,9 @@ var cases = new (string Name, int Pid, DateTime Start, string Path, bool Expecte
     ("case differences in executable name are accepted", 42000, started,
         @"c:\games\final fantasy xiv - a realm reborn\game\FFXIV_DX11.EXE", true),
     ("start time within two-second tolerance is accepted", 42000, started.AddSeconds(1.9),
-        @"C:\Games\ffxiv_dx11.exe", true),
+        @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe", true),
     ("start time outside two-second tolerance is rejected", 42000, started.AddSeconds(2.1),
-        @"C:\Games\ffxiv_dx11.exe", false)
+        @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe", false)
 };
 
 var failures = 0;
