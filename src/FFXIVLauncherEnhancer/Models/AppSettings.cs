@@ -17,4 +17,11 @@ public sealed class AppSettings
 
     // User-defined website shortcuts shown on the main screen.
     public List<QuickLinkSetting> CustomQuickLinks { get; set; } = [];
+
+    // Named isolated Dalamud profiles. An empty profile ID means XIVLauncher's current shared setup.
+    public List<DalamudProfile> DalamudProfiles { get; set; } = [];
+
+    // Maps the synced XIVLauncher account identity to a Dalamud profile ID; missing/empty means shared.
+    public Dictionary<string, string> AccountDalamudProfileIds { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
 }
