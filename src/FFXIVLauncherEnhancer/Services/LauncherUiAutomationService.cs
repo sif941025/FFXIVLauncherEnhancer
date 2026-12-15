@@ -387,34 +387,98 @@ public sealed class LauncherUiAutomationService
         Process process, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
+        var lastStatus = string.Empty;
+
         while (DateTimeOffset.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
                 process.Refresh();
                 if (process.HasExited)
                     return IntPtr.Zero;
 
-                var main = process.MainWindowHandle;
-                if (main != IntPtr.Zero && IsWindowVisible(main))
-                    return main;
-
+                // IMPORTANT: XIVLauncher first shows a separate, small
+                // "XIVLauncher Update" window while checking/downloading updates.
+                // Process.MainWindowHandle can point at that window. Never treat
+                // it as the login form. Wait until the real 845x376 main window
+                // exists and exposes the login control.
                 var windows = GetTopLevelWindows(process.Id);
-                if (windows.Count > 0)
-                    return windows
-                        .Select(handle => (Handle: handle, Rect: GetWindowBounds(handle)))
-                        .Where(item => !item.Rect.IsEmpty && item.Rect.Width > 300 && item.Rect.Height > 200)
-                        .OrderByDescending(item => item.Rect.Width * item.Rect.Height)
-                        .Select(item => item.Handle)
-                        .FirstOrDefault();
+                var updateCheckVisible = false;
+                var mainWindowSeen = false;
+
+                foreach (var handle in windows)
+                {
+                    var bounds = GetWindowBounds(handle);
+                    if (bounds.IsEmpty)
+                        continue;
+
+                    string title;
+                    try
+                    {
+                        title = AutomationElement.FromHandle(handle).Current.Name ?? string.Empty;
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+
+                    if (title.Contains("XIVLauncher Update", StringComparison.OrdinalIgnoreCase) ||
+                        title.Contains("Checking for updates", StringComparison.OrdinalIgnoreCase) ||
+                        title.Contains("正在檢查更新", StringComparison.OrdinalIgnoreCase) ||
+                        title.Contains("正在检查更新", StringComparison.OrdinalIgnoreCase))
+                    {
+                        updateCheckVisible = true;
+                        continue;
+                    }
+
+                    // The XL update dialog is about 269x170; the real login
+                    // window is much larger. Also reject any other small dialogs.
+                    if (bounds.Width < 500 || bounds.Height < 300)
+                        continue;
+
+                    if (!string.IsNullOrWhiteSpace(title) &&
+                        !title.Contains("XIVLauncher", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (title.Contains("Update", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    mainWindowSeen = true;
+
+                    try
+                    {
+                        var root = AutomationElement.FromHandle(handle);
+                        var loginButton = FindLoginButton(root);
+                        if (loginButton is not null && loginButton.Current.IsEnabled)
+                            return handle;
+                    }
+                    catch
+                    {
+                        // WPF controls can be temporarily unavailable while XL initializes.
+                    }
+                }
+
+                var nextStatus = updateCheckVisible
+                    ? "XIVLauncher 正在檢查／安裝更新，完成後會自動繼續登入..."
+                    : mainWindowSeen
+                        ? "XIVLauncher 主畫面已出現，正在等待帳號欄位與登入按鈕載入..."
+                        : "等待 XIVLauncher 完成啟動與更新檢查...";
+
+                if (!string.Equals(lastStatus, nextStatus, StringComparison.Ordinal))
+                {
+                    // Status reporting is done by the caller's progress callback;
+                    // this method deliberately keeps polling until the login form is ready.
+                    lastStatus = nextStatus;
+                }
             }
             catch
             {
-                // Keep waiting while the launcher process initializes.
+                // Keep waiting through transient WPF/COM errors during startup.
             }
 
-            await Task.Delay(250, cancellationToken);
+            await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken);
         }
 
         return IntPtr.Zero;
