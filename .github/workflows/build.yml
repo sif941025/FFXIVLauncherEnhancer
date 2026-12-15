@@ -109,7 +109,7 @@ jobs:
           $stylePath = "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml"
           if (-not (Test-Path $stylePath)) { throw "Shared button style resource is missing." }
           $style = Get-Content $stylePath -Raw
-          foreach ($required in @("RefinedButtonStyle", "IsMouseOver", "IsPressed", "IsKeyboardFocused", "HoverWash", "PressShade", "DropShadowEffect", "DoubleAnimation")) {
+          foreach ($required in @('IsReadOnly="True"', 'IsReadOnlyCaretVisible="True"', 'SelectionBrush=', 'VerticalScrollBarVisibility="Auto"', 'CopyButton_Click')) {
             if (-not $style.Contains($required)) { throw "Button style is missing required interaction: $required" }
           }
 
