@@ -297,6 +297,8 @@
                                 <ComboBoxItem Content="Universalis（市場價格）" Tag="Universalis"/>
                                 <ComboBoxItem Content="Garland Tools（資料庫）" Tag="GarlandTools"/>
                                 <ComboBoxItem Content="Teamcraft（製作工具）" Tag="Teamcraft"/>
+                                <ComboBoxItem Content="灰機 Wiki（中文資料庫）" Tag="HuijiWiki"/>
+                                <ComboBoxItem Content="FFLogs（戰鬥紀錄分析）" Tag="FFLogs"/>
                             </ComboBox>
                             <TextBox x:Name="NewQuickLinkNameTextBox" Grid.Column="1"
                                      Height="38" VerticalContentAlignment="Center"
