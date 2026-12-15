@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Threading;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
@@ -1063,9 +1064,8 @@ public partial class MainWindow : Window
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
         RefreshDalamudProfileSelector();
-        OtpSecretPasswordBox.Clear();
         SetOtpPanelVisibility(false);
-        SaveOtpButton.IsEnabled = true;
+        AddOtpAccountButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
         RefreshOtpPreview();
         UpdateGameSessionDisplay(_selectedAccount);
@@ -1177,24 +1177,28 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveOtpButton_Click(object sender, RoutedEventArgs e)
+    private void AddOtpAccountButton_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedAccount is null)
             return;
 
+        var account = _selectedAccount;
+        var dialog = new AddOtpAccountDialog(account) { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
         try
         {
-            _otpSecretStore.SaveSecret(_selectedAccount.Id, OtpSecretPasswordBox.Password);
-            OtpSecretPasswordBox.Clear();
-            _selectedAccount.OtpStatus = "已設定 OTP 密鑰";
+            _otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret);
+            account.OtpStatus = "已設定 OTP 密鑰";
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = true;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"已為 {_selectedAccount.UserName} 安全保存 OTP 密鑰。";
+            StatusTextBlock.Text = $"已為 {account.UserName} 保存帳號資訊，OTP 將自動產生。";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法保存 OTP 密鑰",
+            MessageBox.Show(this, ex.Message, "無法保存帳號資訊",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1203,6 +1207,13 @@ public partial class MainWindow : Window
     {
         if (_selectedAccount is null)
             return;
+
+        const ModifierKeys requiredModifiers = ModifierKeys.Control | ModifierKeys.Shift;
+        if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
+        {
+            StatusTextBlock.Text = "防誤觸：請按住 Ctrl + Shift，再點擊「刪除目前帳號資訊」。";
+            return;
+        }
 
         var answer = MessageBox.Show(this,
             $"確定要刪除帳號 {_selectedAccount.UserName} 的 OTP 密鑰嗎？",
@@ -1232,12 +1243,11 @@ public partial class MainWindow : Window
         _selectedAccount = null;
         SelectedAccountTextBlock.Text = "請先選擇左側帳號";
         GameSessionTextBlock.Text = "尚未選擇帳號。";
-        OtpSecretPasswordBox.Clear();
         OtpCodeTextBlock.Text = "------";
         OtpCountdownTextBlock.Text = "尚未設定 OTP";
         OtpCountdownProgressBar.Value = 0;
         CopyOtpButton.IsEnabled = false;
-        SaveOtpButton.IsEnabled = false;
+        AddOtpAccountButton.IsEnabled = false;
         DeleteOtpButton.IsEnabled = false;
         LoginSelectedAccountButton.IsEnabled = false;
         RefreshDalamudProfileSelector();
