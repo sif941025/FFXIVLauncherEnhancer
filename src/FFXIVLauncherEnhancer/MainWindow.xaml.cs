@@ -1260,9 +1260,15 @@ public partial class MainWindow : Window
             var progress = new Progress<double>(value =>
                 StatusTextBlock.Text = $"正在下載更新... {value:P0}");
 
+#if BETA_BUILD
+            var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
+            StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在套用更新並重新啟動...";
+            _updateService.StartSelfUpdateAndExit(updatePath);
+#else
             var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
             StatusTextBlock.Text = "下載完成，SHA-256 驗證成功，正在啟動安裝程式...";
             _updateService.StartInstallerAndExit(installerPath);
+#endif
         }
         catch (Exception ex)
         {
