@@ -1,0 +1,140 @@
+<Window x:Class="FFXIVLauncherEnhancer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FFXIV Launcher Enhancer"
+        Height="520" Width="780"
+        MinHeight="480" MinWidth="700"
+        WindowStartupLocation="CenterScreen"
+        Background="#10131B"
+        Foreground="#F3F4F6">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="#F9FAFB"/>
+            <Setter Property="Background" Value="#293244"/>
+            <Setter Property="BorderBrush" Value="#3B465B"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="32">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="FFXIV Launcher Enhancer"
+                       FontSize="27" FontWeight="SemiBold"
+                       Foreground="#FFFFFF"/>
+            <TextBlock Text="XIVLauncher 的伴隨式增強工具"
+                       Margin="0,7,0,0"
+                       FontSize="14" Foreground="#9CA3AF"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   Margin="0,25,0,12"
+                   Text="啟動器"
+                   FontSize="16" FontWeight="SemiBold"
+                   Foreground="#E5E7EB"/>
+
+        <Border Grid.Row="2"
+                Background="#191F2B"
+                BorderBrush="#2C3545"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="20">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0"
+                           Text="XIVLauncher.exe 位置"
+                           Foreground="#CBD5E1"
+                           FontSize="13"/>
+
+                <TextBox x:Name="LauncherPathTextBox"
+                         Grid.Row="1"
+                         Margin="0,9,0,0"
+                         Height="38"
+                         Padding="10,8"
+                         IsReadOnly="True"
+                         Background="#111722"
+                         Foreground="#E5E7EB"
+                         BorderBrush="#374151"
+                         BorderThickness="1"
+                         VerticalContentAlignment="Center"
+                         Text="正在偵測..."/>
+
+                <StackPanel Grid.Row="2"
+                            Orientation="Horizontal"
+                            Margin="0,16,0,0">
+                    <Button x:Name="DetectButton"
+                            Content="重新偵測"
+                            Click="DetectButton_Click"/>
+                    <Button x:Name="BrowseButton"
+                            Content="手動選擇"
+                            Click="BrowseButton_Click"/>
+                    <Button x:Name="OpenFolderButton"
+                            Content="開啟資料夾"
+                            Click="OpenFolderButton_Click"
+                            Margin="0"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="3"
+                           x:Name="DetectionSourceTextBlock"
+                           Margin="0,18,0,0"
+                           TextWrapping="Wrap"
+                           Foreground="#7F8A9D"
+                           FontSize="12"/>
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    Margin="0,20,0,0">
+            <Button x:Name="LaunchButton"
+                    Content="啟動 XIVLauncher"
+                    Background="#7256D8"
+                    BorderBrush="#8069E8"
+                    Click="LaunchButton_Click"
+                    IsEnabled="False"/>
+            <Button Content="官方下載頁"
+                    Click="OfficialDownloadButton_Click"
+                    Margin="0"/>
+        </StackPanel>
+
+        <CheckBox x:Name="AutoStartCheckBox"
+                  Grid.Row="4"
+                  Margin="0,20,0,0"
+                  Foreground="#D1D5DB"
+                  FontSize="13"
+                  Content="啟動 Enhancer 時，如果 XIVLauncher 尚未執行，就自動啟動它"
+                  IsChecked="True"
+                  Checked="AutoStartCheckBox_Changed"
+                  Unchecked="AutoStartCheckBox_Changed"/>
+
+        <Border Grid.Row="5"
+                Margin="0,22,0,0"
+                Padding="12,10"
+                Background="#191F2B"
+                CornerRadius="8">
+            <TextBlock x:Name="StatusTextBlock"
+                       Text="正在檢查 XIVLauncher..."
+                       FontSize="12"
+                       Foreground="#AAB4C4"
+                       TextWrapping="Wrap"/>
+        </Border>
+    </Grid>
+</Window>
