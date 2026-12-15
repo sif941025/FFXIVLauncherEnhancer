@@ -884,8 +884,8 @@ public partial class MainWindow : Window
             }
 
             StatusTextBlock.Text = usesIsolatedProfile
-                ? "Launching " + account.UserName + "", preparing to apply isolated plugin profile "" + profile!.Name + "」..."
-                : "Launching " + account.UserName + "，Launch mode: " + launchMode.ToDisplayName() + "...";
+                ? $"Launching {account.UserName}, preparing to apply isolated plugin profile \"{profile!.Name}\"..."
+                : $"Launching {account.UserName}, launch mode: {launchMode.ToDisplayName()}...";
 
             var progress = new Progress<string>(message =>
             {
@@ -1001,8 +1001,8 @@ public partial class MainWindow : Window
                         {
                             var profileName = profile?.Name ?? dalamudProfileId;
                             var message =
-                                "The game started, but the isolated Dalamud profile "" + profileName +
-                                "" failed to load.\n\n" + injectionError.Message +
+                                "The game started, but the isolated Dalamud profile \"" + profileName +
+                                "\" failed to load.\n\n" + injectionError.Message +
                                 "\n\nThe game will not be closed automatically. Make sure the shared Dalamud profile is not loaded in-game, then check this profile's logs folder.";
 
                             await Dispatcher.InvokeAsync(() =>
@@ -1069,11 +1069,11 @@ public partial class MainWindow : Window
         LoginSelectedAccountButton.Content = "Force Close & Relaunch (8 sec)";
         LoginSelectedAccountButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8B, 0x45, 0x55));
         LoginSelectedAccountButton.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC0, 0x6A, 0x7A));
-        var details = string.Join("、", sessions.Select(x =>
-            $"PID {x.GameProcessId}／{x.LaunchMode.ToDisplayName()}"));
+        var details = string.Join(", ", sessions.Select(x =>
+            $"PID {x.GameProcessId} / {x.LaunchMode.ToDisplayName()}"));
 
         RestartPromptTextBlock.Text =
-            $"⚠ FFXIV launched by this account was detected: {details}. To force-close these game processes and relaunch using "{launchMode.ToDisplayName()}", press this button again within 8 seconds. Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected.";
+            $"⚠ FFXIV launched by this account was detected: {details}. To force-close these game processes and relaunch using \"{launchMode.ToDisplayName()}\", press this button again within 8 seconds. Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected.";
         RestartPromptTextBlock.Visibility = Visibility.Visible;
         StatusTextBlock.Text = "Press the launch button again to close this account's existing game processes.";
     }
