@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="FFXIV Launcher Enhancer"
-        Height="820" Width="900"
-        MinHeight="700" MinWidth="780"
+        Height="850" Width="960"
+        MinHeight="720" MinWidth="820"
         WindowStartupLocation="CenterScreen"
         Background="#10131B"
         Foreground="#F3F4F6">
@@ -24,42 +24,37 @@
             <Setter Property="BorderBrush" Value="#374151"/>
             <Setter Property="Padding" Value="9,7"/>
         </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="#111722"/>
+            <Setter Property="Foreground" Value="#E5E7EB"/>
+            <Setter Property="BorderBrush" Value="#4A5670"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#F3F4F6"/>
+            <Setter Property="Background" Value="#191F2B"/>
+            <Setter Property="Padding" Value="10,9"/>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="28">
+    <Grid Margin="26">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <TextBlock Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-            <TextBlock Text="XIVLauncher 的伴隨式增強工具" Margin="0,6,0,0" FontSize="14" Foreground="#9CA3AF"/>
-        </StackPanel>
+        <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,18">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                <TextBlock Text="XIVLauncher 的伴隨式增強工具" Margin="0,6,0,0" FontSize="14" Foreground="#9CA3AF"/>
+            </StackPanel>
+            <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="設定" Click="SettingsButton_Click" Margin="0" Padding="16,9" VerticalAlignment="Center"/>
+        </DockPanel>
 
-        <TextBlock Grid.Row="1" Margin="0,20,0,10" Text="啟動器" FontSize="16" FontWeight="SemiBold" Foreground="#E5E7EB"/>
-        <Border Grid.Row="2" Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="12" Padding="16">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <TextBox x:Name="LauncherPathTextBox" Grid.Row="0" IsReadOnly="True" Height="36" VerticalContentAlignment="Center" Text="正在偵測..."/>
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0">
-                    <Button x:Name="DetectButton" Content="重新偵測" Click="DetectButton_Click"/>
-                    <Button x:Name="BrowseButton" Content="手動選擇" Click="BrowseButton_Click"/>
-                    <Button x:Name="OpenFolderButton" Content="開啟資料夾" Click="OpenFolderButton_Click" Margin="0"/>
-                </StackPanel>
-                <TextBlock x:Name="DetectionSourceTextBlock" Grid.Row="2" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#7F8A9D" FontSize="12"/>
-            </Grid>
-        </Border>
-
-        <Grid Grid.Row="3" Margin="0,18,0,0">
+        <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -91,6 +86,7 @@
                                             <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding UserName}" Foreground="#8994A6" FontSize="11" Margin="0,3,0,0"/>
                                             <TextBlock Text="{Binding OtpStatus}" Foreground="#9B8CE8" FontSize="11" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding SessionStatus}" Foreground="#70C6A2" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -103,9 +99,12 @@
                 <Border Grid.Column="1" Background="#191F2B" BorderBrush="#2C3545" BorderThickness="1" CornerRadius="10" Padding="14">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <TextBlock Text="帳號 OTP 設定" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                            <TextBlock x:Name="SelectedAccountTextBlock" Text="請先選擇左側帳號" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                            <Border Background="#111722" BorderBrush="#5140A5" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                            <TextBlock Text="帳號資訊與 OTP" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="SelectedAccountTextBlock" Text="請先選擇左側帳號" Foreground="#AAB4C4" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <Border Background="#111722" BorderBrush="#34425B" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,12">
+                                <TextBlock x:Name="GameSessionTextBlock" Text="尚未追蹤此帳號啟動的遊戲程序。" Foreground="#9BA8BC" FontSize="11" TextWrapping="Wrap"/>
+                            </Border>
+                            <Border Background="#111722" BorderBrush="#5140A5" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12">
                                 <StackPanel>
                                     <TextBlock Text="一次性驗證碼" Foreground="#AAB4C4" FontSize="12" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="OtpCodeTextBlock" Text="------" FontSize="36" FontWeight="Bold" Margin="0,5,0,2" HorizontalAlignment="Center"/>
@@ -133,15 +132,36 @@
             </Grid>
         </Grid>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,18,0,0">
-            <Button x:Name="LoginSelectedAccountButton" Content="快速登入（自動）" Background="#7256D8" BorderBrush="#8069E8" Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
-            <Button x:Name="LaunchButton" Content="開啟 XIVLauncher" Click="LaunchButton_Click" IsEnabled="False"/>
-            <Button x:Name="UpdateButton" Content="檢查更新" Click="UpdateButton_Click"/>
-            <Button Content="官方下載頁" Click="OfficialDownloadButton_Click" Margin="0"/>
-        </StackPanel>
+        <Border Grid.Row="2" Margin="0,18,0,0" Padding="16" Background="#191F2B" BorderBrush="#34425B" BorderThickness="1" CornerRadius="12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.05*"/>
+                    <ColumnDefinition Width="1.35*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Text="啟動模式" Foreground="#AAB4C4" FontSize="12" Margin="0,0,0,7"/>
+                    <ComboBox x:Name="LaunchModeComboBox" Height="50" VerticalContentAlignment="Center"
+                              SelectedValuePath="Tag" SelectionChanged="LaunchModeComboBox_SelectionChanged">
+                        <ComboBoxItem Content="一般模式（載入 Dalamud）" Tag="Normal"/>
+                        <ComboBoxItem Content="啟動時停用 Dalamud" Tag="WithoutDalamud"/>
+                        <ComboBoxItem Content="啟動時停用所有外掛程式" Tag="WithoutAllPlugins"/>
+                    </ComboBox>
+                    <TextBlock Text="模式會套用到這次啟動，不會改動 XIVLauncher 的永久設定。" Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                </StackPanel>
+                <Button x:Name="LoginSelectedAccountButton" Grid.Column="1" Content="啟動遊戲" FontSize="20" FontWeight="SemiBold"
+                        Height="68" Margin="0" Background="#7256D8" BorderBrush="#8069E8"
+                        Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+            </Grid>
+        </Border>
 
-        <Border Grid.Row="5" Margin="0,16,0,0" Padding="12,10" Background="#191F2B" CornerRadius="8">
-            <TextBlock x:Name="StatusTextBlock" Text="正在檢查 XIVLauncher..." FontSize="12" Foreground="#AAB4C4" TextWrapping="Wrap"/>
+        <Border Grid.Row="3" Margin="0,14,0,0" Padding="12,10" Background="#191F2B" CornerRadius="8">
+            <DockPanel>
+                <TextBlock x:Name="StatusTextBlock" Text="正在檢查 XIVLauncher..." FontSize="12" Foreground="#AAB4C4" TextWrapping="Wrap"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="UpdateButton" Content="檢查更新" Click="UpdateButton_Click" Margin="0,0,8,0" Padding="10,6"/>
+                    <Button Content="官方下載頁" Click="OfficialDownloadButton_Click" Margin="0" Padding="10,6"/>
+                </StackPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>
