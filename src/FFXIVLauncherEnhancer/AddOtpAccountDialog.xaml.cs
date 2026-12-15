@@ -5,7 +5,7 @@ namespace FFXIVLauncherEnhancer;
 
 public partial class AddOtpAccountDialog : Window
 {
-    public string OtpSecret => OtpSecretPasswordBox.Password;
+    public string OtpSecret { get; private set; } = string.Empty;
 
     public AddOtpAccountDialog(XivLauncherAccount account)
     {
@@ -36,6 +36,7 @@ public partial class AddOtpAccountDialog : Window
             return;
         }
 
+        OtpSecret = secret;
         OtpSecretPasswordBox.Clear();
         DialogResult = true;
     }
