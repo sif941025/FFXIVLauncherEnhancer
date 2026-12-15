@@ -794,8 +794,9 @@ public partial class MainWindow : Window
                         }
                         catch (Exception injectionError)
                         {
+                            var profileName = profile?.Name ?? dalamudProfileId;
                             var message =
-                                "遊戲已啟動，但獨立 Dalamud 設定檔「" + (profile?.Name ?? dalamudProfileId) +
+                                "遊戲已啟動，但獨立 Dalamud 設定檔「" + profileName +
                                 "」載入失敗。\n\n" + injectionError.Message +
                                 "\n\n遊戲不會被自動關閉；請先確認遊戲內沒有載入共用 Dalamud，再檢查該設定檔的 logs 資料夾。";
 
@@ -804,8 +805,14 @@ public partial class MainWindow : Window
                                 if (_selectedAccount?.Id == account.Id)
                                     StatusTextBlock.Text = "獨立 Dalamud 載入失敗：" + injectionError.Message;
 
-                                MessageBox.Show(this, message, "獨立插件環境載入失敗",
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                                var errorDialog = new SelectableErrorDialog(
+                                    "獨立插件環境載入失敗",
+                                    $"帳號：{account.UserName}　設定檔：{profileName}　遊戲 PID：{session.GameProcessId}",
+                                    message)
+                                {
+                                    Owner = this
+                                };
+                                errorDialog.ShowDialog();
                             });
                         }
                     }
