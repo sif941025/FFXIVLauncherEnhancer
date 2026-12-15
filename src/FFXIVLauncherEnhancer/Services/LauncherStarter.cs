@@ -8,12 +8,28 @@ public sealed class LauncherStarter
     {
         try
         {
-            return Process.GetProcessesByName("XIVLauncher").Length > 0;
+            foreach (var process in Process.GetProcessesByName("XIVLauncher"))
+            {
+                using (process)
+                {
+                    try
+                    {
+                        if (!process.HasExited)
+                            return true;
+                    }
+                    catch
+                    {
+                        // Ignore a process that exits while being inspected.
+                    }
+                }
+            }
         }
         catch
         {
-            return false;
+            // Process enumeration is best-effort.
         }
+
+        return false;
     }
 
     public LauncherStartResult Start(string executablePath)
