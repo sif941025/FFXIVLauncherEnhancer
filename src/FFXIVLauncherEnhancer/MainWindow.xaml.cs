@@ -405,7 +405,7 @@ public partial class MainWindow : Window
         {
             _launcherWindowRetirementManager.RetireEndedLaunchers(
                 _sessionTracker.GetKnownSessions(),
-                _settings.LauncherExecutablePath);
+                _selectedCandidate?.ExecutablePath ?? _settings.LauncherExecutablePath);
         }
         else
         {
