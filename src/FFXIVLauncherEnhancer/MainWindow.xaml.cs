@@ -172,6 +172,7 @@ public partial class MainWindow : Window
 
         try
         {
+            var existingLauncherInstances = _loginService.GetRunningLauncherCount();
             using var process = _loginService.StartSelectedAccount(candidate.ExecutablePath, account);
             StatusTextBlock.Text = manualPasswordRequired
                 ? $"已另外開啟帳號 {account.UserName}。請在新視窗輸入密碼。"
@@ -182,7 +183,7 @@ public partial class MainWindow : Window
                 // XL uses a fixed localhost OTP port. In multi-instance mode,
                 // never risk routing one account's code into another account's window.
                 var runningInstances = _loginService.GetRunningLauncherCount();
-                if (runningInstances > 1)
+                if (existingLauncherInstances > 0 || runningInstances > 1)
                 {
                     if (_selectedAccount?.Id == account.Id)
                         StatusTextBlock.Text = $"已開啟 {account.UserName}。多開模式：請使用右側 OTP 驗證碼並複製。";
