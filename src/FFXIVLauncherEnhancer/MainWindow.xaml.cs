@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private AppSettings _settings;
     private LauncherCandidate? _selectedCandidate;
     private XivLauncherAccount? _selectedAccount;
+    private bool _isSyncingAccounts;
 
     public MainWindow()
     {
@@ -294,27 +295,64 @@ public partial class MainWindow : Window
     {
         try
         {
-            var selectedId = _selectedAccount?.Id;
+            var selectedId = _selectedAccount?.Id ?? (AccountsListBox.SelectedItem as XivLauncherAccount)?.Id;
             var loaded = _accountService.LoadAccounts();
 
-            _accounts.Clear();
-            foreach (var account in loaded)
+            _isSyncingAccounts = true;
+            try
             {
-                account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
-                    ? "已設定 OTP 密鑰"
-                    : account.UseOtp ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
-                _accounts.Add(account);
+                // Reconcile items in place instead of clearing the entire collection.
+                // This prevents FileSystemWatcher refreshes from leaving the detail panel
+                // bound to a stale account while the list shows a different selection.
+                for (var i = _accounts.Count - 1; i >= 0; i--)
+                {
+                    if (!loaded.Any(x => x.Id == _accounts[i].Id))
+                        _accounts.RemoveAt(i);
+                }
+
+                foreach (var account in loaded)
+                {
+                    account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
+                        ? "已設定 OTP 密鑰"
+                        : account.UseOtp ? "需要設定 OTP 密鑰" : "XIVLauncher 未啟用 OTP";
+
+                    var existingIndex = -1;
+                    for (var i = 0; i < _accounts.Count; i++)
+                    {
+                        if (_accounts[i].Id == account.Id)
+                        {
+                            existingIndex = i;
+                            break;
+                        }
+                    }
+
+                    if (existingIndex >= 0)
+                        _accounts[existingIndex] = account;
+                    else
+                        _accounts.Add(account);
+                }
+
+                if (!string.IsNullOrWhiteSpace(selectedId))
+                    AccountsListBox.SelectedItem = _accounts.FirstOrDefault(x => x.Id == selectedId);
+
+                if (AccountsListBox.SelectedItem is XivLauncherAccount selected)
+                    _selectedAccount = selected;
+                else if (_accounts.Count == 0)
+                    ClearSelectedAccount();
+                else
+                    ClearSelectedAccount();
+            }
+            finally
+            {
+                _isSyncingAccounts = false;
             }
 
             AccountCountTextBlock.Text = $"已同步 {_accounts.Count} 個帳號";
             AccountEmptyTextBlock.Visibility = _accounts.Count == 0
                 ? Visibility.Visible : Visibility.Collapsed;
 
-            if (!string.IsNullOrWhiteSpace(selectedId))
-                AccountsListBox.SelectedItem = _accounts.FirstOrDefault(x => x.Id == selectedId);
-
-            if (_accounts.Count == 0)
-                ClearSelectedAccount();
+            if (_selectedAccount is not null)
+                UpdateSelectedAccountPanel();
 
             StatusTextBlock.Text = $"已從 XIVLauncher 同步 {_accounts.Count} 個帳號。Enhancer 不會修改 XIVLauncher 的帳號或密碼資料。";
         }
@@ -326,12 +364,23 @@ public partial class MainWindow : Window
 
     private void AccountsListBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
+        if (_isSyncingAccounts)
+            return;
+
         _selectedAccount = AccountsListBox.SelectedItem as XivLauncherAccount;
         if (_selectedAccount is null)
         {
             ClearSelectedAccount();
             return;
         }
+
+        UpdateSelectedAccountPanel();
+    }
+
+    private void UpdateSelectedAccountPanel()
+    {
+        if (_selectedAccount is null)
+            return;
 
         SelectedAccountTextBlock.Text =
             $"{_selectedAccount.DisplayName}\n帳號：{_selectedAccount.UserName}\n" +
@@ -340,7 +389,6 @@ public partial class MainWindow : Window
             $"Steam 服務帳號：{(_selectedAccount.UseSteamServiceAccount ? "是" : "否")}";
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
-
         OtpSecretPasswordBox.Clear();
         SaveOtpButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
