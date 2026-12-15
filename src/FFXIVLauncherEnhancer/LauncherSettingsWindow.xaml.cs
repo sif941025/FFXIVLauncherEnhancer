@@ -185,33 +185,82 @@ public partial class LauncherSettingsWindow : Window
         return null;
     }
 
+    private void QuickLinkPresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (NewQuickLinkNameTextBox is null || NewQuickLinkUrlTextBox is null ||
+            QuickLinkPresetComboBox.SelectedItem is not ComboBoxItem selected)
+            return;
+
+        var preset = selected.Tag?.ToString() ?? "Custom";
+        var isCustom = preset == "Custom";
+        NewQuickLinkNameTextBox.IsEnabled = isCustom;
+        NewQuickLinkUrlTextBox.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+
+        var recommendation = preset switch
+        {
+            "Lodestone" => ("The Lodestone", "https://na.finalfantasyxiv.com/lodestone/"),
+            "Universalis" => ("Universalis", "https://universalis.app/"),
+            "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
+            "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+            _ => (string.Empty, string.Empty)
+        };
+
+        NewQuickLinkNameTextBox.Text = isCustom ? string.Empty : recommendation.Item1;
+        NewQuickLinkUrlTextBox.Text = recommendation.Item2;
+    }
+
     private void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
+        var preset = (QuickLinkPresetComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Custom";
         var name = NewQuickLinkNameTextBox.Text.Trim();
         var urlText = NewQuickLinkUrlTextBox.Text.Trim();
 
-        if (string.IsNullOrWhiteSpace(name))
+        if (preset != "Custom")
         {
-            MessageBox.Show(this, "請輸入按鈕名稱。", "無法新增網站",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            NewQuickLinkNameTextBox.Focus();
-            return;
+            var recommendation = preset switch
+            {
+                "Lodestone" => ("The Lodestone", "https://na.finalfantasyxiv.com/lodestone/"),
+                "Universalis" => ("Universalis", "https://universalis.app/"),
+                "GarlandTools" => ("Garland Tools", "https://garlandtools.org/"),
+                "Teamcraft" => ("Teamcraft", "https://ffxivteamcraft.com/"),
+                _ => (string.Empty, string.Empty)
+            };
+
+            if (_customLinks.Any(x => string.Equals(x.Url, recommendation.Item2, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(this, "這個推薦捷徑已經新增過了。", "無法新增捷徑",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            _customLinks.Add(new QuickLinkSetting
+            {
+                Name = recommendation.Item1,
+                Url = recommendation.Item2
+            });
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                MessageBox.Show(this, "請輸入捷徑名稱。", "無法新增捷徑",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                NewQuickLinkNameTextBox.Focus();
+                return;
+            }
+
+            if (!TryNormalizeWebUrl(urlText, out var normalizedUrl))
+            {
+                MessageBox.Show(this, "請輸入有效的 http:// 或 https:// 網址。",
+                    "無法新增捷徑", MessageBoxButton.OK, MessageBoxImage.Warning);
+                NewQuickLinkUrlTextBox.Focus();
+                return;
+            }
+
+            _customLinks.Add(new QuickLinkSetting { Name = name, Url = normalizedUrl });
         }
 
-        if (!TryNormalizeWebUrl(urlText, out var normalizedUrl))
-        {
-            MessageBox.Show(this, "請輸入有效的 http:// 或 https:// 網址。",
-                "無法新增網站", MessageBoxButton.OK, MessageBoxImage.Warning);
-            NewQuickLinkUrlTextBox.Focus();
-            return;
-        }
-
-        _customLinks.Add(new QuickLinkSetting
-        {
-            Name = name,
-            Url = normalizedUrl
-        });
-
+        QuickLinkPresetComboBox.SelectedIndex = 0;
         NewQuickLinkNameTextBox.Clear();
         NewQuickLinkUrlTextBox.Clear();
         NewQuickLinkNameTextBox.Focus();
@@ -260,24 +309,34 @@ public partial class LauncherSettingsWindow : Window
 
         foreach (var link in _builtInLinks)
         {
-            if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
-                !new[] { "Default", "Custom", "Disabled" }.Contains(link.UrlMode))
+            var recommended = QuickLinkSetting.CreateBuiltInDefaults()
+                .First(x => x.Id == link.Id);
+
+            if (!new[] { "Default", "Custom", "Disabled" }.Contains(link.UrlMode) ||
+                (link.Id == "xivlauncher" && link.UrlMode == "Custom"))
             {
-                MessageBox.Show(this, "內建捷徑名稱不可空白或超過 36 個字，且必須選擇有效的使用方式。",
+                MessageBox.Show(this, "請為內建捷徑選擇有效的使用方式；XIVLauncher 不支援自訂網址。",
                     "內建捷徑設定無效", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            link.Name = link.Name.Trim();
             if (link.UrlMode == "Custom")
             {
-                if (!TryNormalizeWebUrl(link.Url, out var normalizedUrl))
+                if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
+                    !TryNormalizeWebUrl(link.Url, out var normalizedUrl))
                 {
-                    MessageBox.Show(this, "內建捷徑選擇自訂網址時，必須輸入有效的 http:// 或 https:// 網址。",
-                        "內建捷徑網址無效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this, "自訂模式必須輸入有效的捷徑名稱（最多 36 個字）與 http:// 或 https:// 網址。",
+                        "內建捷徑資料無效", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
+                link.Name = link.Name.Trim();
                 link.Url = normalizedUrl;
+            }
+            else
+            {
+                // Recommended entries keep their built-in name and URL.
+                link.Name = recommended.Name;
+                link.Url = recommended.DefaultUrl;
             }
         }
 
