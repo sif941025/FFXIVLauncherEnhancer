@@ -23,6 +23,7 @@ public partial class DalamudProfileManagementWindow : Window
     public DalamudProfileManagementWindow(AppSettings settings)
     {
         InitializeComponent();
+        WindowIconHelper.TryApply(this);
 
         _workingSettings = new AppSettings
         {
