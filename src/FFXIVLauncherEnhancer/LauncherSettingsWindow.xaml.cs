@@ -15,6 +15,7 @@ public partial class LauncherSettingsWindow : Window
     private readonly LauncherLocator _launcherLocator = new();
     private readonly Func<Window, Task<LauncherCandidate?>>? _installLauncherAsync;
     private readonly Func<Window, Task>? _checkForUpdatesAsync;
+    private readonly Action? _syncAccounts;
     private readonly Func<Window, Task>? _installBetaAsync;
     private readonly Func<Window, Task>? _rollbackStableAsync;
     private readonly ObservableCollection<QuickLinkSetting> _builtInLinks = [];
@@ -34,6 +35,7 @@ public partial class LauncherSettingsWindow : Window
         IEnumerable<QuickLinkSetting>? customQuickLinks,
         Func<Window, Task<LauncherCandidate?>>? installLauncherAsync,
         Func<Window, Task>? checkForUpdatesAsync,
+        Action? syncAccounts = null,
         bool autoCheckForUpdates = true,
         bool focusQuickLinks = false,
         Func<Window, Task>? installBetaAsync = null,
@@ -60,6 +62,7 @@ public partial class LauncherSettingsWindow : Window
         RollbackToStableButton.IsEnabled = hasRollbackBackup;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
+        _syncAccounts = syncAccounts;
         _installBetaAsync = installBetaAsync;
         _rollbackStableAsync = rollbackStableAsync;
 
@@ -204,6 +207,16 @@ public partial class LauncherSettingsWindow : Window
             Arguments = $"\"{directory}\"",
             UseShellExecute = true
         });
+    }
+
+    private void SyncAccountsNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncAccounts is null)
+            return;
+
+        _syncAccounts.Invoke();
+        SyncAccountsNowButton.IsEnabled = false;
+        SyncAccountsNowButton.Content = "已重新讀取帳號清單";
     }
 
     private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
