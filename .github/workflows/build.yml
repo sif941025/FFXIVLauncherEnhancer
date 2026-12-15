@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 1.0.0'
+        description: '正式版版本號（僅 stable 通道使用），例如 1.0.1'
         required: false
         type: string
 
@@ -54,7 +54,7 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '1.0.0'
+            $version = '1.0.1'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -238,8 +238,8 @@ jobs:
           }
 
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if (-not $project.Contains("<Version>1.0.0</Version>")) {
-            throw "Stable application version is not 1.0.0."
+          if (-not $project.Contains("<Version>1.0.1</Version>")) {
+            throw "Stable application version is not 1.0.1."
           }
 
       - name: Publish Windows x64
