@@ -169,7 +169,7 @@
                                  <TextBlock Text="安裝測試版前，會先備份 Enhancer 的Settings、隔離Plugin Profile與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="22,6,0,10"/>
-                                 <Button x:Name="InstallBetaButton" Content="Back Up Data & Install Latest Beta"
+                                 <Button x:Name="InstallBetaButton" Content="Back Up Data &amp; Install Latest Beta"
                                          Click="InstallBetaButton_Click" HorizontalAlignment="Left"
                                          Background="#5140A5" BorderBrush="#8069E8" Margin="0"
                                          IsEnabled="False"/>
@@ -189,7 +189,7 @@
                                             Foreground="#AAB4C5" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,0,0,10"/>
                                  <Button x:Name="RollbackToStableButton"
-                                         Content="Restore Backup & Return to Stable"
+                                         Content="Restore Backup &amp; Return to Stable"
                                          Click="RollbackToStableButton_Click"
                                          HorizontalAlignment="Left" Background="#3A252E"
                                          BorderBrush="#88505E" Margin="0" IsEnabled="False"/>
