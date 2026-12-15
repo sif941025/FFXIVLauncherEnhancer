@@ -1367,15 +1367,15 @@ public partial class MainWindow : Window
         try
         {
             _otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret);
-            account.OtpStatus = "已設定 OTP Secret";
+            account.OtpStatus = "OTP secret saved";
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = true;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"已為 {account.UserName} 保存Account資訊，OTP 將自動產生。";
+            StatusTextBlock.Text = $"Account info saved for {account.UserName}. OTP codes will be generated automatically.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "無法保存Account資訊",
+            MessageBox.Show(this, ex.Message, "Unable to Save Account Info",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1388,7 +1388,7 @@ public partial class MainWindow : Window
         const ModifierKeys requiredModifiers = ModifierKeys.Control | ModifierKeys.Shift;
         if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
         {
-            StatusTextBlock.Text = "防誤觸：必須持續按住 Ctrl + Shift，並在按住期間點擊刪除按鈕。";
+            StatusTextBlock.Text = "To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.";
             return;
         }
 
@@ -1399,8 +1399,8 @@ public partial class MainWindow : Window
         var accountName = account.UserName;
 
         var answer = MessageBox.Show(this,
-            $"即將永久刪除Account {accountName} 的 OTP Secret。\n\n此操作不會刪除 XIVLauncher Account或密碼。\n\n確定繼續？",
-            "確認刪除 OTP Account資訊", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            $"This will permanently delete the OTP secret for {accountName}.\n\nYour XIVLauncher account and password will not be affected.\n\nContinue?",
+            "Confirm OTP Secret Deletion", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
@@ -1408,7 +1408,7 @@ public partial class MainWindow : Window
         // the deletion is actually executed.
         if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
         {
-            StatusTextBlock.Text = "已取消刪除：執行刪除前必須持續按住 Ctrl + Shift。";
+            StatusTextBlock.Text = "Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.";
             return;
         }
 
