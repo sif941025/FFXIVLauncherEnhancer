@@ -28,14 +28,14 @@ public sealed class LauncherWindowRetirementManager : IDisposable
             return;
 
         var activeLauncherIds = sessions
-            .Where(GameSessionTracker.IsGameSessionRunning)
+            .Where(x => !GameSessionTracker.IsGameSessionDefinitelyEnded(x))
             .Select(x => x.LauncherProcessId)
             .ToHashSet();
 
         var endedSessions = new List<TrackedGameSession>();
         foreach (var session in sessions)
         {
-            if (GameSessionTracker.IsGameSessionRunning(session) ||
+            if (!GameSessionTracker.IsGameSessionDefinitelyEnded(session) ||
                 activeLauncherIds.Contains(session.LauncherProcessId))
                 continue;
 
