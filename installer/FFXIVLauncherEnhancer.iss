@@ -1,5 +1,7 @@
 #define MyAppName "FFXIV Launcher Enhancer"
-#define MyAppVersion "0.1.1"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.1.1"
+#endif
 #define MyAppPublisher "SIF Shifts"
 #define MyAppExeName "FFXIVLauncherEnhancer.exe"
 
@@ -13,14 +15,15 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\installer-output
-OutputBaseFilename=FFXIVLauncherEnhancer-Setup-{#MyAppVersion}-win-x64
+OutputBaseFilename=FFXIVLauncherEnhancer-Setup-win-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
-CloseApplications= no
+CloseApplications=yes
+RestartApplications=yes
 SetupLogging=yes
 
 [Tasks]
