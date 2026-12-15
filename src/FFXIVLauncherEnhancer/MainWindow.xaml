@@ -110,6 +110,9 @@
                     BorderBrush="#8069E8"
                     Click="LaunchButton_Click"
                     IsEnabled="False"/>
+            <Button x:Name="UpdateButton"
+                    Content="檢查更新"
+                    Click="UpdateButton_Click"/>
             <Button Content="官方下載頁"
                     Click="OfficialDownloadButton_Click"
                     Margin="0"/>
