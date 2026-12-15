@@ -144,14 +144,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_loginService.IsLauncherRunning())
-        {
-            MessageBox.Show(this,
-                "偵測到 XIVLauncher 已經在執行。\n\n請先正常關閉 XIVLauncher，再從 Enhancer 選擇帳號登入。這樣才能確保 --account 參數確實套用到這次啟動。",
-                "請先關閉 XIVLauncher", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
+        // Multiple XIVLauncher processes are supported by the launcher itself.
+        // Do not block account switching just because another launcher window is open.
         if (_selectedAccount.UseOtp)
         {
             var secret = _otpSecretStore.ReadSecret(_selectedAccount.Id);
@@ -200,8 +194,8 @@ public partial class MainWindow : Window
             using var process = _loginService.StartSelectedAccount(
                 _selectedCandidate.ExecutablePath, _selectedAccount);
             StatusTextBlock.Text = manualPasswordRequired
-                ? $"已開啟 {_selectedAccount.UserName}。請先在 XIVLauncher 手動輸入密碼。"
-                : $"已使用帳號 {_selectedAccount.UserName} 啟動 XIVLauncher，正在等待登入流程...";
+                ? $"已另外開啟帳號 {_selectedAccount.UserName}。請在新開啟的 XIVLauncher 視窗輸入密碼。"
+                : $"已另外開啟帳號 {_selectedAccount.UserName} 的 XIVLauncher，正在等待登入流程...";
 
             if (_selectedAccount.UseOtp)
             {
@@ -213,12 +207,12 @@ public partial class MainWindow : Window
 
                 if (delivered)
                 {
-                    StatusTextBlock.Text = $"已將 {_selectedAccount.UserName} 的 OTP 傳送給 XIVLauncher。後續登入由 XIVLauncher 處理。";
+                    StatusTextBlock.Text = $"已將 {_selectedAccount.UserName} 的 OTP 傳送至本機 XIVLauncher OTP 接收端。請確認驗證碼出現在正確的啟動器視窗。";
                 }
                 else
                 {
                     MessageBox.Show(this,
-                        "在 5 分鐘內沒有偵測到 XIVLauncher 的 OTP 輸入視窗。\n\n可能原因：啟動器尚未進入 OTP 步驟、UID Cache 已略過 OTP、或登入流程尚未開始。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
+                        "在 5 分鐘內沒有偵測到可用的 XIVLauncher OTP 接收端。\n\n注意：XIVLauncher 的 OTP 接收服務固定使用本機連接埠 4646。多個啟動器同時執行時，通常只有成功啟動接收服務的那個視窗能接收自動 OTP。你仍可使用右側顯示的 OTP 驗證碼手動輸入。",
                         "未能自動傳送 OTP", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
