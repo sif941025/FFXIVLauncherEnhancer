@@ -221,8 +221,8 @@ public partial class DalamudProfileManagementWindow : Window
 
         var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
         var answer = MessageBox.Show(this,
-            $"Are you sure you want to delete "{profile.Name}"?\n\n" +
-            $"{assignedCount} account(s) are using this profile. They will automatically be switched back to "{DalamudProfileService.SharedProfileName}" after deletion.\n\n" +
+            $"Are you sure you want to delete \"{profile.Name}\"?\n\n" +
+            $"{assignedCount} account(s) are using this profile. They will automatically be switched back to \"{DalamudProfileService.SharedProfileName}\" after deletion.\n\n" +
             "The folder will be moved to Enhancer's .trash folder and will not be permanently deleted immediately.",
             "Delete Dalamud Profile", MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
