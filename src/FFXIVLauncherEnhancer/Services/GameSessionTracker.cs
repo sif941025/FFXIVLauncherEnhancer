@@ -124,6 +124,54 @@ public sealed class GameSessionTracker
         }
     }
 
+    /// <summary>
+    /// Returns true only when the exact XIVLauncher process started for this
+    /// login attempt is still running. PID reuse or a different install path
+    /// must not keep an abandoned login attempt pending.
+    /// </summary>
+    public static bool IsExpectedLauncherProcessRunning(
+        int processId,
+        DateTime expectedStartUtc,
+        string expectedExecutablePath)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            if (process.HasExited)
+                return false;
+
+            var actualStartUtc = process.StartTime.ToUniversalTime();
+            var actualPath = process.MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(actualPath) ||
+                Math.Abs((actualStartUtc - expectedStartUtc.ToUniversalTime()).TotalSeconds) > 2)
+                return false;
+
+            return string.Equals(
+                Path.GetFullPath(actualPath),
+                Path.GetFullPath(expectedExecutablePath),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Access denied is not proof that the process has exited.
+            return true;
+        }
+        catch
+        {
+            // Fail closed for cleanup: unknown process state must not be used
+            // to unlock an account or make assumptions about process identity.
+            return true;
+        }
+    }
+
     public async Task<IReadOnlyList<TrackedGameSession>> WaitForAndTrackAsync(
         int launcherProcessId,
         DateTime launcherStartUtc,
@@ -184,6 +232,13 @@ public sealed class GameSessionTracker
                     .ToList();
                 if (alreadyTracked.Count > 0)
                     return alreadyTracked;
+            }
+
+            if (!IsExpectedLauncherProcessRunning(
+                    launcherProcessId, launcherStartUtc, launcherExecutablePath))
+            {
+                progress?.Report($"偵測到 {accountName} 的 XIVLauncher 已關閉，已取消這次遊戲程序等待。");
+                return [];
             }
 
             progress?.Report($"已提交 {accountName} 的登入，正在等待 FFXIV 遊戲程序建立...");
