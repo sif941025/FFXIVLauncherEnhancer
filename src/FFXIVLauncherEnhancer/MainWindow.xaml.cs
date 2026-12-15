@@ -11,6 +11,8 @@ namespace FFXIVLauncherEnhancer;
 public partial class MainWindow : Window
 {
     private readonly LauncherLocator _launcherLocator = new();
+    private readonly XivLauncherInstallerService _xivLauncherInstallerService = new();
+    private bool _isXivLauncherInstallFlowRunning;
     private readonly LauncherLoginService _loginService = new();
     private readonly LauncherUiAutomationService _launcherUiAutomationService = new();
     private readonly SettingsStore _settingsStore = new();
@@ -87,11 +89,19 @@ public partial class MainWindow : Window
             _selectedCandidate = result.BestCandidate;
             if (_selectedCandidate is null)
             {
-                StatusTextBlock.Text = "尚未找到 XIVLauncher。請至「設定」指定 XIVLauncher.exe。";
                 LoginSelectedAccountButton.IsEnabled = false;
-                return;
+                StatusTextBlock.Text = "找不到 XIVLauncher，正在詢問是否安裝官方版本...";
+                _selectedCandidate = await OfferAndInstallXivLauncherAsync(this);
+
+                if (_selectedCandidate is null)
+                {
+                    StatusTextBlock.Text = "尚未安裝或找不到 XIVLauncher。可以稍後從「設定」重新偵測。";
+                    return;
+                }
             }
 
+            _settings.LauncherExecutablePath = _selectedCandidate.ExecutablePath;
+            SaveSettings();
             LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null;
             StatusTextBlock.Text = $"已找到 XIVLauncher：{_selectedCandidate.ExecutablePath}";
         }
@@ -103,11 +113,121 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task<LauncherCandidate?> OfferAndInstallXivLauncherAsync(Window owner)
+    {
+        if (_isXivLauncherInstallFlowRunning)
+            return null;
+
+        var answer = MessageBox.Show(
+            owner,
+            "這台電腦尚未找到 XIVLauncher，或原本指定的執行檔已不存在。\n\n" +
+            "FFXIV Launcher Enhancer 必須搭配官方 XIVLauncher 使用。\n" +
+            "要從 goatcorp 官方 GitHub Release 下載並安裝最新穩定版嗎？",
+            "需要安裝 XIVLauncher",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (answer != MessageBoxResult.Yes)
+            return null;
+
+        _isXivLauncherInstallFlowRunning = true;
+        LoginSelectedAccountButton.IsEnabled = false;
+
+        string? releasePageUrl = null;
+        try
+        {
+            StatusTextBlock.Text = "正在連線至 goatcorp 官方 GitHub，查詢最新穩定版...";
+            var release = await _xivLauncherInstallerService.GetLatestStableInstallerAsync();
+            releasePageUrl = release.ReleasePageUrl;
+
+            var installAnswer = MessageBox.Show(
+                owner,
+                $"已找到官方 XIVLauncher {release.Version}。\n\n" +
+                $"安裝檔：XIVLauncher-win-Setup.exe\n" +
+                $"大小：約 {XivLauncherInstallerService.FormatSize(release.InstallerSize)}\n" +
+                "來源：goatcorp/FFXIVQuickLauncher GitHub Releases\n\n" +
+                "按「是」後會下載安裝檔、核對 GitHub 公布的 SHA-256，驗證通過才會開啟安裝程式。安裝過程仍由官方安裝精靈處理，不會靜默安裝。",
+                $"安裝 XIVLauncher {release.Version}",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+
+            if (installAnswer != MessageBoxResult.Yes)
+            {
+                StatusTextBlock.Text = "已取消 XIVLauncher 安裝。";
+                return null;
+            }
+
+            var progress = new Progress<double>(value =>
+                StatusTextBlock.Text = $"正在下載 XIVLauncher {release.Version}... {value:P0}");
+
+            var installerPath = await _xivLauncherInstallerService.DownloadAndVerifyAsync(release, progress);
+            StatusTextBlock.Text = "XIVLauncher 安裝檔已下載並通過 SHA-256 驗證，正在開啟官方安裝精靈...";
+
+            using (var setupProcess = _xivLauncherInstallerService.StartVisibleInstaller(installerPath))
+            {
+                await setupProcess.WaitForExitAsync();
+            }
+
+            StatusTextBlock.Text = "安裝精靈已結束，正在重新偵測 XIVLauncher...";
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                await Task.Delay(750);
+                var detected = await Task.Run(() =>
+                    _launcherLocator.Detect(_settings.LauncherExecutablePath));
+
+                if (detected.BestCandidate is not null)
+                {
+                    _settings.LauncherExecutablePath = detected.BestCandidate.ExecutablePath;
+                    SaveSettings();
+                    StatusTextBlock.Text = $"已成功偵測 XIVLauncher：{detected.BestCandidate.ExecutablePath}";
+                    return detected.BestCandidate;
+                }
+            }
+
+            MessageBox.Show(
+                owner,
+                "官方安裝程式已結束，但 Enhancer 仍找不到 XIVLauncher.exe。\n\n" +
+                "請確認安裝精靈已完成，或到「設定」手動選擇 XIVLauncher.exe。",
+                "尚未偵測到 XIVLauncher",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            var openRelease = MessageBox.Show(
+                owner,
+                $"無法自動下載或安裝 XIVLauncher。\n\n{ex.Message}\n\n" +
+                "要開啟官方 GitHub Release 頁面，改由瀏覽器手動下載嗎？",
+                "XIVLauncher 安裝失敗",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (openRelease == MessageBoxResult.Yes)
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = releasePageUrl ?? "https://github.com/goatcorp/FFXIVQuickLauncher/releases",
+                    UseShellExecute = true
+                });
+            }
+
+            StatusTextBlock.Text = "XIVLauncher 安裝未完成。";
+            return null;
+        }
+        finally
+        {
+            _isXivLauncherInstallFlowRunning = false;
+        }
+    }
+
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var window = new LauncherSettingsWindow(
             _settings.LauncherExecutablePath,
-            _settings.CloseLauncherAfterGameExit)
+            _settings.CloseLauncherAfterGameExit,
+            OfferAndInstallXivLauncherAsync)
         {
             Owner = this
         };
