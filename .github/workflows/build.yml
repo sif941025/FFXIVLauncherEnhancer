@@ -41,7 +41,7 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '0.1.19'
+            $version = '0.1.20'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
