@@ -196,7 +196,7 @@ jobs:
           }
 
           $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          foreach ($required in @("new AddOtpAccountDialog(account,", "_otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret)", "ModifierKeys.Control | ModifierKeys.Shift", "(Keyboard.Modifiers & requiredModifiers) != requiredModifiers", "Hold Ctrl + Shift continuously before deletion")) {
+          foreach ($required in @("new AddOtpAccountDialog(account,", "_otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret)", "ModifierKeys.Control | ModifierKeys.Shift", "(Keyboard.Modifiers & requiredModifiers) != requiredModifiers", "Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.")) {
             if (-not $mainCode.Contains($required)) { throw "Account OTP flow is missing: $required" }
           }
           if ($mainCode.Contains("OtpSecretPasswordBox") -or $mainCode.Contains("SaveOtpButton")) {
