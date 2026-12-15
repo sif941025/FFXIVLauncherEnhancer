@@ -371,6 +371,26 @@ public partial class MainWindow : Window
         RefreshOtpPreview();
     }
 
+    private void CopyOtpButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedAccount is null)
+            return;
+
+        try
+        {
+            var secret = _otpSecretStore.ReadSecret(_selectedAccount.Id);
+            if (string.IsNullOrWhiteSpace(secret))
+                return;
+
+            Clipboard.SetText(TotpGenerator.Generate(secret));
+            StatusTextBlock.Text = $"已複製 {_selectedAccount.UserName} 的 OTP 驗證碼。";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"無法複製 OTP：{ex.Message}";
+        }
+    }
+
     private void SaveOtpButton_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedAccount is null)
@@ -428,6 +448,8 @@ public partial class MainWindow : Window
         OtpSecretPasswordBox.Clear();
         OtpCodeTextBlock.Text = "------";
         OtpCountdownTextBlock.Text = "尚未設定 OTP";
+        OtpCountdownProgressBar.Value = 0;
+        CopyOtpButton.IsEnabled = false;
         SaveOtpButton.IsEnabled = false;
         DeleteOtpButton.IsEnabled = false;
         LoginSelectedAccountButton.IsEnabled = false;
@@ -445,19 +467,25 @@ public partial class MainWindow : Window
             {
                 OtpCodeTextBlock.Text = "------";
                 OtpCountdownTextBlock.Text = "尚未設定 OTP 密鑰";
+                OtpCountdownProgressBar.Value = 0;
+                CopyOtpButton.IsEnabled = false;
                 DeleteOtpButton.IsEnabled = false;
                 return;
             }
 
             OtpCodeTextBlock.Text = TotpGenerator.Generate(secret);
             var remaining = 30 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30);
-            OtpCountdownTextBlock.Text = $"每 30 秒更新 · {remaining} 秒後更新";
+            OtpCountdownTextBlock.Text = $"{remaining} 秒後更新";
+            OtpCountdownProgressBar.Value = remaining;
+            CopyOtpButton.IsEnabled = true;
             DeleteOtpButton.IsEnabled = true;
         }
         catch (Exception ex)
         {
             OtpCodeTextBlock.Text = "錯誤";
             OtpCountdownTextBlock.Text = ex.Message;
+            OtpCountdownProgressBar.Value = 0;
+            CopyOtpButton.IsEnabled = false;
         }
     }
 
