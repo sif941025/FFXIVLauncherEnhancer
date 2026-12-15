@@ -56,7 +56,6 @@ public sealed class LauncherUiAutomationService
                 return new LoginAutomationResult(false, false,
                     "XIVLauncher 的登入按鈕目前不可用，可能仍在載入或登入流程已開始。");
 
-            loginButton.GetCurrentPattern(InvokePattern.Pattern);
             ((InvokePattern)loginButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         }
         catch (Exception ex)
@@ -195,7 +194,6 @@ public sealed class LauncherUiAutomationService
         var buttons = root.FindAll(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
 
-        AutomationElement? fallback = null;
         for (var i = 0; i < buttons.Count; i++)
         {
             var button = buttons[i];
@@ -206,12 +204,9 @@ public sealed class LauncherUiAutomationService
                 name.Equals("Log in", StringComparison.OrdinalIgnoreCase))
                 return button;
 
-            // Some translated launcher builds expose an empty Automation Name.
-            if (string.IsNullOrWhiteSpace(name) && fallback is null && button.Current.IsEnabled)
-                fallback = button;
         }
 
-        return fallback;
+        return null;
     }
 
     private static AutomationElement? FindOtpTextBox(AutomationElement root)
@@ -269,9 +264,9 @@ public sealed class LauncherUiAutomationService
     private static IReadOnlyList<IntPtr> GetTopLevelWindows(int processId)
     {
         var handles = new List<IntPtr>();
-        EnumWindows((handle, _) =>
+        EnumWindows((handle, lParam) =>
         {
-            _ = GetWindowThreadProcessId(handle, out var ownerProcessId);
+            GetWindowThreadProcessId(handle, out var ownerProcessId);
             if (ownerProcessId == (uint)processId && IsWindowVisible(handle))
                 handles.Add(handle);
             return true;
