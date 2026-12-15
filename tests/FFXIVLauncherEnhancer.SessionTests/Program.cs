@@ -267,14 +267,15 @@ static int RunQuickLinkPreferenceTests()
         settings.SkippedUpdateVersion is null);
 
     settings.AutoCheckForUpdates = false;
-    settings.SkippedUpdateVersion = "0.1.26";
+    settings.SkippedUpdateVersion = "1.0.0";
+    settings.EnableBetaChannel = true;
     var serialized = System.Text.Json.JsonSerializer.Serialize(settings);
     var restored = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(serialized);
 
     Check("automatic update preference persists through settings serialization",
         restored?.AutoCheckForUpdates == false);
     Check("skipped version persists through settings serialization",
-        restored?.SkippedUpdateVersion == "0.1.26");
+        restored?.SkippedUpdateVersion == "1.0.0");
 
     Console.WriteLine();
     Console.WriteLine($"{6 - failures}/{6} shortcut/update preference tests passed.");
