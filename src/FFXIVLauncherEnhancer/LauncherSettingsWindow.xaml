@@ -204,7 +204,17 @@
                                                   SelectedValuePath="Tag" SelectedValue="{Binding UrlMode, UpdateSourceTrigger=PropertyChanged}"
                                                   Margin="0,0,8,0">
                                             <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="預設推薦" Tag="Default"/>
-                                            <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="自訂網址" Tag="Custom"/>
+                                            <ComboBoxItem Content="自訂網址" Tag="Custom">
+                                                <ComboBoxItem.Style>
+                                                    <Style TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource SettingsComboItemStyle}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.Id, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="xivlauncher">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ComboBoxItem.Style>
+                                            </ComboBoxItem>
                                             <ComboBoxItem Style="{StaticResource SettingsComboItemStyle}" Content="停用" Tag="Disabled"/>
                                         </ComboBox>
                                         <TextBox Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch"
