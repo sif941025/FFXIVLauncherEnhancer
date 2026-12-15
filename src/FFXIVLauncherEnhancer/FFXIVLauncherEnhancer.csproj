@@ -14,8 +14,4 @@
     <Authors>SIF Shifts</Authors>
     <Description>Companion utility for XIVLauncher.</Description>
   </PropertyGroup>
-  <ItemGroup>
-    <Reference Include="UIAutomationClient" />
-    <Reference Include="UIAutomationTypes" />
-  </ItemGroup>
 </Project>
