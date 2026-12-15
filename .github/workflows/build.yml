@@ -152,7 +152,9 @@ jobs:
         shell: pwsh
         run: |
           $tag = "beta-$env:APP_VERSION"
-          gh release create "$tag" installer-output/FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe artifacts/beta-win-x64/FFXIVLauncherEnhancer.exe --target $env:GITHUB_SHA --title "FFXIV Launcher Enhancer Beta $env:APP_VERSION" --prerelease --generate-notes
+          $portableAsset = "artifacts/beta-win-x64/FFXIVLauncherEnhancer-Beta-Portable-win-x64.exe"
+          Copy-Item "artifacts/beta-win-x64/FFXIVLauncherEnhancer.exe" $portableAsset -Force
+          gh release create "$tag" installer-output/FFXIVLauncherEnhancer-Beta-Setup-win-x64.exe $portableAsset --target $env:GITHUB_SHA --title "FFXIV Launcher Enhancer Beta $env:APP_VERSION" --prerelease --generate-notes
 
       - name: Publish Stable GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.channel == 'stable' && inputs.release_version != '')
