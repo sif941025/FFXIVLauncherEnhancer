@@ -79,8 +79,23 @@ static int RunDalamudProfileTests()
             shared.VfsDatabasePath == Path.Combine(expectedRoaming, "dalamudVfs.db") &&
             shared.PluginConfigsDirectory == Path.Combine(expectedRoaming, "pluginConfigs"));
         Directory.CreateDirectory(shared.PluginDirectory);
+        Directory.CreateDirectory(shared.DevPluginDirectory);
         Directory.CreateDirectory(shared.PluginConfigsDirectory);
-        File.WriteAllText(shared.ConfigurationPath, "{\"profile\":\"shared\"}");
+        var sharedDevPlugin = Path.Combine(shared.DevPluginDirectory, "CapturePlugin.dll");
+        File.WriteAllText(sharedDevPlugin, "dev plugin binary placeholder");
+        File.WriteAllText(shared.ConfigurationPath,
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                profile = "shared",
+                DevPluginLoadLocations = new[]
+                {
+                    new { Path = sharedDevPlugin, IsEnabled = true, Nickname = "Capture" }
+                },
+                DevPluginSettings = new Dictionary<string, object>
+                {
+                    [sharedDevPlugin] = new { StartOnBoot = true }
+                }
+            }));
         File.WriteAllText(shared.UiConfigurationPath, "shared-ui");
         File.WriteAllText(shared.VfsDatabasePath, "shared-vfs");
         File.WriteAllText(
@@ -100,6 +115,18 @@ static int RunDalamudProfileTests()
             File.ReadAllText(clonePaths.ConfigurationPath).Contains("shared", StringComparison.Ordinal));
         Check("copying shared profile copies installed plugins",
             File.Exists(Path.Combine(clonePaths.PluginDirectory, "ExamplePlugin", "manifest.json")));
+        Check("copying shared profile copies dev plugins",
+            File.Exists(Path.Combine(clonePaths.DevPluginDirectory, "CapturePlugin.dll")));
+        using (var copiedConfig = System.Text.Json.JsonDocument.Parse(File.ReadAllText(clonePaths.ConfigurationPath)))
+        {
+            var copiedDevPath = copiedConfig.RootElement
+                .GetProperty("DevPluginLoadLocations")[0].GetProperty("Path").GetString();
+            Check("copied dev plugin load location is rebased to the new profile",
+                copiedDevPath == Path.Combine(clonePaths.DevPluginDirectory, "CapturePlugin.dll"));
+            Check("copied dev plugin settings key is rebased to the new profile",
+                copiedConfig.RootElement.GetProperty("DevPluginSettings")
+                    .TryGetProperty(Path.Combine(clonePaths.DevPluginDirectory, "CapturePlugin.dll"), out _));
+        }
         Check("copying shared profile copies plugin configs",
             File.Exists(Path.Combine(clonePaths.PluginConfigsDirectory, "ExamplePlugin.json")));
         Check("copying profile excludes log files",
@@ -112,6 +139,8 @@ static int RunDalamudProfileTests()
             File.ReadAllText(blankPaths.ConfigurationPath).Trim() == "{}");
         Check("blank profile contains no installed plugins",
             !Directory.EnumerateFiles(blankPaths.PluginDirectory, "*", SearchOption.AllDirectories).Any());
+        Check("blank profile contains no dev plugins",
+            !Directory.EnumerateFiles(blankPaths.DevPluginDirectory, "*", SearchOption.AllDirectories).Any());
         Check("blank profile contains no plugin configuration files",
             !Directory.EnumerateFiles(blankPaths.PluginConfigsDirectory, "*", SearchOption.AllDirectories).Any());
 
@@ -119,6 +148,8 @@ static int RunDalamudProfileTests()
         var secondPaths = service.ResolvePaths(secondClone.Id);
         Check("copying a custom profile copies its installed plugins",
             File.Exists(Path.Combine(secondPaths.PluginDirectory, "ExamplePlugin", "manifest.json")));
+        Check("copying a custom profile copies dev plugins",
+            File.Exists(Path.Combine(secondPaths.DevPluginDirectory, "CapturePlugin.dll")));
 
         service.SetAssignedProfileId(settings, "test-account", blank.Id);
         Check("account can be assigned to a custom profile",
