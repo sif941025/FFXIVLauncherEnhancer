@@ -104,9 +104,9 @@
                                  AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                         <TextBlock x:Name="ProfileUsageTextBlock" Foreground="#AAB4C4" FontSize="11"
                                    Margin="0,14,0,0" TextWrapping="Wrap"/>
-                        <TextBlock Text="這個設定檔會獨立保存已安裝插件、dalamudConfig.json、pluginConfigs、UI 位置和 VFS 資料。"
+                        <TextBlock Text="這個設定檔會獨立保存已安裝插件、開發插件、dalamudConfig.json、pluginConfigs、UI 位置和 VFS 資料。"
                                    Foreground="#8994A6" FontSize="11" Margin="0,12,0,0" TextWrapping="Wrap"/>
-                        <TextBlock Text="注意：官方 Injector 目前沒有獨立 devPlugins 路徑參數，因此開發插件目錄仍與 XIVLauncher 共用。"
+                        <TextBlock Text="注意：複製設定檔時，標準 devPlugins 路徑會一併複製並改指向新設定檔；若 Dalamud 設定引用其他外部資料夾，該外部路徑仍會維持原樣。"
                                    Foreground="#D8B56D" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"/>
                         <WrapPanel Margin="0,22,0,0">
                             <Button Content="開啟資料夾" Click="OpenProfileFolderButton_Click"/>
