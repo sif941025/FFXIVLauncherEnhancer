@@ -80,10 +80,10 @@ jobs:
           }
 
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if ($project -notmatch '<ApplicationIcon>Assets\\FFXIVLauncherEnhancer\.ico</ApplicationIcon>') {
+          if (-not $project.Contains('<ApplicationIcon>Assets\FFXIVLauncherEnhancer.ico</ApplicationIcon>')) {
             throw "The executable does not declare the Windows application icon."
           }
-          if ($project -notmatch '<EmbeddedResource Include="Assets\\FFXIVLauncherEnhancer\.ico">') {
+          if (-not $project.Contains('<EmbeddedResource Include="Assets\FFXIVLauncherEnhancer.ico">')) {
             throw "The WPF window icon resource is not embedded."
           }
 
@@ -91,7 +91,7 @@ jobs:
           if ($installer -notmatch '(?m)^SetupIconFile=') {
             throw "The installer setup icon is not configured."
           }
-          if ($installer -notmatch 'IconFilename: "\\{app\\}\\\\\\{#MyAppExeName\\}"') {
+          if (-not $installer.Contains('IconFilename: "{app}\{#MyAppExeName}"')) {
             throw "Start Menu/Desktop shortcuts do not explicitly use the application icon."
           }
 
