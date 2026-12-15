@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private readonly OtpSecretStore _otpSecretStore = new();
     private readonly GameSessionTracker _sessionTracker = new();
     private readonly LauncherWindowRetirementManager _launcherWindowRetirementManager = new();
+    private readonly DalamudProfileService _dalamudProfileService = new();
+    private readonly DalamudInjectionService _dalamudInjectionService = new();
     private readonly ObservableCollection<XivLauncherAccount> _accounts = [];
 
     private readonly DispatcherTimer _otpTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -32,6 +34,7 @@ public partial class MainWindow : Window
     private LauncherCandidate? _selectedCandidate;
     private XivLauncherAccount? _selectedAccount;
     private bool _isSyncingAccounts;
+    private bool _isUpdatingProfileSelection;
     private string? _pendingRestartAccountId;
     private LaunchMode _pendingRestartMode;
     private DateTime _restartConfirmExpiresUtc;
@@ -44,7 +47,9 @@ public partial class MainWindow : Window
         AccountsListBox.ItemsSource = _accounts;
 
         _settings.CustomQuickLinks ??= [];
+        _dalamudProfileService.NormalizeSettings(_settings);
         RefreshCustomQuickLinks();
+        RefreshDalamudProfileSelector();
 
         Loaded += MainWindow_Loaded;
         Closing += (_, _) =>
