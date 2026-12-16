@@ -52,7 +52,9 @@ public static class ThemeService
         ["#F0C2CC"] = "#9F1239",
         ["#A997A1"] = "#6B4A55",
         ["#F5C86B"] = "#92400E",
-        ["#D8B56D"] = "#854D0E"
+        ["#D8B56D"] = "#854D0E",
+        ["#70C6A2"] = "#15803D",
+        ["#9B8CE8"] = "#6D28D9"
     };
 
     public static string CurrentTheme { get; private set; } = Dark;
