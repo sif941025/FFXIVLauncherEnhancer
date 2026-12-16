@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -6,123 +8,684 @@ namespace FFXIVLauncherEnhancer.Services;
 public static class LocalizationService
 {
     public const string English = "en-US";
+    public const string Japanese = "ja-JP";
+    public const string German = "de-DE";
+    public const string French = "fr-FR";
     public const string TraditionalChinese = "zh-TW";
 
-    private static readonly Dictionary<string, string> TraditionalChineseText = new(StringComparer.Ordinal)
+    public static string CurrentLanguage { get; set; } = English;
+
+    private sealed class TextValueState(string source)
     {
-        ["Settings"] = "設定",
-        ["XIVLauncher"] = "XIVLauncher",
-        ["Executable Path"] = "執行檔路徑",
-        ["Detect / Install"] = "自動偵測／安裝",
-        ["Browse..."] = "瀏覽...",
-        ["Open Folder"] = "開啟資料夾",
-        ["Close the XIVLauncher instance started by Enhancer when the game exits"] = "遊戲結束時，關閉由 Enhancer 啟動的 XIVLauncher",
-        ["Only the XIVLauncher instance linked to that game process is affected. FFXIV and launchers for other accounts are not affected."] = "只會關閉與該遊戲程序關聯的 XIVLauncher，不影響 FFXIV 或其他帳號的啟動器。",
-        ["Updates"] = "更新",
-        ["Check whether a new version of FFXIV Launcher Enhancer is available."] = "檢查 FFXIV Launcher Enhancer 是否有新版本。",
-        ["Sync XIVLauncher Accounts Now"] = "立即同步 XIVLauncher 帳號",
-        ["Accounts are synced automatically when Enhancer starts. Use this button to manually reload them when needed."] = "Enhancer 啟動時會自動同步帳號。需要時可使用此按鈕重新載入。",
-        ["Check for updates and notify me when the app starts"] = "程式啟動時檢查更新並通知我",
-        ["Check for Updates"] = "檢查更新",
-        ["You can re-enable update notifications here after choosing Never Remind."] = "選擇「不再提醒」後，可在此重新啟用更新通知。",
-        ["Beta Channel"] = "測試版通道",
-        ["Enable the Beta channel (try features before their stable release)"] = "啟用測試版通道（提前體驗正式版發布前的功能）",
-        ["Back Up Data & Install Latest Beta"] = "備份資料並安裝最新測試版",
-        ["Return to Stable"] = "返回正式版",
-        ["Restore Backup & Return to Stable"] = "還原備份並返回正式版",
-        ["Shortcuts"] = "捷徑",
-        ["Manage every shortcut in one place. Choose a recommended website or add your own custom link."] = "在同一處管理所有捷徑。選擇推薦網站或新增自訂連結。",
-        ["Add Shortcut"] = "新增捷徑",
-        ["Select a recommended website or create a custom shortcut."] = "選擇推薦網站，或建立自訂捷徑。",
-        ["Custom Shortcut"] = "自訂捷徑",
-        ["Mog Station"] = "莫古站",
-        ["FFXIV Online Store"] = "水晶商城",
-        ["The Lodestone (Official Database)"] = "The Lodestone（官方資料庫）",
-        ["Universalis (Market Prices)"] = "Universalis（市場價格）",
-        ["Garland Tools (Database)"] = "Garland Tools（資料庫）",
-        ["Teamcraft (Crafting Tool)"] = "Teamcraft（製作工具）",
-        ["Huiji Wiki (Chinese Database)"] = "灰機 Wiki（中文資料庫）",
-        ["Huiji Wiki"] = "灰機 Wiki",
-        ["FFLogs (Combat Log Analysis)"] = "FFLogs（戰鬥紀錄分析）",
-        ["＋ Add Shortcut"] = "＋ 新增捷徑",
-        ["Only http:// and https:// URLs are accepted. Changes are saved when you click Save Settings."] = "僅接受 http:// 與 https:// 網址。按下「儲存設定」後套用變更。",
-        ["Cancel"] = "取消",
-        ["Save Settings"] = "儲存設定",
-        ["Built-in Shortcut Settings"] = "內建捷徑設定",
-        ["Recommended"] = "推薦",
-        ["Custom URL"] = "自訂網址",
-        ["Disabled"] = "停用",
-        ["Delete"] = "刪除",
-        ["Settings saved."] = "設定已儲存。",
-        ["FFXIV Launcher Enhancer"] = "FFXIV Launcher Enhancer",
-        ["A companion utility for XIVLauncher"] = "XIVLauncher 的輔助工具",
-        ["XIVLauncher Accounts"] = "XIVLauncher 帳號",
-        ["Not synced yet"] = "尚未同步",
-        ["Add an account in XIVLauncher first."] = "請先在 XIVLauncher 中新增帳號。",
-        ["Account & OTP"] = "帳號與 OTP",
-        ["Select an account on the left"] = "請從左側選擇帳號",
-        ["No game process tracked for this account."] = "目前沒有追蹤此帳號的遊戲程序。",
-        ["Dalamud Plugin Profile"] = "Dalamud 插件設定檔",
-        ["Manage..."] = "管理...",
-        ["Shared mode uses XIVLauncher's current plugins and settings."] = "共用模式會使用 XIVLauncher 目前的插件與設定。",
-        ["Show OTP"] = "顯示 OTP",
-        ["Hide OTP"] = "隱藏 OTP",
-        ["One-Time Password"] = "一次性密碼",
-        ["Copy Code"] = "複製驗證碼",
-        ["＋ Add Account Info"] = "＋ 新增帳號資訊",
-        ["Saved Account Info"] = "已儲存的帳號資訊",
-        ["Delete Account Info (Ctrl + Shift)"] = "刪除帳號資訊（Ctrl + Shift）",
-        ["Launch Game"] = "啟動遊戲",
-        ["Open XIVLauncher (No Login)"] = "開啟 XIVLauncher（不登入）",
-        ["Force Close & Relaunch（8 秒）"] = "強制關閉並重新啟動（8 秒）",
-        ["Normal"] = "一般模式",
-        ["Disable Dalamud"] = "停用 Dalamud",
-        ["Disable All Plugins"] = "停用所有插件",
-        ["Checking XIVLauncher..."] = "正在檢查 XIVLauncher...",
-        ["Language"] = "語言",
-        ["English"] = "English",
-        ["Traditional Chinese"] = "繁體中文",
-        ["Interface language. More languages may be added in future releases."] = "介面語言。未來版本將逐步加入更多語言。"
+        public string Source { get; set; } = source;
+        public string LastApplied { get; set; } = source;
+    }
+
+    private static readonly ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, TextValueState>> TextValues = new();
+
+    private static readonly Dictionary<string, string> JapaneseText = CreateMap(
+        ("Settings", "設定"),
+        ("XIVLauncher", "XIVLauncher"),
+        ("Executable Path", "実行ファイルのパス"),
+        ("Detect / Install", "自動検出 / インストール"),
+        ("Browse...", "参照..."),
+        ("Open Folder", "フォルダーを開く"),
+        ("Close the XIVLauncher instance started by Enhancer when the game exits", "ゲーム終了時にEnhancerが起動したXIVLauncherを終了する"),
+        ("Only the XIVLauncher instance linked to that game process is affected. FFXIV and launchers for other accounts are not affected.", "対象となるのは、そのゲームプロセスに関連付けられたXIVLauncherのみです。ほかのアカウントのFFXIVやランチャーには影響しません。"),
+        ("Updates", "更新"),
+        ("Check whether a new version of FFXIV Launcher Enhancer is available.", "FFXIV Launcher Enhancerの新しいバージョンを確認します。"),
+        ("Sync XIVLauncher Accounts Now", "XIVLauncherのアカウントを今すぐ同期"),
+        ("Accounts are synced automatically when Enhancer starts. Use this button to manually reload them when needed.", "Enhancerの起動時にアカウントは自動で同期されます。必要なときはこのボタンで再読み込みできます。"),
+        ("Check for updates and notify me when the app starts", "アプリの起動時に更新を確認して通知する"),
+        ("Check for Updates", "更新を確認"),
+        ("You can re-enable update notifications here after choosing Never Remind.", "「今後通知しない」を選んだ後も、ここから更新通知を再び有効にできます。"),
+        ("Beta Channel", "ベータ版チャンネル"),
+        ("Enable the Beta channel (try features before their stable release)", "ベータ版チャンネルを有効にする（正式リリース前の機能を試す）"),
+        ("Back Up Data & Install Latest Beta", "データをバックアップして最新ベータ版をインストール"),
+        ("Return to Stable", "正式版に戻る"),
+        ("Restore Backup & Return to Stable", "バックアップを復元して正式版に戻る"),
+        ("Before installing Beta, Enhancer backs up its settings, isolated plugin profiles, and game session records. Beta is installed in a separate folder and will not overwrite Stable.", "ベータ版をインストールする前に、Enhancerは設定、分離されたプラグインプロファイル、ゲームセッション記録をバックアップします。ベータ版は別のフォルダーにインストールされ、正式版を上書きしません。"),
+        ("No valid Stable backup was found.", "有効な正式版バックアップが見つかりません。"),
+        ("This restores the Stable settings and plugin profiles backed up before switching to Beta, then launches Stable. Beta data remains in its separate folder and is not merged into Stable.", "ベータ版へ切り替える前に保存した正式版の設定とプラグインプロファイルを復元して、正式版を起動します。ベータ版のデータは別フォルダーに残り、正式版には統合されません。"),
+        ("Shortcuts", "ショートカット"),
+        ("Manage every shortcut in one place. Choose a recommended website or add your own custom link.", "すべてのショートカットを一か所で管理できます。おすすめのウェブサイトを選ぶか、カスタムリンクを追加してください。"),
+        ("Button Label", "ボタンの表示名"),
+        ("Add Shortcut", "ショートカットを追加"),
+        ("Select a recommended website or create a custom shortcut.", "おすすめのウェブサイトを選ぶか、カスタムショートカットを作成してください。"),
+        ("Custom Shortcut", "カスタムショートカット"),
+        ("Custom", "カスタム"),
+        ("Mog Station", "モグステーション"),
+        ("FFXIV Online Store", "FFXIVオンラインストア"),
+        ("The Lodestone (Official Database)", "The Lodestone（公式データベース）"),
+        ("Universalis (Market Prices)", "Universalis（マーケット価格）"),
+        ("Garland Tools (Database)", "Garland Tools（データベース）"),
+        ("Teamcraft (Crafting Tool)", "Teamcraft（クラフティングツール）"),
+        ("Huiji Wiki (Chinese Database)", "Huiji Wiki（中国語データベース）"),
+        ("Huiji Wiki", "Huiji Wiki"),
+        ("FFLogs (Combat Log Analysis)", "FFLogs（戦闘ログ解析）"),
+        ("＋ Add Shortcut", "＋ ショートカットを追加"),
+        ("Shortcut Display Name", "ショートカットの表示名"),
+        ("Custom Shortcut URL (https://...)", "カスタムショートカットURL（https://...）"),
+        ("Only http:// and https:// URLs are accepted. Changes are saved when you click Save Settings.", "http://とhttps://のURLのみ使用できます。「設定を保存」を押すと変更が保存されます。"),
+        ("Cancel", "キャンセル"),
+        ("Save Settings", "設定を保存"),
+        ("Built-in Shortcut Settings", "組み込みショートカットの設定"),
+        ("Recommended", "おすすめ"),
+        ("Custom URL", "カスタムURL"),
+        ("Disabled", "無効"),
+        ("Delete", "削除"),
+        ("Settings saved.", "設定を保存しました。"),
+        ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
+        ("FFXIV Launcher Enhancer Settings", "FFXIV Launcher Enhancerの設定"),
+        ("A companion utility for XIVLauncher", "XIVLauncher用のコンパニオンツール"),
+        ("XIVLauncher Accounts", "XIVLauncherアカウント"),
+        ("Not synced yet", "まだ同期されていません"),
+        ("Add an account in XIVLauncher first.", "先にXIVLauncherでアカウントを追加してください。"),
+        ("Account & OTP", "アカウントとOTP"),
+        ("Select an account on the left", "左側からアカウントを選択してください"),
+        ("No game process tracked for this account.", "このアカウントで追跡中のゲームプロセスはありません。"),
+        ("Dalamud Plugin Profile", "Dalamudプラグインプロファイル"),
+        ("Manage...", "管理..."),
+        ("Shared mode uses XIVLauncher's current plugins and settings.", "共有モードでは現在のXIVLauncherのプラグインと設定を使用します。"),
+        ("Show OTP", "OTPを表示"),
+        ("Hide OTP", "OTPを隠す"),
+        ("One-Time Password", "ワンタイムパスワード"),
+        ("Copy Code", "コードをコピー"),
+        ("＋ Add Account Info", "＋ アカウント情報を追加"),
+        ("Saved Account Info", "保存済みアカウント情報"),
+        ("Delete Account Info (Ctrl + Shift)", "アカウント情報を削除（Ctrl + Shift）"),
+        ("Launch Game", "ゲームを起動"),
+        ("Select the launch mode for this session", "このセッションの起動モードを選択"),
+        ("Open XIVLauncher (No Login)", "XIVLauncherを開く（ログインしない）"),
+        ("Force Close & Relaunch（8 秒）", "強制終了して再起動（8秒）"),
+        ("Normal", "通常"),
+        ("Disable Dalamud", "Dalamudを無効化"),
+        ("Disable All Plugins", "すべてのプラグインを無効化"),
+        ("Checking XIVLauncher...", "XIVLauncherを確認中..."),
+        ("Language", "言語"),
+        ("Choose the display language for FFXIV Launcher Enhancer.", "FFXIV Launcher Enhancerの表示言語を選択してください。"),
+        ("English", "English"),
+        ("Traditional Chinese", "繁體中文"),
+        ("Update Beta", "ベータ版を更新"),
+        ("Add or update the OTP secret for the selected XIVLauncher account. The secret is securely stored in Windows Credential Manager and does not modify XIVLauncher's login data.", "選択したXIVLauncherアカウントのOTPシークレットを追加または更新します。シークレットはWindows資格情報マネージャーに安全に保存され、XIVLauncherのログイン情報は変更されません。"),
+        ("To delete this account's OTP secret, hold Ctrl + Shift while clicking the button below.", "このアカウントのOTPシークレットを削除するには、Ctrl + Shiftを押しながら下のボタンをクリックしてください。"),
+        ("Add Account Info", "アカウント情報を追加"),
+        ("ACCOUNT SETUP", "アカウント設定"),
+        ("Link an OTP secret to the currently selected XIVLauncher account.", "現在選択されているXIVLauncherアカウントにOTPシークレットを登録します。"),
+        ("OTP Secret Key (Base32)", "OTPシークレットキー（Base32）"),
+        ("The secret is stored securely in Windows Credential Manager and scoped to this XIVLauncher account ID. It is not written to regular settings or used to modify your XIVLauncher password.", "シークレットはWindows資格情報マネージャーに安全に保存され、このXIVLauncherアカウントIDに紐付けられます。通常の設定ファイルには保存されず、XIVLauncherのパスワードも変更しません。"),
+        ("This account already has an OTP secret. Saving a new one will replace it.", "このアカウントにはすでにOTPシークレットがあります。新しいシークレットを保存すると置き換えられます。"),
+        ("Save Account Info", "アカウント情報を保存"),
+        ("Dalamud Plugin Profile Management", "Dalamudプラグインプロファイル管理"),
+        ("Create isolated plugin environments for different accounts. Shared mode uses XIVLauncher's current Dalamud data.", "アカウントごとに分離されたプラグイン環境を作成します。共有モードでは現在のXIVLauncherのDalamudデータを使用します。"),
+        ("Existing Profiles", "既存のプロファイル"),
+        ("+ New Profile", "+ 新しいプロファイル"),
+        ("Select a profile or create a new one.", "プロファイルを選択するか、新しく作成してください。"),
+        ("Profile Details", "プロファイルの詳細"),
+        ("Profile Name", "プロファイル名"),
+        ("Description", "説明"),
+        ("This profile stores installed plugins, dev plugins, dalamudConfig.json, pluginConfigs, UI positions, and VFS data separately.", "このプロファイルは、インストール済みプラグイン、開発用プラグイン、dalamudConfig.json、pluginConfigs、UI位置、VFSデータを個別に保存します。"),
+        ("Note: When cloning a profile, the standard devPlugins directory is copied and redirected to the new profile. External directories referenced by Dalamud remain unchanged.", "注意：プロファイルを複製すると、標準のdevPluginsフォルダーがコピーされ、新しいプロファイルを参照するように変更されます。Dalamudが参照する外部フォルダーは変更されません。"),
+        ("Save Name / Description", "名前 / 説明を保存"),
+        ("Delete Profile", "プロファイルを削除"),
+        ("Create Dalamud Profile", "Dalamudプロファイルを作成"),
+        ("Description (Optional)", "説明（任意）"),
+        ("Creation Method", "作成方法"),
+        ("Choose Empty to create a clean Dalamud environment with no installed plugins or settings. Choose another source to copy its plugins and settings.", "「空」を選ぶと、プラグインや設定のない新しいDalamud環境が作成されます。別のソースを選ぶと、そのプラグインと設定がコピーされます。"),
+        ("Close all FFXIV game processes before cloning a profile to avoid copying plugin data while it is being written.", "プラグインデータの書き込み中にコピーしないよう、プロファイルを複製する前にFFXIVのゲームプロセスをすべて終了してください。"),
+        ("Create Profile", "プロファイルを作成"),
+        ("Back", "戻る"),
+        ("Done", "完了"),
+        ("Error Details", "エラーの詳細"),
+        ("ERROR DETAILS", "エラーの詳細"),
+        ("Select the error text below, or press Ctrl+A to select all and Ctrl+C to copy.", "下のエラーテキストを選択するか、Ctrl+Aですべて選択してCtrl+Cでコピーしてください。"),
+        ("Copy Error Details", "エラーの詳細をコピー"),
+        ("Close", "閉じる"),
+        ("FFXIV Launcher Enhancer Updates", "FFXIV Launcher Enhancerの更新"),
+        ("UPDATE AVAILABLE", "更新があります"),
+        ("A New Enhancer Version Is Available", "新しいEnhancerバージョンがあります"),
+        ("What's New", "更新内容"),
+        ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "今すぐ更新するか、このバージョンをスキップできます。「今後通知しない」を選んでも、設定 → 更新から手動で確認できます。"),
+        ("Never Remind", "今後通知しない"),
+        ("Skip This Version", "このバージョンをスキップ"),
+        ("Update Now", "今すぐ更新")
+    );
+
+    private static readonly Dictionary<string, string> GermanText = CreateMap(
+        ("Settings", "Einstellungen"),
+        ("XIVLauncher", "XIVLauncher"),
+        ("Executable Path", "Programmpfad"),
+        ("Detect / Install", "Erkennen / Installieren"),
+        ("Browse...", "Durchsuchen..."),
+        ("Open Folder", "Ordner öffnen"),
+        ("Close the XIVLauncher instance started by Enhancer when the game exits", "Die von Enhancer gestartete XIVLauncher-Instanz schließen, wenn das Spiel beendet wird"),
+        ("Only the XIVLauncher instance linked to that game process is affected. FFXIV and launchers for other accounts are not affected.", "Nur die mit diesem Spielprozess verknüpfte XIVLauncher-Instanz ist betroffen. FFXIV und Launcher anderer Konten bleiben unberührt."),
+        ("Updates", "Updates"),
+        ("Check whether a new version of FFXIV Launcher Enhancer is available.", "Prüfen, ob eine neue Version von FFXIV Launcher Enhancer verfügbar ist."),
+        ("Sync XIVLauncher Accounts Now", "XIVLauncher-Konten jetzt synchronisieren"),
+        ("Accounts are synced automatically when Enhancer starts. Use this button to manually reload them when needed.", "Konten werden beim Start von Enhancer automatisch synchronisiert. Mit dieser Schaltfläche kannst du sie bei Bedarf neu laden."),
+        ("Check for updates and notify me when the app starts", "Beim Start der App nach Updates suchen und mich benachrichtigen"),
+        ("Check for Updates", "Nach Updates suchen"),
+        ("You can re-enable update notifications here after choosing Never Remind.", "Nachdem du „Nie erinnern“ gewählt hast, kannst du Updatebenachrichtigungen hier wieder aktivieren."),
+        ("Beta Channel", "Beta-Kanal"),
+        ("Enable the Beta channel (try features before their stable release)", "Beta-Kanal aktivieren (Funktionen vor der stabilen Veröffentlichung testen)"),
+        ("Back Up Data & Install Latest Beta", "Daten sichern und neueste Beta installieren"),
+        ("Return to Stable", "Zur stabilen Version zurückkehren"),
+        ("Restore Backup & Return to Stable", "Sicherung wiederherstellen und zur stabilen Version zurückkehren"),
+        ("Before installing Beta, Enhancer backs up its settings, isolated plugin profiles, and game session records. Beta is installed in a separate folder and will not overwrite Stable.", "Vor der Beta-Installation sichert Enhancer die Einstellungen, getrennten Pluginprofile und Spielsitzungsdaten. Die Beta wird in einem eigenen Ordner installiert und überschreibt die stabile Version nicht."),
+        ("No valid Stable backup was found.", "Es wurde keine gültige Sicherung der stabilen Version gefunden."),
+        ("This restores the Stable settings and plugin profiles backed up before switching to Beta, then launches Stable. Beta data remains in its separate folder and is not merged into Stable.", "Die vor dem Wechsel zur Beta gesicherten Einstellungen und Pluginprofile der stabilen Version werden wiederhergestellt und anschließend gestartet. Beta-Daten bleiben im separaten Ordner und werden nicht übernommen."),
+        ("Shortcuts", "Verknüpfungen"),
+        ("Manage every shortcut in one place. Choose a recommended website or add your own custom link.", "Verwalte alle Verknüpfungen an einem Ort. Wähle eine empfohlene Website oder füge einen eigenen Link hinzu."),
+        ("Button Label", "Schaltflächenname"),
+        ("Add Shortcut", "Verknüpfung hinzufügen"),
+        ("Select a recommended website or create a custom shortcut.", "Wähle eine empfohlene Website oder erstelle eine eigene Verknüpfung."),
+        ("Custom Shortcut", "Eigene Verknüpfung"),
+        ("Custom", "Benutzerdefiniert"),
+        ("Mog Station", "Mog Station"),
+        ("FFXIV Online Store", "FFXIV Online Store"),
+        ("The Lodestone (Official Database)", "The Lodestone (offizielle Datenbank)"),
+        ("Universalis (Market Prices)", "Universalis (Marktpreise)"),
+        ("Garland Tools (Database)", "Garland Tools (Datenbank)"),
+        ("Teamcraft (Crafting Tool)", "Teamcraft (Handwerkstool)"),
+        ("Huiji Wiki (Chinese Database)", "Huiji Wiki (chinesische Datenbank)"),
+        ("Huiji Wiki", "Huiji Wiki"),
+        ("FFLogs (Combat Log Analysis)", "FFLogs (Kampflog-Analyse)"),
+        ("＋ Add Shortcut", "＋ Verknüpfung hinzufügen"),
+        ("Shortcut Display Name", "Anzeigename der Verknüpfung"),
+        ("Custom Shortcut URL (https://...)", "URL der eigenen Verknüpfung (https://...)"),
+        ("Only http:// and https:// URLs are accepted. Changes are saved when you click Save Settings.", "Es sind nur http://- und https://-Adressen zulässig. Änderungen werden mit „Einstellungen speichern“ übernommen."),
+        ("Cancel", "Abbrechen"),
+        ("Save Settings", "Einstellungen speichern"),
+        ("Built-in Shortcut Settings", "Einstellungen der integrierten Verknüpfungen"),
+        ("Recommended", "Empfohlen"),
+        ("Custom URL", "Eigene URL"),
+        ("Disabled", "Deaktiviert"),
+        ("Delete", "Löschen"),
+        ("Settings saved.", "Einstellungen gespeichert."),
+        ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
+        ("FFXIV Launcher Enhancer Settings", "Einstellungen für FFXIV Launcher Enhancer"),
+        ("A companion utility for XIVLauncher", "Ein Zusatzprogramm für XIVLauncher"),
+        ("XIVLauncher Accounts", "XIVLauncher-Konten"),
+        ("Not synced yet", "Noch nicht synchronisiert"),
+        ("Add an account in XIVLauncher first.", "Füge zuerst ein Konto in XIVLauncher hinzu."),
+        ("Account & OTP", "Konto & OTP"),
+        ("Select an account on the left", "Wähle links ein Konto aus"),
+        ("No game process tracked for this account.", "Für dieses Konto wird kein Spielprozess erfasst."),
+        ("Dalamud Plugin Profile", "Dalamud-Pluginprofil"),
+        ("Manage...", "Verwalten..."),
+        ("Shared mode uses XIVLauncher's current plugins and settings.", "Im gemeinsamen Modus werden die aktuellen Plugins und Einstellungen von XIVLauncher verwendet."),
+        ("Show OTP", "OTP anzeigen"),
+        ("Hide OTP", "OTP ausblenden"),
+        ("One-Time Password", "Einmalpasswort"),
+        ("Copy Code", "Code kopieren"),
+        ("＋ Add Account Info", "＋ Kontoinformation hinzufügen"),
+        ("Saved Account Info", "Gespeicherte Kontoinformationen"),
+        ("Delete Account Info (Ctrl + Shift)", "Kontoinformation löschen (Strg + Umschalt)"),
+        ("Launch Game", "Spiel starten"),
+        ("Select the launch mode for this session", "Startmodus für diese Sitzung auswählen"),
+        ("Open XIVLauncher (No Login)", "XIVLauncher öffnen (ohne Anmeldung)"),
+        ("Force Close & Relaunch（8 秒）", "Beenden erzwingen und neu starten (8 Sek.)"),
+        ("Normal", "Normal"),
+        ("Disable Dalamud", "Dalamud deaktivieren"),
+        ("Disable All Plugins", "Alle Plugins deaktivieren"),
+        ("Checking XIVLauncher...", "XIVLauncher wird geprüft..."),
+        ("Language", "Sprache"),
+        ("Choose the display language for FFXIV Launcher Enhancer.", "Wähle die Anzeigesprache für FFXIV Launcher Enhancer."),
+        ("English", "English"),
+        ("Traditional Chinese", "Traditionelles Chinesisch"),
+        ("Update Beta", "Beta aktualisieren"),
+        ("Add or update the OTP secret for the selected XIVLauncher account. The secret is securely stored in Windows Credential Manager and does not modify XIVLauncher's login data.", "Füge das OTP-Geheimnis für das ausgewählte XIVLauncher-Konto hinzu oder aktualisiere es. Es wird sicher im Windows-Anmeldeinformationsspeicher abgelegt und ändert keine XIVLauncher-Anmeldedaten."),
+        ("To delete this account's OTP secret, hold Ctrl + Shift while clicking the button below.", "Halte beim Klicken auf die Schaltfläche unten Strg + Umschalt gedrückt, um das OTP-Geheimnis dieses Kontos zu löschen."),
+        ("Add Account Info", "Kontoinformation hinzufügen"),
+        ("ACCOUNT SETUP", "KONTOEINRICHTUNG"),
+        ("Link an OTP secret to the currently selected XIVLauncher account.", "Verknüpfe ein OTP-Geheimnis mit dem ausgewählten XIVLauncher-Konto."),
+        ("OTP Secret Key (Base32)", "OTP-Geheimschlüssel (Base32)"),
+        ("The secret is stored securely in Windows Credential Manager and scoped to this XIVLauncher account ID. It is not written to regular settings or used to modify your XIVLauncher password.", "Das Geheimnis wird sicher im Windows-Anmeldeinformationsspeicher für diese XIVLauncher-Konto-ID abgelegt. Es wird weder in normalen Einstellungen gespeichert noch zum Ändern deines XIVLauncher-Passworts verwendet."),
+        ("This account already has an OTP secret. Saving a new one will replace it.", "Für dieses Konto ist bereits ein OTP-Geheimnis gespeichert. Ein neues ersetzt das vorhandene."),
+        ("Save Account Info", "Kontoinformation speichern"),
+        ("Dalamud Plugin Profile Management", "Dalamud-Pluginprofilverwaltung"),
+        ("Create isolated plugin environments for different accounts. Shared mode uses XIVLauncher's current Dalamud data.", "Erstelle getrennte Pluginumgebungen für verschiedene Konten. Im gemeinsamen Modus werden die aktuellen Dalamud-Daten von XIVLauncher verwendet."),
+        ("Existing Profiles", "Vorhandene Profile"),
+        ("+ New Profile", "+ Neues Profil"),
+        ("Select a profile or create a new one.", "Wähle ein Profil aus oder erstelle ein neues."),
+        ("Profile Details", "Profildetails"),
+        ("Profile Name", "Profilname"),
+        ("Description", "Beschreibung"),
+        ("This profile stores installed plugins, dev plugins, dalamudConfig.json, pluginConfigs, UI positions, and VFS data separately.", "Dieses Profil speichert installierte Plugins, Entwicklungsplugins, dalamudConfig.json, pluginConfigs, UI-Positionen und VFS-Daten getrennt."),
+        ("Note: When cloning a profile, the standard devPlugins directory is copied and redirected to the new profile. External directories referenced by Dalamud remain unchanged.", "Hinweis: Beim Klonen wird der standardmäßige devPlugins-Ordner kopiert und auf das neue Profil umgestellt. Externe, von Dalamud verwendete Ordner bleiben unverändert."),
+        ("Save Name / Description", "Name / Beschreibung speichern"),
+        ("Delete Profile", "Profil löschen"),
+        ("Create Dalamud Profile", "Dalamud-Profil erstellen"),
+        ("Description (Optional)", "Beschreibung (optional)"),
+        ("Creation Method", "Erstellungsmethode"),
+        ("Choose Empty to create a clean Dalamud environment with no installed plugins or settings. Choose another source to copy its plugins and settings.", "Wähle „Leer“, um eine saubere Dalamud-Umgebung ohne installierte Plugins oder Einstellungen zu erstellen. Wähle eine andere Quelle, um deren Plugins und Einstellungen zu kopieren."),
+        ("Close all FFXIV game processes before cloning a profile to avoid copying plugin data while it is being written.", "Schließe vor dem Klonen eines Profils alle FFXIV-Spielprozesse, damit keine gerade geschriebenen Plugindaten kopiert werden."),
+        ("Create Profile", "Profil erstellen"),
+        ("Back", "Zurück"),
+        ("Done", "Fertig"),
+        ("Error Details", "Fehlerdetails"),
+        ("ERROR DETAILS", "FEHLERDETAILS"),
+        ("Select the error text below, or press Ctrl+A to select all and Ctrl+C to copy.", "Wähle den Fehlertext aus oder drücke Strg+A zum Auswählen und Strg+C zum Kopieren."),
+        ("Copy Error Details", "Fehlerdetails kopieren"),
+        ("Close", "Schließen"),
+        ("FFXIV Launcher Enhancer Updates", "Updates für FFXIV Launcher Enhancer"),
+        ("UPDATE AVAILABLE", "UPDATE VERFÜGBAR"),
+        ("A New Enhancer Version Is Available", "Eine neue Enhancer-Version ist verfügbar"),
+        ("What's New", "Neuerungen"),
+        ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "Aktualisiere jetzt oder überspringe diese Version. Mit „Nie erinnern“ kannst du weiterhin unter Einstellungen → Updates manuell suchen."),
+        ("Never Remind", "Nie erinnern"),
+        ("Skip This Version", "Diese Version überspringen"),
+        ("Update Now", "Jetzt aktualisieren")
+    );
+
+    private static readonly Dictionary<string, string> FrenchText = CreateMap(
+        ("Settings", "Paramètres"),
+        ("XIVLauncher", "XIVLauncher"),
+        ("Executable Path", "Chemin de l’exécutable"),
+        ("Detect / Install", "Détecter / Installer"),
+        ("Browse...", "Parcourir..."),
+        ("Open Folder", "Ouvrir le dossier"),
+        ("Close the XIVLauncher instance started by Enhancer when the game exits", "Fermer l’instance de XIVLauncher lancée par Enhancer à la fermeture du jeu"),
+        ("Only the XIVLauncher instance linked to that game process is affected. FFXIV and launchers for other accounts are not affected.", "Seule l’instance de XIVLauncher liée à ce processus de jeu est concernée. FFXIV et les lanceurs des autres comptes ne sont pas affectés."),
+        ("Updates", "Mises à jour"),
+        ("Check whether a new version of FFXIV Launcher Enhancer is available.", "Vérifier si une nouvelle version de FFXIV Launcher Enhancer est disponible."),
+        ("Sync XIVLauncher Accounts Now", "Synchroniser les comptes XIVLauncher"),
+        ("Accounts are synced automatically when Enhancer starts. Use this button to manually reload them when needed.", "Les comptes sont synchronisés au démarrage d’Enhancer. Utilisez ce bouton pour les recharger si nécessaire."),
+        ("Check for updates and notify me when the app starts", "Rechercher des mises à jour au démarrage et m’en avertir"),
+        ("Check for Updates", "Rechercher des mises à jour"),
+        ("You can re-enable update notifications here after choosing Never Remind.", "Vous pouvez réactiver les notifications ici après avoir choisi « Ne plus rappeler »."),
+        ("Beta Channel", "Canal bêta"),
+        ("Enable the Beta channel (try features before their stable release)", "Activer le canal bêta (essayer les fonctionnalités avant leur sortie stable)"),
+        ("Back Up Data & Install Latest Beta", "Sauvegarder les données et installer la dernière bêta"),
+        ("Return to Stable", "Revenir à la version stable"),
+        ("Restore Backup & Return to Stable", "Restaurer la sauvegarde et revenir à la version stable"),
+        ("Before installing Beta, Enhancer backs up its settings, isolated plugin profiles, and game session records. Beta is installed in a separate folder and will not overwrite Stable.", "Avant d’installer la bêta, Enhancer sauvegarde ses paramètres, ses profils de plugins isolés et ses sessions de jeu. La bêta est installée dans un dossier distinct et ne remplace pas la version stable."),
+        ("No valid Stable backup was found.", "Aucune sauvegarde valide de la version stable n’a été trouvée."),
+        ("This restores the Stable settings and plugin profiles backed up before switching to Beta, then launches Stable. Beta data remains in its separate folder and is not merged into Stable.", "Cette opération restaure les paramètres et profils de plugins sauvegardés avant le passage en bêta, puis lance la version stable. Les données bêta restent dans leur dossier séparé."),
+        ("Shortcuts", "Raccourcis"),
+        ("Manage every shortcut in one place. Choose a recommended website or add your own custom link.", "Gérez tous vos raccourcis au même endroit. Choisissez un site recommandé ou ajoutez votre propre lien."),
+        ("Button Label", "Libellé du bouton"),
+        ("Add Shortcut", "Ajouter un raccourci"),
+        ("Select a recommended website or create a custom shortcut.", "Choisissez un site recommandé ou créez un raccourci personnalisé."),
+        ("Custom Shortcut", "Raccourci personnalisé"),
+        ("Custom", "Personnalisé"),
+        ("Mog Station", "Mog Station"),
+        ("FFXIV Online Store", "Boutique en ligne FFXIV"),
+        ("The Lodestone (Official Database)", "The Lodestone (base de données officielle)"),
+        ("Universalis (Market Prices)", "Universalis (prix du marché)"),
+        ("Garland Tools (Database)", "Garland Tools (base de données)"),
+        ("Teamcraft (Crafting Tool)", "Teamcraft (outil d’artisanat)"),
+        ("Huiji Wiki (Chinese Database)", "Huiji Wiki (base de données chinoise)"),
+        ("Huiji Wiki", "Huiji Wiki"),
+        ("FFLogs (Combat Log Analysis)", "FFLogs (analyse des journaux de combat)"),
+        ("＋ Add Shortcut", "＋ Ajouter un raccourci"),
+        ("Shortcut Display Name", "Nom affiché du raccourci"),
+        ("Custom Shortcut URL (https://...)", "URL du raccourci personnalisé (https://...)"),
+        ("Only http:// and https:// URLs are accepted. Changes are saved when you click Save Settings.", "Seules les URL http:// et https:// sont acceptées. Cliquez sur « Enregistrer les paramètres » pour appliquer les changements."),
+        ("Cancel", "Annuler"),
+        ("Save Settings", "Enregistrer les paramètres"),
+        ("Built-in Shortcut Settings", "Paramètres des raccourcis intégrés"),
+        ("Recommended", "Recommandé"),
+        ("Custom URL", "URL personnalisée"),
+        ("Disabled", "Désactivé"),
+        ("Delete", "Supprimer"),
+        ("Settings saved.", "Paramètres enregistrés."),
+        ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
+        ("FFXIV Launcher Enhancer Settings", "Paramètres de FFXIV Launcher Enhancer"),
+        ("A companion utility for XIVLauncher", "Un utilitaire compagnon pour XIVLauncher"),
+        ("XIVLauncher Accounts", "Comptes XIVLauncher"),
+        ("Not synced yet", "Pas encore synchronisé"),
+        ("Add an account in XIVLauncher first.", "Ajoutez d’abord un compte dans XIVLauncher."),
+        ("Account & OTP", "Compte et OTP"),
+        ("Select an account on the left", "Sélectionnez un compte à gauche"),
+        ("No game process tracked for this account.", "Aucun processus de jeu n’est suivi pour ce compte."),
+        ("Dalamud Plugin Profile", "Profil de plugins Dalamud"),
+        ("Manage...", "Gérer..."),
+        ("Shared mode uses XIVLauncher's current plugins and settings.", "Le mode partagé utilise les plugins et paramètres actuels de XIVLauncher."),
+        ("Show OTP", "Afficher l’OTP"),
+        ("Hide OTP", "Masquer l’OTP"),
+        ("One-Time Password", "Mot de passe à usage unique"),
+        ("Copy Code", "Copier le code"),
+        ("＋ Add Account Info", "＋ Ajouter les informations du compte"),
+        ("Saved Account Info", "Informations de compte enregistrées"),
+        ("Delete Account Info (Ctrl + Shift)", "Supprimer les informations du compte (Ctrl + Maj)"),
+        ("Launch Game", "Lancer le jeu"),
+        ("Select the launch mode for this session", "Sélectionnez le mode de lancement pour cette session"),
+        ("Open XIVLauncher (No Login)", "Ouvrir XIVLauncher (sans connexion)"),
+        ("Force Close & Relaunch（8 秒）", "Forcer la fermeture et relancer (8 s)"),
+        ("Normal", "Normal"),
+        ("Disable Dalamud", "Désactiver Dalamud"),
+        ("Disable All Plugins", "Désactiver tous les plugins"),
+        ("Checking XIVLauncher...", "Vérification de XIVLauncher..."),
+        ("Language", "Langue"),
+        ("Choose the display language for FFXIV Launcher Enhancer.", "Choisissez la langue d’affichage de FFXIV Launcher Enhancer."),
+        ("English", "English"),
+        ("Traditional Chinese", "Chinois traditionnel"),
+        ("Update Beta", "Mettre à jour la bêta"),
+        ("Add or update the OTP secret for the selected XIVLauncher account. The secret is securely stored in Windows Credential Manager and does not modify XIVLauncher's login data.", "Ajoutez ou mettez à jour le secret OTP du compte XIVLauncher sélectionné. Il est conservé dans le Gestionnaire d’identifiants Windows et ne modifie pas les informations de connexion."),
+        ("To delete this account's OTP secret, hold Ctrl + Shift while clicking the button below.", "Pour supprimer le secret OTP de ce compte, maintenez Ctrl + Maj en cliquant sur le bouton ci-dessous."),
+        ("Add Account Info", "Ajouter les informations du compte"),
+        ("ACCOUNT SETUP", "CONFIGURATION DU COMPTE"),
+        ("Link an OTP secret to the currently selected XIVLauncher account.", "Associez un secret OTP au compte XIVLauncher sélectionné."),
+        ("OTP Secret Key (Base32)", "Clé secrète OTP (Base32)"),
+        ("The secret is stored securely in Windows Credential Manager and scoped to this XIVLauncher account ID. It is not written to regular settings or used to modify your XIVLauncher password.", "Le secret est conservé en sécurité dans le Gestionnaire d’identifiants Windows et associé à l’identifiant de ce compte XIVLauncher. Il n’est pas écrit dans les paramètres ordinaires et ne modifie pas votre mot de passe."),
+        ("This account already has an OTP secret. Saving a new one will replace it.", "Ce compte possède déjà un secret OTP. L’enregistrement d’un nouveau secret le remplacera."),
+        ("Save Account Info", "Enregistrer les informations du compte"),
+        ("Dalamud Plugin Profile Management", "Gestion des profils de plugins Dalamud"),
+        ("Create isolated plugin environments for different accounts. Shared mode uses XIVLauncher's current Dalamud data.", "Créez des environnements de plugins isolés pour chaque compte. Le mode partagé utilise les données Dalamud actuelles de XIVLauncher."),
+        ("Existing Profiles", "Profils existants"),
+        ("+ New Profile", "+ Nouveau profil"),
+        ("Select a profile or create a new one.", "Sélectionnez un profil ou créez-en un."),
+        ("Profile Details", "Détails du profil"),
+        ("Profile Name", "Nom du profil"),
+        ("Description", "Description"),
+        ("This profile stores installed plugins, dev plugins, dalamudConfig.json, pluginConfigs, UI positions, and VFS data separately.", "Ce profil conserve séparément les plugins installés, les plugins de développement, dalamudConfig.json, pluginConfigs, les positions de l’interface et les données VFS."),
+        ("Note: When cloning a profile, the standard devPlugins directory is copied and redirected to the new profile. External directories referenced by Dalamud remain unchanged.", "Remarque : lors du clonage, le dossier devPlugins standard est copié et redirigé vers le nouveau profil. Les dossiers externes référencés par Dalamud restent inchangés."),
+        ("Save Name / Description", "Enregistrer le nom / la description"),
+        ("Delete Profile", "Supprimer le profil"),
+        ("Create Dalamud Profile", "Créer un profil Dalamud"),
+        ("Description (Optional)", "Description (facultatif)"),
+        ("Creation Method", "Méthode de création"),
+        ("Choose Empty to create a clean Dalamud environment with no installed plugins or settings. Choose another source to copy its plugins and settings.", "Choisissez « Vide » pour créer un environnement Dalamud sans plugins ni paramètres. Choisissez une autre source pour copier ses plugins et ses paramètres."),
+        ("Close all FFXIV game processes before cloning a profile to avoid copying plugin data while it is being written.", "Fermez tous les processus de jeu FFXIV avant de cloner un profil afin de ne pas copier des données de plugins en cours d’écriture."),
+        ("Create Profile", "Créer le profil"),
+        ("Back", "Retour"),
+        ("Done", "Terminé"),
+        ("Error Details", "Détails de l’erreur"),
+        ("ERROR DETAILS", "DÉTAILS DE L’ERREUR"),
+        ("Select the error text below, or press Ctrl+A to select all and Ctrl+C to copy.", "Sélectionnez le texte de l’erreur ci-dessous, ou appuyez sur Ctrl+A puis Ctrl+C pour le copier."),
+        ("Copy Error Details", "Copier les détails de l’erreur"),
+        ("Close", "Fermer"),
+        ("FFXIV Launcher Enhancer Updates", "Mises à jour de FFXIV Launcher Enhancer"),
+        ("UPDATE AVAILABLE", "MISE À JOUR DISPONIBLE"),
+        ("A New Enhancer Version Is Available", "Une nouvelle version d’Enhancer est disponible"),
+        ("What's New", "Nouveautés"),
+        ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "Mettez à jour maintenant ou ignorez cette version. Même avec « Ne plus rappeler », vous pouvez vérifier les mises à jour dans Paramètres → Mises à jour."),
+        ("Never Remind", "Ne plus rappeler"),
+        ("Skip This Version", "Ignorer cette version"),
+        ("Update Now", "Mettre à jour")
+    );
+
+    private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
+        ("Settings", "設定"),
+        ("XIVLauncher", "XIVLauncher"),
+        ("Executable Path", "執行檔路徑"),
+        ("Detect / Install", "自動偵測／安裝"),
+        ("Browse...", "瀏覽..."),
+        ("Open Folder", "開啟資料夾"),
+        ("Close the XIVLauncher instance started by Enhancer when the game exits", "遊戲結束時，關閉由 Enhancer 啟動的 XIVLauncher"),
+        ("Only the XIVLauncher instance linked to that game process is affected. FFXIV and launchers for other accounts are not affected.", "只會關閉與該遊戲程序關聯的 XIVLauncher，不影響 FFXIV 或其他帳號的啟動器。"),
+        ("Updates", "更新"),
+        ("Check whether a new version of FFXIV Launcher Enhancer is available.", "檢查 FFXIV Launcher Enhancer 是否有新版本。"),
+        ("Sync XIVLauncher Accounts Now", "立即同步 XIVLauncher 帳號"),
+        ("Accounts are synced automatically when Enhancer starts. Use this button to manually reload them when needed.", "Enhancer 啟動時會自動同步帳號。需要時可使用此按鈕重新載入。"),
+        ("Check for updates and notify me when the app starts", "程式啟動時檢查更新並通知我"),
+        ("Check for Updates", "檢查更新"),
+        ("You can re-enable update notifications here after choosing Never Remind.", "選擇「不再提醒」後，可在此重新啟用更新通知。"),
+        ("Beta Channel", "測試版通道"),
+        ("Enable the Beta channel (try features before their stable release)", "啟用測試版通道（提前體驗正式版發布前的功能）"),
+        ("Back Up Data & Install Latest Beta", "備份資料並安裝最新測試版"),
+        ("Return to Stable", "返回正式版"),
+        ("Restore Backup & Return to Stable", "還原備份並返回正式版"),
+        ("Before installing Beta, Enhancer backs up its settings, isolated plugin profiles, and game session records. Beta is installed in a separate folder and will not overwrite Stable.", "安裝測試版前，會先備份 Enhancer 的設定、隔離插件設定檔與程序紀錄。測試版會安裝在獨立資料夾，不會覆蓋正式版。"),
+        ("No valid Stable backup was found.", "找不到有效的正式版備份。"),
+        ("This restores the Stable settings and plugin profiles backed up before switching to Beta, then launches Stable. Beta data remains in its separate folder and is not merged into Stable.", "執行後會還原切換測試版前的正式版設定與插件設定檔，再啟動正式版。測試版資料會留在獨立資料夾，不會混入正式版。"),
+        ("Shortcuts", "捷徑"),
+        ("Manage every shortcut in one place. Choose a recommended website or add your own custom link.", "在同一處管理所有捷徑。選擇推薦網站或新增自訂連結。"),
+        ("Button Label", "按鈕標籤"),
+        ("Add Shortcut", "新增捷徑"),
+        ("Select a recommended website or create a custom shortcut.", "選擇推薦網站，或建立自訂捷徑。"),
+        ("Custom Shortcut", "自訂捷徑"),
+        ("Custom", "自訂"),
+        ("Mog Station", "莫古站"),
+        ("FFXIV Online Store", "水晶商城"),
+        ("The Lodestone (Official Database)", "The Lodestone（官方資料庫）"),
+        ("Universalis (Market Prices)", "Universalis（市場價格）"),
+        ("Garland Tools (Database)", "Garland Tools（資料庫）"),
+        ("Teamcraft (Crafting Tool)", "Teamcraft（製作工具）"),
+        ("Huiji Wiki (Chinese Database)", "灰機 Wiki（中文資料庫）"),
+        ("Huiji Wiki", "灰機 Wiki"),
+        ("FFLogs (Combat Log Analysis)", "FFLogs（戰鬥紀錄分析）"),
+        ("＋ Add Shortcut", "＋ 新增捷徑"),
+        ("Shortcut Display Name", "捷徑顯示名稱"),
+        ("Custom Shortcut URL (https://...)", "自訂捷徑網址（https://...）"),
+        ("Only http:// and https:// URLs are accepted. Changes are saved when you click Save Settings.", "僅接受 http:// 與 https:// 網址。按下「儲存設定」後套用變更。"),
+        ("Cancel", "取消"),
+        ("Save Settings", "儲存設定"),
+        ("Built-in Shortcut Settings", "內建捷徑設定"),
+        ("Recommended", "推薦"),
+        ("Custom URL", "自訂網址"),
+        ("Disabled", "停用"),
+        ("Delete", "刪除"),
+        ("Settings saved.", "設定已儲存。"),
+        ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
+        ("FFXIV Launcher Enhancer Settings", "FFXIV Launcher Enhancer 設定"),
+        ("A companion utility for XIVLauncher", "XIVLauncher 的輔助工具"),
+        ("XIVLauncher Accounts", "XIVLauncher 帳號"),
+        ("Not synced yet", "尚未同步"),
+        ("Add an account in XIVLauncher first.", "請先在 XIVLauncher 中新增帳號。"),
+        ("Account & OTP", "帳號與 OTP"),
+        ("Select an account on the left", "請從左側選擇帳號"),
+        ("No game process tracked for this account.", "目前沒有追蹤此帳號的遊戲程序。"),
+        ("Dalamud Plugin Profile", "Dalamud 插件設定檔"),
+        ("Manage...", "管理..."),
+        ("Shared mode uses XIVLauncher's current plugins and settings.", "共用模式會使用 XIVLauncher 目前的插件與設定。"),
+        ("Show OTP", "顯示 OTP"),
+        ("Hide OTP", "隱藏 OTP"),
+        ("One-Time Password", "一次性密碼"),
+        ("Copy Code", "複製驗證碼"),
+        ("＋ Add Account Info", "＋ 新增帳號資訊"),
+        ("Saved Account Info", "已儲存的帳號資訊"),
+        ("Delete Account Info (Ctrl + Shift)", "刪除帳號資訊（Ctrl + Shift）"),
+        ("Launch Game", "啟動遊戲"),
+        ("Select the launch mode for this session", "選擇此工作階段的啟動模式"),
+        ("Open XIVLauncher (No Login)", "開啟 XIVLauncher（不登入）"),
+        ("Force Close & Relaunch（8 秒）", "強制關閉並重新啟動（8 秒）"),
+        ("Normal", "一般模式"),
+        ("Disable Dalamud", "停用 Dalamud"),
+        ("Disable All Plugins", "停用所有插件"),
+        ("Checking XIVLauncher...", "正在檢查 XIVLauncher..."),
+        ("Language", "語言"),
+        ("Choose the display language for FFXIV Launcher Enhancer.", "選擇 FFXIV Launcher Enhancer 的介面語言。"),
+        ("English", "English"),
+        ("Traditional Chinese", "繁體中文"),
+        ("Update Beta", "更新測試版"),
+        ("Add or update the OTP secret for the selected XIVLauncher account. The secret is securely stored in Windows Credential Manager and does not modify XIVLauncher's login data.", "新增或更新所選 XIVLauncher 帳號的 OTP 密鑰。密鑰會安全地保存在 Windows Credential Manager，不會修改 XIVLauncher 的登入資料。"),
+        ("To delete this account's OTP secret, hold Ctrl + Shift while clicking the button below.", "若要刪除此帳號的 OTP 密鑰，請按住 Ctrl + Shift，再點擊下方按鈕。"),
+        ("Add Account Info", "新增帳號資訊"),
+        ("ACCOUNT SETUP", "帳號設定"),
+        ("Link an OTP secret to the currently selected XIVLauncher account.", "將 OTP 密鑰連結至目前所選的 XIVLauncher 帳號。"),
+        ("OTP Secret Key (Base32)", "OTP 密鑰（Base32）"),
+        ("The secret is stored securely in Windows Credential Manager and scoped to this XIVLauncher account ID. It is not written to regular settings or used to modify your XIVLauncher password.", "密鑰會安全地保存在 Windows Credential Manager，並依照此 XIVLauncher 帳號 ID 分開管理。不會寫入一般設定，也不會修改 XIVLauncher 密碼。"),
+        ("This account already has an OTP secret. Saving a new one will replace it.", "此帳號已設定 OTP 密鑰。儲存新密鑰會取代現有密鑰。"),
+        ("Save Account Info", "儲存帳號資訊"),
+        ("Dalamud Plugin Profile Management", "Dalamud 插件設定檔管理"),
+        ("Create isolated plugin environments for different accounts. Shared mode uses XIVLauncher's current Dalamud data.", "為不同帳號建立隔離的插件環境。共用模式會使用 XIVLauncher 目前的 Dalamud 資料。"),
+        ("Existing Profiles", "現有設定檔"),
+        ("+ New Profile", "+ 新增設定檔"),
+        ("Select a profile or create a new one.", "選擇設定檔，或建立新的設定檔。"),
+        ("Profile Details", "設定檔詳細資料"),
+        ("Profile Name", "設定檔名稱"),
+        ("Description", "描述"),
+        ("This profile stores installed plugins, dev plugins, dalamudConfig.json, pluginConfigs, UI positions, and VFS data separately.", "此設定檔會分別儲存已安裝插件、dev plugins、dalamudConfig.json、pluginConfigs、介面位置及 VFS 資料。"),
+        ("Note: When cloning a profile, the standard devPlugins directory is copied and redirected to the new profile. External directories referenced by Dalamud remain unchanged.", "注意：複製設定檔時，標準 devPlugins 資料夾會一併複製，並改為指向新設定檔。Dalamud 引用的外部資料夾不會更動。"),
+        ("Save Name / Description", "儲存名稱／描述"),
+        ("Delete Profile", "刪除設定檔"),
+        ("Create Dalamud Profile", "建立 Dalamud 設定檔"),
+        ("Description (Optional)", "描述（選填）"),
+        ("Creation Method", "建立方式"),
+        ("Choose Empty to create a clean Dalamud environment with no installed plugins or settings. Choose another source to copy its plugins and settings.", "選擇「空白」可建立沒有已安裝插件或設定的 Dalamud 環境；選擇其他來源則會複製其插件和設定。"),
+        ("Close all FFXIV game processes before cloning a profile to avoid copying plugin data while it is being written.", "複製設定檔前，請先關閉所有 FFXIV 遊戲程序，避免複製正在寫入的插件資料。"),
+        ("Create Profile", "建立設定檔"),
+        ("Back", "返回"),
+        ("Done", "完成"),
+        ("Error Details", "錯誤詳細資料"),
+        ("ERROR DETAILS", "錯誤詳細資料"),
+        ("Select the error text below, or press Ctrl+A to select all and Ctrl+C to copy.", "選取下方錯誤文字，或按 Ctrl+A 全選後按 Ctrl+C 複製。"),
+        ("Copy Error Details", "複製錯誤詳細資料"),
+        ("Close", "關閉"),
+        ("FFXIV Launcher Enhancer Updates", "FFXIV Launcher Enhancer 更新"),
+        ("UPDATE AVAILABLE", "有可用更新"),
+        ("A New Enhancer Version Is Available", "有新版 Enhancer 可供更新"),
+        ("What's New", "更新內容"),
+        ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "您可以立即更新或略過此版本。若選擇「不再提醒」，仍可在「設定 → 更新」手動檢查。"),
+        ("Never Remind", "不再提醒"),
+        ("Skip This Version", "略過此版本"),
+        ("Update Now", "立即更新")
+    );
+
+    private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
+        pairs.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+
+    private static IReadOnlyDictionary<string, string> GetMap(string language) => language switch
+    {
+        Japanese => JapaneseText,
+        German => GermanText,
+        French => FrenchText,
+        TraditionalChinese => TraditionalChineseText,
+        _ => EmptyText
     };
 
+    private static readonly IReadOnlyDictionary<string, string> EmptyText =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private static readonly Regex BackupSummaryPattern = new(
+        @"^Backup version v(.+?) · (.+?) · ([\d,.]+) files$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex VersionSummaryPattern = new(
+        @"^Current version v(.+?)\s+→\s+Latest version v(.+?)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, TextValueState>> TextValues = new();
+
     public static string Normalize(string? language) =>
-        string.Equals(language, TraditionalChinese, StringComparison.OrdinalIgnoreCase)
-            ? TraditionalChinese : English;
+        language?.ToLowerInvariant() switch
+        {
+            "ja-jp" => Japanese,
+            "de-de" => German,
+            "fr-fr" => French,
+            "zh-tw" => TraditionalChinese,
+            _ => English
+        };
+
+    public static string Translate(string value) => Translate(value, CurrentLanguage);
+
+    public static string Translate(string value, string? language)
+    {
+        var code = Normalize(language);
+        if (code == English)
+            return value;
+
+        var match = BackupSummaryPattern.Match(value);
+        if (match.Success)
+            return FormatBackupSummary(code, match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value);
+
+        match = VersionSummaryPattern.Match(value);
+        if (match.Success)
+            return FormatVersionSummary(code, match.Groups[1].Value, match.Groups[2].Value);
+
+        return GetMap(code).TryGetValue(value, out var translated) ? translated : value;
+    }
+
+    private static string FormatBackupSummary(string language, string version, string date, string files)
+    {
+        var template = language switch
+        {
+            Japanese => "バックアップ v{0} · {1} · {2} ファイル",
+            German => "Sicherung v{0} · {1} · {2} Dateien",
+            French => "Sauvegarde v{0} · {1} · {2} fichiers",
+            TraditionalChinese => "備份版本 v{0} · {1} · {2} 個檔案",
+            _ => "Backup version v{0} · {1} · {2} files"
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, version, date, files);
+    }
+
+    private static string FormatVersionSummary(string language, string current, string latest)
+    {
+        var template = language switch
+        {
+            Japanese => "現在のバージョン v{0}    →    最新バージョン v{1}",
+            German => "Aktuelle Version v{0}    →    Neueste Version v{1}",
+            French => "Version actuelle v{0}    →    dernière version v{1}",
+            TraditionalChinese => "目前版本 v{0}    →    最新版本 v{1}",
+            _ => "Current version v{0}    →    Latest version v{1}"
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, current, latest);
+    }
 
     public static void Apply(DependencyObject root, string? language)
     {
-        if (Normalize(language) != TraditionalChinese)
-            return;
+        var code = Normalize(language);
+        ApplyToElement(root, code);
 
-        ApplyToElement(root);
+        if (root is ComboBox comboBox)
+        {
+            foreach (var item in comboBox.Items)
+                if (item is ComboBoxItem comboItem)
+                    ApplyToElement(comboItem, code);
+        }
+
         var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
-            Apply(root, language, i);
+            Apply(root, code, i);
     }
 
-    private static void Apply(DependencyObject root, string? language, int childIndex)
+    private static void Apply(DependencyObject root, string language, int childIndex)
     {
         var child = System.Windows.Media.VisualTreeHelper.GetChild(root, childIndex);
-        ApplyToElement(child);
+        ApplyToElement(child, language);
+
+        if (child is ComboBox comboBox)
+        {
+            foreach (var item in comboBox.Items)
+                if (item is ComboBoxItem comboItem)
+                    ApplyToElement(comboItem, language);
+        }
+
         var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(child);
         for (var i = 0; i < count; i++)
             Apply(child, language, i);
     }
 
-    private static void ApplyToElement(DependencyObject element)
+    private static void ApplyToElement(DependencyObject element, string language)
     {
-        if (element is Window window)
-            window.Title = Translate(window.Title);
-        if (element is TextBlock textBlock)
-            textBlock.Text = Translate(textBlock.Text);
-        if (element is Button button && button.Content is string buttonText)
-            button.Content = Translate(buttonText);
-        if (element is CheckBox checkBox && checkBox.Content is string checkText)
-            checkBox.Content = Translate(checkText);
-        if (element is ComboBoxItem comboItem && comboItem.Content is string comboText)
-            comboItem.Content = Translate(comboText);
+        if (element is Window)
+            ApplyText(element, Window.TitleProperty, language);
+        if (element is TextBlock)
+            ApplyText(element, TextBlock.TextProperty, language);
+        if (element is Button)
+            ApplyText(element, Button.ContentProperty, language);
+        if (element is CheckBox)
+            ApplyText(element, CheckBox.ContentProperty, language);
+        if (element is ComboBoxItem comboItem && !IsLanguageOption(comboItem))
+            ApplyText(element, ComboBoxItem.ContentProperty, language);
     }
 
-    public static string Translate(string value) =>
-        TraditionalChineseText.TryGetValue(value, out var translated) ? translated : value;
+    private static bool IsLanguageOption(ComboBoxItem item) =>
+        ItemsControl.ItemsControlFromItemContainer(item) is ComboBox comboBox &&
+        string.Equals(comboBox.Name, "LanguageComboBox", StringComparison.Ordinal);
+
+    private static void ApplyText(DependencyObject element, DependencyProperty property, string language)
+    {
+        if (element.GetValue(property) is not string current)
+            return;
+
+        var values = TextValues.GetOrCreateValue(element);
+        if (!values.TryGetValue(property, out var state))
+        {
+            state = new TextValueState(current);
+            values[property] = state;
+        }
+        else if (!string.Equals(current, state.LastApplied, StringComparison.Ordinal) &&
+                 !string.Equals(current, state.Source, StringComparison.Ordinal))
+        {
+            state.Source = current;
+        }
+
+        var translated = Translate(state.Source, language);
+        state.LastApplied = translated;
+        element.SetCurrentValue(property, translated);
+    }
 }
