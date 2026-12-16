@@ -166,7 +166,10 @@ public partial class MainWindow : Window
                 SyncAccountsFromDisk();
                 AccountsListBox.SelectedItem = _accounts.FirstOrDefault(account =>
                     string.Equals(account.Id, added.Id, StringComparison.OrdinalIgnoreCase));
-                StatusTextBlock.Text = $"Account {added.UserName} was added to XIVLauncher and synced with Enhancer.";
+                StatusTextBlock.Text = LocalizationService.Format(
+                "Account {0} was added to XIVLauncher and synced with Enhancer.",
+                _settings.Language,
+                added.UserName);
                 return;
             }
 
@@ -1311,7 +1314,7 @@ public partial class MainWindow : Window
         RestartPromptTextBlock.Text = string.Empty;
         RestartPromptTextBlock.Visibility = Visibility.Collapsed;
         if (IsLoaded)
-            ApplyMainWindowLocalization();
+            LoginSelectedAccountButton.Content = LocalizationService.Translate("Launch Game", _settings.Language);
     }
 
     private void RefreshAccountSessionStatuses()
@@ -1327,14 +1330,8 @@ public partial class MainWindow : Window
             _launcherWindowRetirementManager.Clear();
         }
 
-        var active = _sessionTracker.GetActiveSessions();
         foreach (var account in _accounts)
-        {
-            var sessions = active.Where(x =>
-                string.Equals(x.AccountId, account.Id, StringComparison.OrdinalIgnoreCase)).ToList();
-
             account.SessionStatus = GetLocalizedSessionStatus(account);
-        }
 
         AccountsListBox.Items.Refresh();
         if (_selectedAccount is not null)
@@ -1546,7 +1543,7 @@ public partial class MainWindow : Window
 
     private void ShowAccountDetailsPanel()
     {
-        var transition = ++_accountDetailsTransitionVersion;
+        ++_accountDetailsTransitionVersion;
         var panel = AccountDetailsPanel;
         var translation = AccountDetailsTranslation;
 
@@ -1698,10 +1695,14 @@ public partial class MainWindow : Window
     private void ApplyMainWindowLocalization()
     {
         LocalizationService.Apply(this, _settings.Language);
+        RefreshLocalizedAccountPanelTexts();
+    }
 
-        // Dynamic strings are authored in code and must be rebuilt after the
-        // static XAML pass; otherwise the old translated value can be captured
-        // as a new English source and displayed again when switching accounts.
+    private void RefreshLocalizedAccountPanelTexts()
+    {
+        // Rebuild programmatically generated strings after the XAML translation
+        // pass. They are not static XAML labels and must not be translated by
+        // replacing the selected account's values with stale source text.
         SetOtpPanelVisibility(OtpSettingsPanel.Visibility == Visibility.Visible);
 
         foreach (var account in _accounts)
@@ -1733,7 +1734,7 @@ public partial class MainWindow : Window
         UpdateOtpDeleteArmedState();
         RefreshOtpPreview();
         UpdateGameSessionDisplay(_selectedAccount);
-        ApplyMainWindowLocalization();
+        RefreshLocalizedAccountPanelTexts();
     }
 
     private void UpdateSelectedAccountSummary()
@@ -1951,7 +1952,7 @@ public partial class MainWindow : Window
         SelectedAccountTextBlock.Text = LocalizationService.Translate("Select an account on the left", _settings.Language);
         GameSessionTextBlock.Text = LocalizationService.Translate("No account selected.", _settings.Language);
         OtpCodeTextBlock.Text = "------";
-        OtpCountdownTextBlock.Text = "OTP is not configured";
+        OtpCountdownTextBlock.Text = LocalizationService.Translate("OTP is not configured", _settings.Language);
         OtpCountdownProgressBar.Value = 0;
         CopyOtpButton.IsEnabled = false;
         AddOtpAccountButton.IsEnabled = false;
