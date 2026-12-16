@@ -1421,7 +1421,6 @@ public partial class MainWindow : Window
                 "Synced {0} account(s). Account passwords remain managed by XIVLauncher.",
                 _settings.Language,
                 _accounts.Count);
-            ApplyMainWindowLocalization();
         }
         catch (Exception ex)
         {
