@@ -1547,12 +1547,46 @@ public partial class MainWindow : Window
         if (DeleteOtpButton is null)
             return;
 
-        DeleteOtpButton.Background = new SolidColorBrush(armed
-            ? Color.FromRgb(0x8B, 0x3F, 0x55)
-            : Color.FromRgb(0x3A, 0x25, 0x2E));
-        DeleteOtpButton.BorderBrush = new SolidColorBrush(armed
-            ? Color.FromRgb(0xF0, 0x8A, 0xA0)
-            : Color.FromRgb(0x88, 0x50, 0x5E));
+        var isLight = ThemeService.CurrentTheme == ThemeService.Light;
+        Color background;
+        Color border;
+        Color foreground;
+
+        if (!DeleteOtpButton.IsEnabled)
+        {
+            background = isLight
+                ? Color.FromRgb(0xF1, 0xF5, 0xF9)
+                : Color.FromRgb(0x25, 0x2D, 0x3C);
+            border = isLight
+                ? Color.FromRgb(0xCB, 0xD5, 0xE1)
+                : Color.FromRgb(0x4B, 0x55, 0x63);
+            foreground = isLight
+                ? Color.FromRgb(0x64, 0x74, 0x8B)
+                : Color.FromRgb(0x9C, 0xA3, 0xAF);
+        }
+        else if (armed)
+        {
+            background = Color.FromRgb(0x8B, 0x3F, 0x55);
+            border = Color.FromRgb(0xF0, 0x8A, 0xA0);
+            foreground = Colors.White;
+        }
+        else if (isLight)
+        {
+            // Pale rose surface with dark burgundy text for Light theme.
+            background = Color.FromRgb(0xFF, 0xF1, 0xF2);
+            border = Color.FromRgb(0xFC, 0xA5, 0xA5);
+            foreground = Color.FromRgb(0x9F, 0x12, 0x39);
+        }
+        else
+        {
+            background = Color.FromRgb(0x3A, 0x25, 0x2E);
+            border = Color.FromRgb(0x88, 0x50, 0x5E);
+            foreground = Color.FromRgb(0xF0, 0xC2, 0xCC);
+        }
+
+        DeleteOtpButton.Background = new SolidColorBrush(background);
+        DeleteOtpButton.BorderBrush = new SolidColorBrush(border);
+        DeleteOtpButton.Foreground = new SolidColorBrush(foreground);
     }
 
     private TranslateTransform AccountDetailsTranslation =>
@@ -1763,6 +1797,7 @@ public partial class MainWindow : Window
         // pass. They are not static XAML labels and must not be translated by
         // replacing the selected account's values with stale source text.
         SetOtpPanelVisibility(OtpSettingsPanel.Visibility == Visibility.Visible);
+        UpdateOtpDeleteArmedState();
         AccountCountTextBlock.Text = LocalizationService.Format("Synced {0} account(s)", _settings.Language, _accounts.Count);
 
         foreach (var account in _accounts)

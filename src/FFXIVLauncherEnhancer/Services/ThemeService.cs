@@ -83,5 +83,13 @@ public static class ThemeService
             var color = (Color)ColorConverter.ConvertFromString(colorValue)!;
             resources[key] = new SolidColorBrush(color);
         }
+
+        // Keep disabled controls intentionally muted, but readable in both themes.
+        resources["DisabledButtonBackgroundBrush"] = new SolidColorBrush(
+            (Color)ColorConverter.ConvertFromString(isLight ? "#EDE9FE" : "#38304F")!);
+        resources["DisabledButtonBorderBrush"] = new SolidColorBrush(
+            (Color)ColorConverter.ConvertFromString(isLight ? "#C4B5FD" : "#5A4D86")!);
+        resources["DisabledButtonForegroundBrush"] = new SolidColorBrush(
+            (Color)ColorConverter.ConvertFromString(isLight ? "#4C1D95" : "#C4B5FD")!);
     }
 }

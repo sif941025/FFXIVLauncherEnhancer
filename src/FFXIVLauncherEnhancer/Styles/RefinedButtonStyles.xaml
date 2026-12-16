@@ -144,7 +144,9 @@
                         </Trigger>
 
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="ButtonChrome" Property="Opacity" Value="0.48"/>
+                            <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource DisabledButtonBackgroundBrush}"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource DisabledButtonBorderBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource DisabledButtonForegroundBrush}"/>
                             <Setter Property="Cursor" Value="Arrow"/>
                         </Trigger>
                     </ControlTemplate.Triggers>

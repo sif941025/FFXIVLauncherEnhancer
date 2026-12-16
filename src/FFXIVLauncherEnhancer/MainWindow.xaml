@@ -335,11 +335,11 @@
                                 <StackPanel>
                                     <TextBlock Text="Saved Account Info"
                                                Foreground="{DynamicResource ThemeBrush_F0C2CC}"
-                                               FontSize="12"
+                                               FontSize="13"
                                                FontWeight="SemiBold"/>
                                     <TextBlock Text="To delete this account's OTP secret, hold Ctrl + Shift while clicking the button below."
                                                Foreground="{DynamicResource ThemeBrush_A997A1}"
-                                               FontSize="11"
+                                               FontSize="12"
                                                TextWrapping="Wrap"
                                                Margin="0,5,0,10"/>
                                     <Button x:Name="DeleteOtpButton"
@@ -350,7 +350,9 @@
                                             Margin="0"
                                             Padding="12,8"
                                             Background="{DynamicResource ThemeBrush_3A252E}"
-                                            BorderBrush="{DynamicResource ThemeBrush_88505E}"/>
+                                            BorderBrush="{DynamicResource ThemeBrush_88505E}"
+                                            Foreground="{DynamicResource ThemeBrush_F9FAFB}"
+                                            FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Border>
                             </StackPanel>

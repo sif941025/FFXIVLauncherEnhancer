@@ -142,6 +142,25 @@ jobs:
           if (-not $converter.Contains("GetRelativeLuminance")) { throw "Quick-link foreground contrast calculation is missing." }
           if (-not $mainWindow.Contains('x:Name="OpenXivLauncherQuickLinkButton"')) { throw "Pinned XIVLauncher shortcut is missing." }
           if (-not $mainCode.Contains("OpenXivLauncherQuickLinkButton_Click")) { throw "Pinned XIVLauncher shortcut is not wired to its launch handler." }
+          if (-not $app.Contains('<Style TargetType="{x:Type TextBlock}">')) {
+            throw "Application-wide readable TextBlock style is missing."
+          }
+          if (-not $app.Contains('Value="{DynamicResource ThemeBrush_F3F4F6}"')) {
+            throw "Default heading foreground is not theme-aware."
+          }
+          $buttonStyle = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
+          foreach ($required in @("DisabledButtonBackgroundBrush", "DisabledButtonBorderBrush", "DisabledButtonForegroundBrush")) {
+            if (-not $buttonStyle.Contains($required)) { throw "Disabled button contrast styling is missing: $required" }
+          }
+          if ($buttonStyle.Contains('Opacity" Value="0.48"')) {
+            throw "Disabled buttons are still washed out by the old 48% opacity."
+          }
+          if (-not $mainCode.Contains("DeleteOtpButton.Foreground = new SolidColorBrush(foreground)")) {
+            throw "OTP deletion button does not explicitly set a readable foreground."
+          }
+          foreach ($required in @("ThemeService.CurrentTheme == ThemeService.Light", "Color.FromRgb(0x9F, 0x12, 0x39)", "Colors.White")) {
+            if (-not $mainCode.Contains($required)) { throw "OTP deletion theme state is missing: $required" }
+          }
           if (-not $mainWindow.Contains('Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}"')) {
             throw "Main heading does not use a theme-aware readable foreground."
           }
