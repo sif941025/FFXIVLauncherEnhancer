@@ -216,6 +216,10 @@ public static class LocalizationService
         ("Local program path", "ローカルプログラムのパス")
 ,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "アカウント {0} をXIVLauncherに追加し、Enhancerと同期しました。")
+,
+        ("FFLogs", "FFLogs（戦闘ログ解析）"),
+        ("https://... or local program path", "https://... またはローカルプログラムのパス"),
+        ("Shortcut URL or local program path", "ショートカットURLまたはローカルプログラムのパス")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -411,6 +415,10 @@ public static class LocalizationService
         ("Local program path", "Pfad zum lokalen Programm")
 ,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Konto {0} wurde zu XIVLauncher hinzugefügt und mit Enhancer synchronisiert.")
+,
+        ("FFLogs", "FFLogs (Kampflog-Analyse)"),
+        ("https://... or local program path", "https://... oder Pfad zum lokalen Programm"),
+        ("Shortcut URL or local program path", "Shortcut-URL oder Pfad zum lokalen Programm")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -606,6 +614,10 @@ public static class LocalizationService
         ("Local program path", "Chemin du programme local")
 ,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Le compte {0} a été ajouté à XIVLauncher et synchronisé avec Enhancer.")
+,
+        ("FFLogs", "FFLogs (analyse des journaux de combat)"),
+        ("https://... or local program path", "https://... ou chemin du programme local"),
+        ("Shortcut URL or local program path", "URL du raccourci ou chemin du programme local")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -801,6 +813,10 @@ public static class LocalizationService
         ("Local program path", "本機程式路徑")
 ,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "已將帳號 {0} 新增至 XIVLauncher，並與 Enhancer 同步。")
+,
+        ("FFLogs", "FFLogs（戰鬥紀錄分析）"),
+        ("https://... or local program path", "https://... 或本機程式路徑"),
+        ("Shortcut URL or local program path", "捷徑網址或本機程式路徑")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
