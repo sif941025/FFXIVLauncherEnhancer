@@ -46,12 +46,16 @@ public sealed record OtpMigrationEntry(
     {
         if (string.IsNullOrEmpty(SecretBase32) || SecretByteLength < 10 || SecretBase32.Length > 128)
             return "The OTP secret is shorter or longer than the key size supported by Enhancer.";
-        if (Type != 2)
+        if (Type == 1)
             return "This entry uses HOTP. Enhancer currently supports time-based TOTP only.";
+        if (Type != 2)
+            return "This entry has an unspecified OTP type. Enhancer currently supports TOTP only.";
         if (Algorithm != 1)
             return "This entry uses " + AlgorithmName + ". Enhancer currently supports SHA-1 only.";
+        if (Digits == 2)
+            return "This entry uses 8-digit codes. Enhancer currently supports 6-digit codes only.";
         if (Digits != 1)
-            return "This entry uses " + (Digits == 2 ? "8" : "an unspecified number of") + "-digit codes. Enhancer currently supports 6-digit codes only.";
+            return "This entry does not specify a supported digit count. Enhancer currently supports 6-digit codes only.";
         if (PeriodSeconds != 30)
             return "This entry uses a " + PeriodSeconds + "-second period. Enhancer currently supports 30-second codes only.";
         return string.Empty;

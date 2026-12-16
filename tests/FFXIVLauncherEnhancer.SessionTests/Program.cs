@@ -402,7 +402,7 @@ static int RunOtpMigrationParserTests()
         batchId: 13)).Entries.Single();
     Check("HOTP entries are identified as unsupported", !hotp.IsSupported && hotp.GetUnsupportedReason().Contains("HOTP"));
     Check("non-SHA-1 algorithms are identified as unsupported", !sha256.IsSupported && sha256.GetUnsupportedReason().Contains("SHA-256"));
-    Check("eight-digit entries are identified as unsupported", !eightDigits.IsSupported && !eightDigits.IsSupported);
+    Check("eight-digit entries are identified as unsupported", !eightDigits.IsSupported && eightDigits.GetUnsupportedReason().Contains("8-digit"));
     Check("non-30-second periods are identified as unsupported", !longPeriod.IsSupported && longPeriod.GetUnsupportedReason().Contains("60-second"));
 
     var wrongSchemeRejected = false;
@@ -416,7 +416,7 @@ static int RunOtpMigrationParserTests()
     Check("invalid migration Base64URL is rejected", corruptRejected);
 
     Console.WriteLine();
-    Console.WriteLine((11 - failures) + "/11 Google Authenticator migration parser tests passed.");
+    Console.WriteLine((14 - failures) + "/14 Google Authenticator migration parser tests passed.");
     return failures;
 
     void Check(string name, bool passed)

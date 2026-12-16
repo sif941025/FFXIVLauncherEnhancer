@@ -65,8 +65,8 @@
                                     Click="ParseMigrationLinkButton_Click"/>
                             <Button x:Name="ImportQrImagesButton" Content="Import QR Image(s)"
                                     Style="{StaticResource RefinedButtonStyle}" Padding="12,7" Margin="0,0,0,6"
-                                    Background="{DynamicResource ThemeBrush_225B63}"
-                                    BorderBrush="{DynamicResource ThemeBrush_2D8791}"
+                                    Background="{DynamicResource ThemeBrush_059669}"
+                                    BorderBrush="{DynamicResource ThemeBrush_0891B2}"
                                     Foreground="{DynamicResource AccentForegroundBrush}"
                                     Click="ImportQrImagesButton_Click"/>
                         </WrapPanel>
@@ -103,7 +103,7 @@
                                    Foreground="{DynamicResource ThemeBrush_AAB4C5}" FontSize="10"
                                    TextWrapping="Wrap" Margin="0,7,0,0"/>
                         <TextBlock Text="All QR decoding is performed locally. No QR images or OTP secrets are uploaded."
-                                   Foreground="{DynamicResource ThemeBrush_34D399}" FontSize="10"
+                                   Foreground="{DynamicResource ThemeBrush_70C6A2}" FontSize="10"
                                    TextWrapping="Wrap" Margin="0,5,0,0"/>
                     </StackPanel>
                 </Border>

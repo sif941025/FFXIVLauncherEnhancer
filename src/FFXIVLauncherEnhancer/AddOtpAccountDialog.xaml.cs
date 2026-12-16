@@ -147,12 +147,7 @@ public partial class AddOtpAccountDialog : Window
                 entry.TypeName,
                 entry.PeriodSeconds);
 
-            var compatibility = entry.IsSupported
-                ? LocalizationService.Translate("Ready to import", _language)
-                : LocalizationService.Format(
-                    "Not compatible: {0}",
-                    _language,
-                    LocalizationService.Translate(entry.GetUnsupportedReason(), _language));
+            var compatibility = GetCompatibilityText(entry);
 
             _migrationEntries.Add(new OtpMigrationEntryViewModel(
                 entry,
@@ -174,6 +169,58 @@ public partial class AddOtpAccountDialog : Window
                 "No compatible entries were found. Enhancer currently supports TOTP, SHA-1, 6 digits and a 30-second period.",
                 _language);
         }
+    }
+
+    private string GetCompatibilityText(OtpMigrationEntry entry)
+    {
+        if (entry.IsSupported)
+            return LocalizationService.Translate("Ready to import", _language);
+
+        string issue;
+        if (entry.Type == 1)
+        {
+            issue = LocalizationService.Translate(
+                "This entry uses HOTP. Enhancer currently supports time-based TOTP only.",
+                _language);
+        }
+        else if (entry.Type != 2)
+        {
+            issue = LocalizationService.Translate(
+                "This entry has an unspecified OTP type. Enhancer currently supports TOTP only.",
+                _language);
+        }
+        else if (entry.Algorithm != 1)
+        {
+            issue = LocalizationService.Format(
+                "This entry uses {0}. Enhancer currently supports SHA-1 only.",
+                _language,
+                entry.AlgorithmName);
+        }
+        else if (entry.Digits == 2)
+        {
+            issue = LocalizationService.Translate(
+                "This entry uses 8-digit codes. Enhancer currently supports 6-digit codes only.",
+                _language);
+        }
+        else if (entry.Digits != 1)
+        {
+            issue = LocalizationService.Translate(
+                "This entry does not specify a supported digit count. Enhancer currently supports 6-digit codes only.",
+                _language);
+        }
+        else if (entry.PeriodSeconds != 30)
+        {
+            issue = LocalizationService.Format(
+                "This entry uses a {0}-second period. Enhancer currently supports 30-second codes only.",
+                _language,
+                entry.PeriodSeconds);
+        }
+        else
+        {
+            issue = LocalizationService.Translate(entry.GetUnsupportedReason(), _language);
+        }
+
+        return LocalizationService.Format("Not compatible: {0}", _language, issue);
     }
 
     private void MigrationEntriesListBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
