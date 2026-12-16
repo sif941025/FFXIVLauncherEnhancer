@@ -139,14 +139,34 @@ public partial class MainWindow : Window
                 _accountService.LoadAccounts().Select(account => account.Id),
                 StringComparer.OrdinalIgnoreCase);
             StatusTextBlock.Text = LocalizationService.Translate("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", _settings.Language);
+
+            // Also handle the case where XIVLauncher was already open before this
+            // button was pressed. Once its process exits, stop waiting immediately.
+            var launcherWasRunning = _launcherStarter.IsRunning();
             _launcherStarter.Start(_selectedCandidate!.ExecutablePath);
+            var launchRequestedUtc = DateTime.UtcNow;
+            var launcherStartupGracePeriod = TimeSpan.FromSeconds(30);
 
             // XIVLauncher remains the authority for authentication, passwords and
-            // account persistence. Enhancer only waits for its account list to change.
+            // account persistence. Enhancer only waits for its account list to change
+            // while the launcher remains open.
             var deadline = DateTime.UtcNow.AddMinutes(5);
+            var launcherClosed = false;
             while (DateTime.UtcNow < deadline)
             {
-                await Task.Delay(1000);
+                await Task.Delay(500);
+
+                var launcherIsRunning = _launcherStarter.IsRunning();
+                if (launcherIsRunning)
+                {
+                    launcherWasRunning = true;
+                }
+                else if (launcherWasRunning ||
+                         DateTime.UtcNow - launchRequestedUtc >= launcherStartupGracePeriod)
+                {
+                    launcherClosed = true;
+                }
+
                 IReadOnlyList<XivLauncherAccount> current;
                 try
                 {
@@ -154,28 +174,43 @@ public partial class MainWindow : Window
                 }
                 catch (IOException)
                 {
+                    if (launcherClosed)
+                        break;
                     continue;
                 }
                 catch (InvalidDataException)
                 {
+                    if (launcherClosed)
+                        break;
                     continue;
                 }
 
                 var added = current.FirstOrDefault(account => !knownIds.Contains(account.Id));
-                if (added is null)
-                    continue;
+                if (added is not null)
+                {
+                    SyncAccountsFromDisk();
+                    AccountsListBox.SelectedItem = _accounts.FirstOrDefault(account =>
+                        string.Equals(account.Id, added.Id, StringComparison.OrdinalIgnoreCase));
+                    StatusTextBlock.Text = LocalizationService.Format(
+                        "Account {0} was added to XIVLauncher and synced with Enhancer.",
+                        _settings.Language,
+                        added.UserName);
+                    return;
+                }
 
-                SyncAccountsFromDisk();
-                AccountsListBox.SelectedItem = _accounts.FirstOrDefault(account =>
-                    string.Equals(account.Id, added.Id, StringComparison.OrdinalIgnoreCase));
-                StatusTextBlock.Text = LocalizationService.Format(
-                "Account {0} was added to XIVLauncher and synced with Enhancer.",
-                _settings.Language,
-                added.UserName);
-                return;
+                if (launcherClosed)
+                    break;
             }
 
             SyncAccountsFromDisk();
+            if (launcherClosed)
+            {
+                StatusTextBlock.Text = LocalizationService.Translate(
+                    "XIVLauncher was closed before a new account was added. The Add Account button is ready again.",
+                    _settings.Language);
+                return;
+            }
+
             StatusTextBlock.Text = LocalizationService.Translate("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", _settings.Language);
             MessageBox.Show(this,
                 LocalizationService.Translate("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", _settings.Language),
