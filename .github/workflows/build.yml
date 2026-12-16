@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 1.0.3'
+        description: '正式版版本號（僅 stable 通道使用），例如 1.1.0'
         required: false
         type: string
 
@@ -48,13 +48,18 @@ jobs:
         shell: pwsh
         run: |
           if ($env:BUILD_CHANNEL -eq 'Beta') {
-            $version = "1.0.3.$($env:RUN_NUMBER)"
+            $version = "1.1.0.$($env:RUN_NUMBER)"
           } elseif ($env:GITHUB_REF -like 'refs/tags/v*') {
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '1.0.4'
+            $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+            $versionMatch = [regex]::Match($project, '<Version>\s*([^<]+)\s*</Version>')
+            if (-not $versionMatch.Success) {
+              throw "Unable to resolve the Stable version from the project file."
+            }
+            $version = $versionMatch.Groups[1].Value.Trim()
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -240,6 +245,57 @@ jobs:
             throw "The user cannot re-enable startup update notifications from Settings."
           }
 
+      - name: Verify QR clipboard paste and dialog-wide scrolling
+        shell: pwsh
+        run: |
+          $dialogXaml = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml" -Raw
+          foreach ($required in @(
+            'PreviewKeyDown="Window_PreviewKeyDown"',
+            'PreviewMouseWheel="Window_PreviewMouseWheel"',
+            'x:Name="ImportScrollViewer"',
+            'Content="Paste QR Image (Ctrl+V)"'
+          )) {
+            if (-not $dialogXaml.Contains($required)) { throw "OTP dialog clipboard/scroll UI is missing: $required" }
+          }
+          $dialogCode = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml.cs" -Raw
+          foreach ($required in @(
+            "Clipboard.ContainsImage()",
+            "Clipboard.GetImage()",
+            "OtpMigrationQrImageReader.DecodeBitmapSource(image)",
+            "ImportScrollViewer.ScrollToVerticalOffset(nextOffset)",
+            "e.Handled = true"
+          )) {
+            if (-not $dialogCode.Contains($required)) { throw "OTP dialog clipboard/scroll behavior is missing: $required" }
+          }
+          $qrReader = Get-Content "src/FFXIVLauncherEnhancer/Services/OtpMigrationQrImageReader.cs" -Raw
+          if (-not $qrReader.Contains("DecodeBitmapSource(BitmapSource image)")) {
+            throw "Clipboard BitmapSource QR decoding path is missing."
+          }
+
+      - name: Verify Google Authenticator migration QR import
+        shell: pwsh
+        run: |
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains('<PackageReference Include="ZXing.Net" Version="0.16.11" />')) {
+            throw "The offline QR decoder dependency is missing."
+          }
+          $dialog = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml" -Raw
+          foreach ($required in @("Import QR Image(s)", "MigrationUriTextBox", "MigrationEntriesListBox", "Only the selected entry will be linked")) {
+            if (-not $dialog.Contains($required)) { throw "OTP migration import UI is missing: $required" }
+          }
+          $parser = Get-Content "src/FFXIVLauncherEnhancer/Services/OtpMigrationParser.cs" -Raw
+          foreach ($required in @("ParseMigrationUri(", "CombineBatches(", "Base32Encode(", "BatchIndex", "PeriodSeconds")) {
+            if (-not $parser.Contains($required)) { throw "Google Authenticator migration parser is missing: $required" }
+          }
+          $qrReader = Get-Content "src/FFXIVLauncherEnhancer/Services/OtpMigrationQrImageReader.cs" -Raw
+          foreach ($required in @("DecodeMultiple(", "BitmapCacheOption.OnLoad", "MaximumImageFileBytes")) {
+            if (-not $qrReader.Contains($required)) { throw "Local QR image decoding is missing: $required" }
+          }
+          $testProject = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/FFXIVLauncherEnhancer.SessionTests.csproj" -Raw
+          if (-not $testProject.Contains("OtpMigrationParser.cs")) { throw "OTP migration parser tests are not linked into CI." }
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $tests.Contains("RunOtpMigrationParserTests")) { throw "Google Authenticator migration parser tests are not executed." }
+
       - name: Verify OTP account dialog and guarded deletion
         shell: pwsh
         run: |
@@ -264,6 +320,18 @@ jobs:
           $dialogCode = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml.cs" -Raw
           foreach ($required in @("account.DisplayName", "Base32", "DialogResult = true")) {
             if (-not $dialogCode.Contains($required)) { throw "Add-account dialog validation is missing: $required" }
+          }
+
+      - name: Verify Beta version series
+        shell: pwsh
+        run: |
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains("<Version>1.1.0</Version>")) {
+            throw "Beta development version must be 1.1.0."
+          }
+          $workflow = Get-Content ".github/workflows/build.yml" -Raw
+          foreach ($required in @('1.1.0.$($env:RUN_NUMBER)', "'1.1.0.0'", '$tag = "beta-$env:APP_VERSION"')) {
+            if (-not $workflow.Contains($required)) { throw "Beta versioning contract is missing: $required" }
           }
 
       - name: Verify Stable-to-Beta backup and rollback flow
@@ -291,8 +359,8 @@ jobs:
           }
 
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if (-not $project.Contains("<Version>1.0.4</Version>")) {
-            throw "Stable application version is not 1.0.4."
+          if (-not $project.Contains("<Version>1.1.0</Version>")) {
+            throw "Beta development application version is not 1.1.0."
           }
 
       - name: Publish Windows x64
@@ -310,7 +378,7 @@ jobs:
         if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
         shell: pwsh
         run: |
-          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.3.0' }
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.1.0.0' }
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
