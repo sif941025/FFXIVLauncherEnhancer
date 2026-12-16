@@ -17,6 +17,7 @@
     <Description>Companion utility for XIVLauncher.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
     <Resource Include="Assets\FFXIVLauncherEnhancer.ico" />
     <EmbeddedResource Include="Assets\FFXIVLauncherEnhancer.ico">
       <LogicalName>FFXIVLauncherEnhancer.Assets.FFXIVLauncherEnhancer.ico</LogicalName>

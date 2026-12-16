@@ -240,6 +240,30 @@ jobs:
             throw "The user cannot re-enable startup update notifications from Settings."
           }
 
+      - name: Verify Google Authenticator migration QR import
+        shell: pwsh
+        run: |
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains('<PackageReference Include="ZXing.Net" Version="0.16.11" />')) {
+            throw "The offline QR decoder dependency is missing."
+          }
+          $dialog = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml" -Raw
+          foreach ($required in @("Import QR Image(s)", "MigrationUriTextBox", "MigrationEntriesListBox", "Only the selected entry will be linked")) {
+            if (-not $dialog.Contains($required)) { throw "OTP migration import UI is missing: $required" }
+          }
+          $parser = Get-Content "src/FFXIVLauncherEnhancer/Services/OtpMigrationParser.cs" -Raw
+          foreach ($required in @("ParseMigrationUri(", "CombineBatches(", "Base32Encode(", "BatchIndex", "PeriodSeconds")) {
+            if (-not $parser.Contains($required)) { throw "Google Authenticator migration parser is missing: $required" }
+          }
+          $qrReader = Get-Content "src/FFXIVLauncherEnhancer/Services/OtpMigrationQrImageReader.cs" -Raw
+          foreach ($required in @("DecodeMultiple(", "BitmapCacheOption.OnLoad", "MaximumImageFileBytes")) {
+            if (-not $qrReader.Contains($required)) { throw "Local QR image decoding is missing: $required" }
+          }
+          $testProject = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/FFXIVLauncherEnhancer.SessionTests.csproj" -Raw
+          if (-not $testProject.Contains("OtpMigrationParser.cs")) { throw "OTP migration parser tests are not linked into CI." }
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $tests.Contains("RunOtpMigrationParserTests")) { throw "Google Authenticator migration parser tests are not executed." }
+
       - name: Verify OTP account dialog and guarded deletion
         shell: pwsh
         run: |
