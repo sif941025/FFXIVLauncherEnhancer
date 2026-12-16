@@ -3,9 +3,9 @@
     <!-- Shared dark UI button treatment. Hover is a soft lift + restrained edge glow,
          while pressed buttons settle into the surface instead of flashing brighter. -->
     <Style x:Key="RefinedButtonStyle" TargetType="{x:Type Button}">
-        <Setter Property="Foreground" Value="#F9FAFB"/>
-        <Setter Property="Background" Value="#293244"/>
-        <Setter Property="BorderBrush" Value="#3B465B"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F9FAFB}"/>
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_293244}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,8"/>
         <Setter Property="FontSize" Value="13"/>
@@ -41,7 +41,7 @@
                                     </Border.Background>
                                 </Border>
 
-                                <Border x:Name="PressShade" Background="#26070A12"
+                                <Border x:Name="PressShade" Background="{DynamicResource ThemeBrush_26070A12}"
                                         CornerRadius="6" Opacity="0" IsHitTestVisible="False"/>
 
                                 <ContentPresenter Margin="{TemplateBinding Padding}"
@@ -53,13 +53,13 @@
                         </Border>
 
                         <Border x:Name="FocusRing" Margin="-2" CornerRadius="9"
-                                BorderBrush="#A99AF4" BorderThickness="1"
+                                BorderBrush="{DynamicResource ThemeBrush_A99AF4}" BorderThickness="1"
                                 Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
 
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="#8373D8"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource ThemeBrush_8373D8}"/>
                             <Setter TargetName="ButtonChrome" Property="Effect">
                                 <Setter.Value>
                                     <DropShadowEffect Color="#806DDB" BlurRadius="13"
@@ -93,7 +93,7 @@
                         </Trigger>
 
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="#A99AF4"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource ThemeBrush_A99AF4}"/>
                             <Setter TargetName="ButtonChrome" Property="Effect">
                                 <Setter.Value>
                                     <DropShadowEffect Color="#806DDB" BlurRadius="7"
@@ -140,11 +140,13 @@
 
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
-                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="#A99AF4"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource ThemeBrush_A99AF4}"/>
                         </Trigger>
 
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="ButtonChrome" Property="Opacity" Value="0.48"/>
+                            <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource DisabledButtonBackgroundBrush}"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource DisabledButtonBorderBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource DisabledButtonForegroundBrush}"/>
                             <Setter Property="Cursor" Value="Arrow"/>
                         </Trigger>
                     </ControlTemplate.Triggers>

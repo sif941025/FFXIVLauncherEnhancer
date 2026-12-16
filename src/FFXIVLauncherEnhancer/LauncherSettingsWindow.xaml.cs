@@ -36,6 +36,9 @@ public partial class LauncherSettingsWindow : Window
     public bool AutoCheckForUpdates { get; private set; } = true;
     public bool EnableBetaChannel { get; private set; }
     public string SelectedLanguage { get; private set; } = LocalizationService.English;
+    public string SelectedTheme { get; private set; } = ThemeService.Dark;
+    private readonly string _initialTheme;
+    private bool _themeCommitted;
     public IReadOnlyList<QuickLinkSetting> BuiltInQuickLinks { get; private set; } = [];
     public IReadOnlyList<QuickLinkSetting> CustomQuickLinks { get; private set; } = [];
 
@@ -55,12 +58,21 @@ public partial class LauncherSettingsWindow : Window
         bool enableBetaChannel = false,
         bool hasRollbackBackup = false,
         string? rollbackBackupStatus = null,
-        string? language = null)
+        string? language = null,
+        string? theme = null)
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
         SelectedLanguage = LocalizationService.Normalize(language);
         LanguageComboBox.SelectedValue = SelectedLanguage;
+        SelectedTheme = ThemeService.Normalize(theme);
+        _initialTheme = SelectedTheme;
+        ThemeComboBox.SelectedValue = SelectedTheme;
+        Closed += (_, _) =>
+        {
+            if (!_themeCommitted)
+                ThemeService.Apply(_initialTheme);
+        };
         UpdateQuickLinkEntryMode();
 
         LauncherPathTextBox.Text = currentPath ?? string.Empty;
@@ -126,6 +138,15 @@ public partial class LauncherSettingsWindow : Window
 
         SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
         LocalizationService.Apply(this, SelectedLanguage);
+    }
+
+    private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
+        ThemeService.Apply(SelectedTheme);
     }
 
     private void LauncherSettingsWindow_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -634,6 +655,9 @@ public partial class LauncherSettingsWindow : Window
         AutoCheckForUpdates = AutoCheckForUpdatesCheckBox.IsChecked == true;
         EnableBetaChannel = EnableBetaChannelCheckBox.IsChecked == true;
         SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
+        ThemeService.Apply(SelectedTheme);
+        _themeCommitted = true;
         BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();
         CustomQuickLinks = _customLinks.Select(x => x.Clone()).ToList();
         DialogResult = true;

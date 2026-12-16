@@ -14,8 +14,10 @@ public sealed class HexColorBrushConverter : IValueConverter
 
         if (string.Equals(parameter?.ToString(), "contrast", StringComparison.OrdinalIgnoreCase))
         {
-            var brightness = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255;
-            return brightness > 0.58 ? Brushes.Black : Brushes.White;
+            var luminance = GetRelativeLuminance(color);
+            var contrastWithBlack = (luminance + 0.05) / 0.05;
+            var contrastWithWhite = 1.05 / (luminance + 0.05);
+            return contrastWithBlack >= contrastWithWhite ? Brushes.Black : Brushes.White;
         }
 
         var brush = new SolidColorBrush(color);
@@ -25,6 +27,21 @@ public sealed class HexColorBrushConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         Binding.DoNothing;
+
+    private static double GetRelativeLuminance(Color color)
+    {
+        static double Linearize(byte channel)
+        {
+            var value = channel / 255.0;
+            return value <= 0.04045
+                ? value / 12.92
+                : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Linearize(color.R)
+             + 0.7152 * Linearize(color.G)
+             + 0.0722 * Linearize(color.B);
+    }
 
     private static bool TryParse(string? value, out Color color)
     {

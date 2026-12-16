@@ -54,7 +54,7 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '1.0.3'
+            $version = '1.0.4'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -128,6 +128,59 @@ jobs:
             $window = Get-Content $windowPath -Raw
             if (-not $window.Contains('BasedOn="{StaticResource RefinedButtonStyle}"')) {
               throw "The shared refined button style is not applied in $windowPath"
+            }
+          }
+
+      - name: Verify light-theme contrast and XIVLauncher shortcut
+        shell: pwsh
+        run: |
+          $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
+          $converter = Get-Content "src/FFXIVLauncherEnhancer/Services/HexColorBrushConverter.cs" -Raw
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
+          $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          if (-not $app.Contains('x:Key="AccentForegroundBrush"')) { throw "Accent foreground brush is missing." }
+          if (-not $converter.Contains("GetRelativeLuminance")) { throw "Quick-link foreground contrast calculation is missing." }
+          if (-not $mainWindow.Contains('x:Name="OpenXivLauncherQuickLinkButton"')) { throw "Pinned XIVLauncher shortcut is missing." }
+          if (-not $mainCode.Contains("OpenXivLauncherQuickLinkButton_Click")) { throw "Pinned XIVLauncher shortcut is not wired to its launch handler." }
+          if (-not $app.Contains('<Style TargetType="{x:Type TextBlock}">')) {
+            throw "Application-wide readable TextBlock style is missing."
+          }
+          if (-not $app.Contains('Value="{DynamicResource ThemeBrush_F3F4F6}"')) {
+            throw "Default heading foreground is not theme-aware."
+          }
+          $buttonStyle = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
+          foreach ($required in @("DisabledButtonBackgroundBrush", "DisabledButtonBorderBrush", "DisabledButtonForegroundBrush")) {
+            if (-not $buttonStyle.Contains($required)) { throw "Disabled button contrast styling is missing: $required" }
+          }
+          if ($buttonStyle.Contains('Opacity" Value="0.48"')) {
+            throw "Disabled buttons are still washed out by the old 48% opacity."
+          }
+          if (-not $mainCode.Contains("DeleteOtpButton.Foreground = new SolidColorBrush(foreground)")) {
+            throw "OTP deletion button does not explicitly set a readable foreground."
+          }
+          foreach ($required in @("ThemeService.CurrentTheme == ThemeService.Light", "Color.FromRgb(0x9F, 0x12, 0x39)", "Colors.White")) {
+            if (-not $mainCode.Contains($required)) { throw "OTP deletion theme state is missing: $required" }
+          }
+          if (-not $mainWindow.Contains('Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}"')) {
+            throw "Main heading does not use a theme-aware readable foreground."
+          }
+          if (-not $mainCode.Contains('Math.Clamp(AccountsLayoutGrid.ActualWidth * 0.48, 400, 540)')) {
+            throw "Account details panel is missing its responsive minimum width."
+          }
+          if (-not $mainWindow.Contains('ItemContainerStyle="{StaticResource AccountListBoxItemStyle}"')) {
+            throw "Account list theme-aware selection styling is missing."
+          }
+          foreach ($windowPath in @(
+            "src/FFXIVLauncherEnhancer/MainWindow.xaml",
+            "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml",
+            "src/FFXIVLauncherEnhancer/DalamudProfileManagementWindow.xaml",
+            "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml",
+            "src/FFXIVLauncherEnhancer/UpdateAvailableDialog.xaml",
+            "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml"
+          )) {
+            $window = Get-Content $windowPath -Raw
+            if ($window.Contains('Value="{DynamicResource ThemeBrush_FFFFFF}"')) {
+              throw "A fixed white foreground remains in $windowPath; use a theme-aware or accent foreground."
             }
           }
 
@@ -238,8 +291,8 @@ jobs:
           }
 
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if (-not $project.Contains("<Version>1.0.3</Version>")) {
-            throw "Stable application version is not 1.0.3."
+          if (-not $project.Contains("<Version>1.0.4</Version>")) {
+            throw "Stable application version is not 1.0.4."
           }
 
       - name: Publish Windows x64
@@ -257,7 +310,7 @@ jobs:
         if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
         shell: pwsh
         run: |
-          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.3.999' }
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.3.0' }
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
