@@ -257,7 +257,7 @@
                 </TabItem>
                 <TabItem x:Name="UpdatesSettingsTab" Header="Updates &amp; Beta">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="12">                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
+                        <StackPanel Margin="12">                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,10,0,0">
                     <StackPanel>
                         <TextBlock Text="Updates" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="Check whether a new version of FFXIV Launcher Enhancer is available." Foreground="{DynamicResource ThemeBrush_8994A6}"
@@ -319,41 +319,49 @@
                 </TabItem>
                 <TabItem x:Name="ShortcutsSettingsTab" Header="Shortcuts">
                     <ScrollViewer x:Name="SettingsScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="12">                <Border x:Name="QuickLinksSettingsPanel" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}"
-                        BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
+                        <StackPanel Margin="12">
+                            <Border x:Name="QuickLinksSettingsPanel" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                        BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,10,0,0">
                     <StackPanel>
                         <TextBlock Text="Shortcuts" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="Manage every shortcut in one place. Choose a recommended website or add your own custom link."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,6"/>
+                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,5"/>
                         <TextBlock Text="Hold Ctrl + Shift to unlock shortcut deletion."
-                                   Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                        <ListBox x:Name="CustomLinksListBox" Height="285" PreviewMouseWheel="CustomLinksListBox_PreviewMouseWheel"
+                                   Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <ListBox x:Name="CustomLinksListBox" Height="240" PreviewMouseWheel="CustomLinksListBox_PreviewMouseWheel"
                                  Background="{DynamicResource ThemeBrush_111722}" BorderBrush="{DynamicResource ThemeBrush_374151}" Foreground="{DynamicResource ThemeBrush_F3F4F6}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="3,5" HorizontalAlignment="Stretch">
+                                    <Grid Margin="3,2" Height="36" HorizontalAlignment="Stretch">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="58"/>
                                             <ColumnDefinition Width="130"/>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="145"/>
+                                            <ColumnDefinition Width="128"/>
+                                            <ColumnDefinition Width="92"/>
                                         </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0" Content="Delete" Tag="{Binding}"
+
+                                        <Button Grid.Column="0" Content="Delete" Tag="{Binding}" Width="52" Height="30"
+                                                Padding="6,2" FontSize="11"
                                                 Click="RemoveQuickLinkButton_Click"
                                                 IsEnabled="{Binding ShortcutDeleteUnlocked, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                 Style="{StaticResource ShortcutDeleteButtonStyle}"/>
                                         <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
-                                                 Margin="7,0" ToolTip="Button Label"/>
+                                                 Height="30" Padding="6,2" VerticalContentAlignment="Center"
+                                                 Margin="5,0" ToolTip="Button Label"/>
                                         <TextBox Grid.Column="2" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
-                                                 HorizontalAlignment="Stretch" Margin="0,0,7,0" ToolTip="https://... or local program path"/>
+                                                 Height="30" Padding="7,2" VerticalContentAlignment="Center"
+                                                 HorizontalAlignment="Stretch" Margin="0,0,5,0"
+                                                 ToolTip="https://... or local program path"/>
+
                                         <CheckBox Grid.Column="3" Content="Start with game"
                                                   IsChecked="{Binding LaunchOnGameStart, UpdateSourceTrigger=PropertyChanged}"
-                                                  VerticalAlignment="Center" Margin="4,0">
+                                                  Width="120" FontSize="10.5"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <CheckBox.Style>
                                                 <Style TargetType="{x:Type CheckBox}">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Setter Property="Visibility" Value="Hidden"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_D1D5DB}"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding TargetType}" Value="Program">
@@ -363,24 +371,83 @@
                                                 </Style>
                                             </CheckBox.Style>
                                         </CheckBox>
-                                        <StackPanel Grid.Column="4" Margin="4,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="Shortcut Color" Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="10" Margin="0,0,0,3"/>
-                                            <WrapPanel>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_7256D8}" Tag="#7256D8" Click="ShortcutColorSwatchButton_Click" ToolTip="#7256D8" Foreground="{DynamicResource AccentForegroundBrush}"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_2563EB}" Tag="#2563EB" Click="ShortcutColorSwatchButton_Click" ToolTip="#2563EB"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_0891B2}" Tag="#0891B2" Click="ShortcutColorSwatchButton_Click" ToolTip="#0891B2"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_059669}" Tag="#059669" Click="ShortcutColorSwatchButton_Click" ToolTip="#059669"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_D97706}" Tag="#D97706" Click="ShortcutColorSwatchButton_Click" ToolTip="#D97706"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0" Background="{DynamicResource ThemeBrush_DC2626}" Tag="#DC2626" Click="ShortcutColorSwatchButton_Click" ToolTip="#DC2626"/>
-                                            </WrapPanel>
-                                            <Grid Margin="0,3,0,0">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <Border Width="18" Height="18" CornerRadius="3" BorderBrush="{DynamicResource ThemeBrush_637083}" BorderThickness="1"
-                                                        Background="{Binding Color, Converter={StaticResource HexColorBrushConverter}}"/>
-                                                <TextBox Grid.Column="1" Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}"
-                                                         CharacterCasing="Upper" MaxLength="9" Height="25" Padding="4,2" ToolTip="#RRGGBB"/>
-                                            </Grid>
-                                        </StackPanel>
+
+                                        <Grid Grid.Column="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <ToggleButton x:Name="ShortcutColorPickerToggle" Width="84" Height="30"
+                                                          Padding="5,2" FontSize="11"
+                                                          Background="{DynamicResource ThemeBrush_293244}"
+                                                          BorderBrush="{DynamicResource ThemeBrush_4B5563}"
+                                                          Foreground="{DynamicResource ThemeBrush_E5E7EB}"
+                                                          ToolTip="Choose shortcut color">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="18"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="12"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="14" Height="14" CornerRadius="3"
+                                                            BorderBrush="{DynamicResource ThemeBrush_8994A6}" BorderThickness="1"
+                                                            Background="{Binding Color, Converter={StaticResource HexColorBrushConverter}}"/>
+                                                    <TextBlock Grid.Column="1" Text="Color" VerticalAlignment="Center"
+                                                               HorizontalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="⌄" VerticalAlignment="Center"
+                                                               HorizontalAlignment="Center" Foreground="{DynamicResource ThemeBrush_AAB4C4}"/>
+                                                </Grid>
+                                            </ToggleButton>
+
+                                            <Popup PlacementTarget="{Binding ElementName=ShortcutColorPickerToggle}"
+                                                   Placement="Bottom" HorizontalOffset="-108"
+                                                   StaysOpen="False" AllowsTransparency="True"
+                                                   DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                                   IsOpen="{Binding IsChecked, ElementName=ShortcutColorPickerToggle, Mode=TwoWay}">
+                                                <Border Tag="{Binding ElementName=ShortcutColorPickerToggle}"
+                                                        Background="{DynamicResource ThemeBrush_191F2B}"
+                                                        BorderBrush="{DynamicResource ThemeBrush_4B5563}"
+                                                        BorderThickness="1" CornerRadius="8" Padding="10" Width="190">
+                                                    <StackPanel>
+                                                        <TextBlock Text="Choose shortcut color"
+                                                                   FontSize="11" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource ThemeBrush_E5E7EB}"
+                                                                   Margin="0,0,0,8"/>
+                                                        <WrapPanel>
+                                                            <Button Width="22" Height="22" MinWidth="22" MinHeight="22" Padding="0" Margin="0,0,6,6"
+                                                                    Background="#7256D8" BorderBrush="#9C8BEE" Tag="#7256D8"
+                                                                    Click="ShortcutColorSwatchButton_Click" ToolTip="#7256D8"/>
+                                                            <Button Width="22" Height="22" MinWidth="22" MinHeight="22" Padding="0" Margin="0,0,6,6"
+                                                                    Background="#2563EB" BorderBrush="#6090F5" Tag="#2563EB"
+                                                                    Click="ShortcutColorSwatchButton_Click" ToolTip="#2563EB"/>
+                                                            <Button Width="22" Height="22" MinWidth="22" MinHeight="22" Padding="0" Margin="0,0,6,6"
+                                                                    Background="#0891B2" BorderBrush="#42BBD8" Tag="#0891B2"
+                                                                    Click="ShortcutColorSwatchButton_Click" ToolTip="#0891B2"/>
+                                                            <Button Width="22" Height="22" MinWidth="22" MinHeight="22" Padding="0" Margin="0,0,6,6"
+                                                                    Background="#059669" BorderBrush="#34C99A" Tag="#059669"
+                                                                    Click="ShortcutColorSwatchButton_Click" ToolTip="#059669"/>
+                                                            <Button Width="22" Height="22" MinWidth="22" MinHeight="22" Padding="0" Margin="0,0,6,6"
+                                                                    Background="#D97706" BorderBrush="#F5B34F" Tag="#D97706"
+                                                                    Click="ShortcutColorSwatchButton_Click" ToolTip="#D97706"/>
+                                                            <Button Width="22" Height="22" MinWidth="22" MinHeight="22" Padding="0" Margin="0,0,0,6"
+                                                                    Background="#DC2626" BorderBrush="#F87171" Tag="#DC2626"
+                                                                    Click="ShortcutColorSwatchButton_Click" ToolTip="#DC2626"/>
+                                                        </WrapPanel>
+                                                        <TextBlock Text="Custom HEX" FontSize="10"
+                                                                   Foreground="{DynamicResource ThemeBrush_AAB4C4}"
+                                                                   Margin="0,2,0,4"/>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="24"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Width="18" Height="18" CornerRadius="3"
+                                                                    BorderBrush="{DynamicResource ThemeBrush_637083}" BorderThickness="1"
+                                                                    Background="{Binding Color, Converter={StaticResource HexColorBrushConverter}}"/>
+                                                            <TextBox Grid.Column="1" Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}"
+                                                                     CharacterCasing="Upper" MaxLength="9" Height="28" Padding="5,2"
+                                                                     VerticalContentAlignment="Center" ToolTip="#RRGGBB"/>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Popup>
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
