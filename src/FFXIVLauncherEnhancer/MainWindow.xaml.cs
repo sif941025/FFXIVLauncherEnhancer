@@ -1445,8 +1445,9 @@ public partial class MainWindow : Window
 
             _isAccountDetailsWidthAnimating = false;
             panel.BeginAnimation(FrameworkElement.WidthProperty, null);
-            panel.MaxWidth = targetWidth;
-            panel.Width = targetWidth;
+            var finalWidth = GetAccountDetailsPanelWidth();
+            panel.MaxWidth = finalWidth;
+            panel.Width = finalWidth;
         };
         _isAccountDetailsWidthAnimating = true;
         panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
