@@ -171,7 +171,7 @@ public static class LocalizationService
         ("Select an existing local program path.", "既存のローカルプログラムを選択してください。"),
         ("Invalid Local Program", "ローカルプログラムが無効です"),
         ("A shortcut name must be 1–36 characters.", "ショートカット名は1～36文字で入力してください。"),
-        ("Invalid Shortcut", "ショートカットが無効です"),
+        ("Invalid Shortcut", "ショートカットが無効です")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -322,7 +322,7 @@ public static class LocalizationService
         ("Select an existing local program path.", "Wähle einen vorhandenen Pfad zu einem lokalen Programm aus."),
         ("Invalid Local Program", "Ungültiges lokales Programm"),
         ("A shortcut name must be 1–36 characters.", "Der Name der Verknüpfung muss 1 bis 36 Zeichen lang sein."),
-        ("Invalid Shortcut", "Ungültige Verknüpfung"),
+        ("Invalid Shortcut", "Ungültige Verknüpfung")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -473,7 +473,7 @@ public static class LocalizationService
         ("Select an existing local program path.", "Sélectionnez un chemin vers un programme local existant."),
         ("Invalid Local Program", "Programme local non valide"),
         ("A shortcut name must be 1–36 characters.", "Le nom du raccourci doit comporter de 1 à 36 caractères."),
-        ("Invalid Shortcut", "Raccourci non valide"),
+        ("Invalid Shortcut", "Raccourci non valide")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -624,7 +624,7 @@ public static class LocalizationService
         ("Select an existing local program path.", "請選擇現有的本機程式路徑。"),
         ("Invalid Local Program", "本機程式無效"),
         ("A shortcut name must be 1–36 characters.", "捷徑名稱需為 1 至 36 個字元。"),
-        ("Invalid Shortcut", "捷徑無效"),
+        ("Invalid Shortcut", "捷徑無效")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
