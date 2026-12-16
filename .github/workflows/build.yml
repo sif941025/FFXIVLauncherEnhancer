@@ -31,7 +31,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      BUILD_CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/feature/account-management-ui-polish' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')) && 'Beta' || 'Stable' }}
+      BUILD_CHANNEL: ${{ (github.ref == 'refs/heads/beta' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')) && 'Beta' || 'Stable' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
