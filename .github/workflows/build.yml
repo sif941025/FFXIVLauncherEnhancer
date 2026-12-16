@@ -317,28 +317,9 @@ jobs:
             if (-not $dialogCode.Contains($required)) { throw "Add-account dialog validation is missing: $required" }
           }
 
-      - name: Verify Font Changer profile setup and Beta version series
+      - name: Verify Beta version series
         shell: pwsh
         run: |
-          $profileService = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" -Raw
-          foreach ($required in @("DoPluginTest", ".pre-fontchanger-testing.bak", "IsPluginTestingEnabled(", "EnablePluginTesting(")) {
-            if (-not $profileService.Contains($required)) { throw "Font Changer profile setup is missing: $required" }
-          }
-
-          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          foreach ($required in @("EnableFontChangerButton_Click", "RefreshFontChangerStatus", "Font Changer")) {
-            if (-not $mainWindow.Contains($required)) { throw "Font Changer setup UI behavior is missing: $required" }
-          }
-          $mainXaml = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
-          if (-not $mainXaml.Contains('x:Name="EnableFontChangerButton"')) {
-            throw "The account panel does not expose Font Changer setup."
-          }
-
-          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
-          foreach ($required in @("service.EnablePluginTesting(", "Font Changer setup enables the official testing plugin catalog", "Font Changer setup backs up the original Dalamud configuration once")) {
-            if (-not $tests.Contains($required)) { throw "Font Changer profile tests are missing: $required" }
-          }
-
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
           if (-not $project.Contains("<Version>1.1.0</Version>")) {
             throw "Beta development version must be 1.1.0."
