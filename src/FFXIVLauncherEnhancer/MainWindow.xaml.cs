@@ -1991,6 +1991,7 @@ public partial class MainWindow : Window
             _dalamudProfileService.SetAssignedProfileId(_settings, _selectedAccount.Id, selectedId);
             SaveSettings();
             UpdateDalamudProfileHint();
+            RefreshFontChangerStatus();
             StatusTextBlock.Text = "Assigned " + _selectedAccount.UserName + " to the Dalamud plugin profile.";
         }
         catch (Exception ex)
