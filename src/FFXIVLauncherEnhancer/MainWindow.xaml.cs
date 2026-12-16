@@ -130,12 +130,11 @@ public partial class MainWindow : Window
 
         _isAddingLauncherAccount = true;
         AddXivLauncherAccountButton.IsEnabled = false;
-        var knownIds = new HashSet<string>(
-            _accountService.LoadAccounts().Select(account => account.Id),
-            StringComparer.OrdinalIgnoreCase);
-
         try
         {
+            var knownIds = new HashSet<string>(
+                _accountService.LoadAccounts().Select(account => account.Id),
+                StringComparer.OrdinalIgnoreCase);
             StatusTextBlock.Text = "Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.";
             _launcherStarter.Start(_selectedCandidate!.ExecutablePath);
 
@@ -1420,6 +1419,7 @@ public partial class MainWindow : Window
                 UpdateSelectedAccountPanel();
 
             StatusTextBlock.Text = $"Synced {_accounts.Count} account(s). Account passwords remain managed by XIVLauncher.";
+            LocalizationService.Apply(this, _settings.Language);
         }
         catch (Exception ex)
         {
