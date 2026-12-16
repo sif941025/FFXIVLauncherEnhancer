@@ -341,7 +341,7 @@
                                                 Style="{StaticResource ShortcutDeleteButtonStyle}"/>
                                         <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
                                                  Margin="7,0" ToolTip="Button Label"/>
-                                        <TextBox Grid.Column="2" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" MinWidth="300"
+                                        <TextBox Grid.Column="2" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
                                                  HorizontalAlignment="Stretch" Margin="0,0,7,0" ToolTip="https://... or local program path"/>
                                         <CheckBox Grid.Column="3" Content="Start with game"
                                                   IsChecked="{Binding LaunchOnGameStart, UpdateSourceTrigger=PropertyChanged}"
