@@ -1638,8 +1638,8 @@ public partial class MainWindow : Window
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
         UpdateOtpDeleteArmedState();
         RefreshOtpPreview();
-        LocalizationService.Apply(this, _settings.Language);
         UpdateGameSessionDisplay(_selectedAccount);
+        LocalizationService.Apply(this, _settings.Language);
     }
 
     private void RefreshDalamudProfileSelector()
