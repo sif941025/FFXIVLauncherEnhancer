@@ -802,6 +802,19 @@ public static class LocalizationService
         return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, shortcutName);
     }
 
+    public static string FormatOtpDeleteConfirmation(string accountName, string? language)
+    {
+        var template = Normalize(language) switch
+        {
+            Japanese => "アカウント {0} の OTP シークレットを完全に削除します。\\n\\nXIVLauncher のアカウントとパスワードには影響しません。\\n\\n続行しますか？",
+            German => "Der OTP-Schlüssel für Konto {0} wird dauerhaft gelöscht.\\n\\nDein XIVLauncher-Konto und Passwort bleiben unverändert.\\n\\nFortfahren?",
+            French => "Le secret OTP du compte {0} sera définitivement supprimé.\\n\\nVotre compte et votre mot de passe XIVLauncher ne seront pas affectés.\\n\\nContinuer ?",
+            TraditionalChinese => "這將永久刪除帳號 {0} 的 OTP 密鑰。\\n\\n不會影響你的 XIVLauncher 帳號與密碼。\\n\\n確定繼續嗎？",
+            _ => "This will permanently delete the OTP secret for {0}.\\n\\nYour XIVLauncher account and password will not be affected.\\n\\nContinue?"
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, accountName);
+    }
+
     public static string FormatClosedSessionStatus(string processList, string? language)
     {
         var template = Normalize(language) switch
