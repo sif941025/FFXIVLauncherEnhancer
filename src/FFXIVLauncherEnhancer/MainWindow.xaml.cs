@@ -807,7 +807,7 @@ public partial class MainWindow : Window
             {
                 var pids = string.Join(", ", remaining.Select(x => x.GameProcessId));
                 MessageBox.Show(this,
-                    $"Some game processes could not be closed (PIDs: {pids}). To prevent launching the same account twice, login will not continue.\\n\\nMake sure the game is not running as administrator and that Enhancer and the game are running with the same permission level.",
+                    $"Some game processes could not be closed (PIDs: {pids}). To prevent launching the same account twice, login will not continue.\n\nMake sure the game is not running as administrator and that Enhancer and the game are running with the same permission level.",
                     "Unable to close previous game", MessageBoxButton.OK, MessageBoxImage.Warning);
                 RefreshAccountSessionStatuses();
                 return;
@@ -1226,11 +1226,13 @@ public partial class MainWindow : Window
         _pendingRestartAccountId = null;
         _pendingRestartShouldRelaunch = false;
         _restartConfirmExpiresUtc = DateTime.MinValue;
-        LoginSelectedAccountButton.Content = LocalizationService.Translate("Launch Game", _settings.Language);
+        LoginSelectedAccountButton.Content = "Launch Game";
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
         RestartPromptTextBlock.Text = string.Empty;
         RestartPromptTextBlock.Visibility = Visibility.Collapsed;
+        if (IsLoaded)
+            LocalizationService.Apply(this, _settings.Language);
     }
 
     private void RefreshAccountSessionStatuses()
