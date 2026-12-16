@@ -105,6 +105,15 @@ public partial class LauncherSettingsWindow : Window
         AutoCheckForUpdatesCheckBox.IsChecked = enabled;
     }
 
+    private void LanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
+        LocalizationService.Apply(this, SelectedLanguage);
+    }
+
     private void BetaChannelCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         InstallBetaButton.IsEnabled = EnableBetaChannelCheckBox.IsChecked == true;
@@ -281,9 +290,7 @@ public partial class LauncherSettingsWindow : Window
     }
 
     private string LocalizeShortcutName(string name) =>
-        SelectedLanguage == LocalizationService.TraditionalChinese
-            ? LocalizationService.Translate(name)
-            : name;
+        LocalizationService.Translate(name, SelectedLanguage);
 
     private void QuickLinkPresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
