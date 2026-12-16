@@ -654,6 +654,9 @@ public static class LocalizationService
 
     private static void ApplyToElement(DependencyObject element, string language)
     {
+        if (element is TextBlock or Button or CheckBox or ComboBoxItem && IsLanguageSelectorContent(element))
+            return;
+
         if (element is Window)
             ApplyText(element, Window.TitleProperty, language);
         if (element is TextBlock)
@@ -662,8 +665,22 @@ public static class LocalizationService
             ApplyText(element, Button.ContentProperty, language);
         if (element is CheckBox)
             ApplyText(element, CheckBox.ContentProperty, language);
-        if (element is ComboBoxItem comboItem && !IsLanguageOption(comboItem))
+        if (element is ComboBoxItem)
             ApplyText(element, ComboBoxItem.ContentProperty, language);
+    }
+
+    private static bool IsLanguageSelectorContent(DependencyObject element)
+    {
+        for (DependencyObject? current = element; current is not null; current = System.Windows.Media.VisualTreeHelper.GetParent(current))
+        {
+            if (current is ComboBoxItem item && IsLanguageOption(item))
+                return true;
+            if (current is ComboBox comboBox &&
+                string.Equals(comboBox.Name, "LanguageComboBox", StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     private static bool IsLanguageOption(ComboBoxItem item) =>
