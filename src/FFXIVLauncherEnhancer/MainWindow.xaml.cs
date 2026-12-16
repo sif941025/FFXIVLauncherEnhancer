@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     private DateTime _restartConfirmExpiresUtc;
     private bool _pendingRestartShouldRelaunch;
     private int _accountDetailsTransitionVersion;
+    private bool _isAccountDetailsWidthAnimating;
 
     public MainWindow()
     {
@@ -57,6 +58,8 @@ public partial class MainWindow : Window
 
         _settings = _settingsStore.Load();
         _settings.Language = LocalizationService.Normalize(_settings.Language);
+        _settings.Theme = ThemeService.Normalize(_settings.Theme);
+        ThemeService.Apply(_settings.Theme);
         LocalizationService.CurrentLanguage = _settings.Language;
         LocalizationService.Apply(this, _settings.Language);
         LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
@@ -321,7 +324,8 @@ public partial class MainWindow : Window
             _settings.EnableBetaChannel,
             rollbackBackup is not null,
             rollbackBackup?.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese),
-            _settings.Language)
+            _settings.Language,
+            _settings.Theme)
         {
             Owner = this
         };
@@ -336,6 +340,8 @@ public partial class MainWindow : Window
         _settings.AutoCheckForUpdates = window.AutoCheckForUpdates;
         _settings.EnableBetaChannel = window.EnableBetaChannel;
         _settings.Language = window.SelectedLanguage;
+        _settings.Theme = window.SelectedTheme;
+        ThemeService.Apply(_settings.Theme);
         LocalizationService.CurrentLanguage = _settings.Language;
         LocalizationService.Apply(this, _settings.Language);
         SaveSettings();
@@ -1375,6 +1381,13 @@ public partial class MainWindow : Window
         if (string.Equals(_selectedAccount.Id, selected.Id, StringComparison.OrdinalIgnoreCase))
         {
             _accountDetailsTransitionVersion++;
+            if (_isAccountDetailsWidthAnimating)
+            {
+                AccountDetailsPanel.BeginAnimation(FrameworkElement.WidthProperty, null);
+                AccountDetailsPanel.MaxWidth = GetAccountDetailsPanelWidth();
+                AccountDetailsPanel.Width = AccountDetailsPanel.MaxWidth;
+                _isAccountDetailsWidthAnimating = false;
+            }
             AccountDetailsPanel.BeginAnimation(UIElement.OpacityProperty, null);
             AccountDetailsPanel.Opacity = 1;
             AccountDetailsTranslation.BeginAnimation(TranslateTransform.XProperty, null);
@@ -1390,10 +1403,17 @@ public partial class MainWindow : Window
     private TranslateTransform AccountDetailsTranslation =>
         (TranslateTransform)AccountDetailsPanel.RenderTransform;
 
+    private double GetAccountDetailsPanelWidth() =>
+        Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
+
     private void AccountsLayoutGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (AccountDetailsPanel.Visibility == Visibility.Visible)
-            AccountDetailsPanel.MaxWidth = Math.Max(0, e.NewSize.Width * 0.56);
+        if (AccountDetailsPanel.Visibility == Visibility.Visible && !_isAccountDetailsWidthAnimating)
+        {
+            var width = GetAccountDetailsPanelWidth();
+            AccountDetailsPanel.MaxWidth = width;
+            AccountDetailsPanel.Width = width;
+        }
     }
 
     private void ShowAccountDetailsPanel()
@@ -1405,9 +1425,11 @@ public partial class MainWindow : Window
         panel.BeginAnimation(FrameworkElement.WidthProperty, null);
         panel.BeginAnimation(UIElement.OpacityProperty, null);
         translation.BeginAnimation(TranslateTransform.XProperty, null);
+        _isAccountDetailsWidthAnimating = false;
+        var targetWidth = GetAccountDetailsPanelWidth();
         panel.Visibility = Visibility.Visible;
         panel.Width = 0;
-        panel.MaxWidth = Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
+        panel.MaxWidth = targetWidth;
         panel.Opacity = 0;
         translation.X = 26;
 
@@ -1421,9 +1443,12 @@ public partial class MainWindow : Window
             if (transition != _accountDetailsTransitionVersion)
                 return;
 
+            _isAccountDetailsWidthAnimating = false;
             panel.BeginAnimation(FrameworkElement.WidthProperty, null);
-            panel.Width = double.NaN;
+            panel.MaxWidth = targetWidth;
+            panel.Width = targetWidth;
         };
+        _isAccountDetailsWidthAnimating = true;
         panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
         panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, duration)
         {
@@ -1449,6 +1474,7 @@ public partial class MainWindow : Window
         panel.BeginAnimation(FrameworkElement.WidthProperty, null);
         panel.BeginAnimation(UIElement.OpacityProperty, null);
         translation.BeginAnimation(TranslateTransform.XProperty, null);
+        _isAccountDetailsWidthAnimating = false;
 
         if (startWidth <= 1)
         {
@@ -1461,6 +1487,7 @@ public partial class MainWindow : Window
         }
 
         panel.Width = startWidth;
+        _isAccountDetailsWidthAnimating = true;
         var duration = new Duration(TimeSpan.FromMilliseconds(180));
         var widthAnimation = new DoubleAnimation(startWidth, 0, duration)
         {
@@ -1471,6 +1498,7 @@ public partial class MainWindow : Window
             if (transition != _accountDetailsTransitionVersion)
                 return;
 
+            _isAccountDetailsWidthAnimating = false;
             panel.BeginAnimation(FrameworkElement.WidthProperty, null);
             panel.BeginAnimation(UIElement.OpacityProperty, null);
             translation.BeginAnimation(TranslateTransform.XProperty, null);
@@ -1495,6 +1523,13 @@ public partial class MainWindow : Window
     {
         var transition = ++_accountDetailsTransitionVersion;
         var panel = AccountDetailsPanel;
+        if (_isAccountDetailsWidthAnimating)
+        {
+            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
+            panel.MaxWidth = GetAccountDetailsPanelWidth();
+            panel.Width = panel.MaxWidth;
+            _isAccountDetailsWidthAnimating = false;
+        }
         if (panel.Visibility != Visibility.Visible)
         {
             _selectedAccount = account;
