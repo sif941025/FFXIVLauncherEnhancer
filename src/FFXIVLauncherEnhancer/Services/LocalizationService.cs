@@ -150,6 +150,16 @@ public static class LocalizationService
         ("Never Remind", "今後通知しない"),
         ("Skip This Version", "このバージョンをスキップ"),
         ("Update Now", "今すぐ更新")
+        ("General", "一般"),
+        ("Interface", "インターフェース"),
+        ("Updates & Beta", "更新とベータ"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "Ctrl + Shiftを押すとショートカットの削除が有効になります。"),
+        ("Shortcut Color", "ショートカットの色"),
+        ("Local Program", "ローカルプログラム"),
+        ("Browse Program...", "プログラムを参照..."),
+        ("Start with game", "ゲームと一緒に起動"),
+        ("Enter a valid hex color, such as #7256D8.", "#7256D8のような有効な16進数カラーコードを入力してください。"),
+        ("Invalid Shortcut Color", "ショートカットの色が無効です"),
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -279,6 +289,16 @@ public static class LocalizationService
         ("Never Remind", "Nie erinnern"),
         ("Skip This Version", "Diese Version überspringen"),
         ("Update Now", "Jetzt aktualisieren")
+        ("General", "Allgemein"),
+        ("Interface", "Oberfläche"),
+        ("Updates & Beta", "Updates und Beta"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "Halte Ctrl + Umschalt gedrückt, um Verknüpfungen löschen zu können."),
+        ("Shortcut Color", "Farbe der Verknüpfung"),
+        ("Local Program", "Lokales Programm"),
+        ("Browse Program...", "Programm auswählen..."),
+        ("Start with game", "Mit dem Spiel starten"),
+        ("Enter a valid hex color, such as #7256D8.", "Gib einen gültigen Hex-Farbcode ein, zum Beispiel #7256D8."),
+        ("Invalid Shortcut Color", "Ungültige Verknüpfungsfarbe"),
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -408,6 +428,16 @@ public static class LocalizationService
         ("Never Remind", "Ne plus rappeler"),
         ("Skip This Version", "Ignorer cette version"),
         ("Update Now", "Mettre à jour")
+        ("General", "Général"),
+        ("Interface", "Interface"),
+        ("Updates & Beta", "Mises à jour et bêta"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "Maintenez Ctrl + Maj enfoncés pour déverrouiller la suppression des raccourcis."),
+        ("Shortcut Color", "Couleur du raccourci"),
+        ("Local Program", "Programme local"),
+        ("Browse Program...", "Parcourir les programmes..."),
+        ("Start with game", "Lancer avec le jeu"),
+        ("Enter a valid hex color, such as #7256D8.", "Saisissez un code hexadécimal valide, par exemple #7256D8."),
+        ("Invalid Shortcut Color", "Couleur de raccourci non valide"),
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -537,6 +567,16 @@ public static class LocalizationService
         ("Never Remind", "不再提醒"),
         ("Skip This Version", "略過此版本"),
         ("Update Now", "立即更新")
+        ("General", "一般"),
+        ("Interface", "介面"),
+        ("Updates & Beta", "更新與測試版"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "按住 Ctrl + Shift 解鎖捷徑刪除。"),
+        ("Shortcut Color", "捷徑顏色"),
+        ("Local Program", "本機程式"),
+        ("Browse Program...", "瀏覽程式..."),
+        ("Start with game", "隨遊戲啟動"),
+        ("Enter a valid hex color, such as #7256D8.", "請輸入有效的十六進位色碼，例如 #7256D8。"),
+        ("Invalid Shortcut Color", "捷徑顏色無效"),
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
@@ -590,6 +630,59 @@ public static class LocalizationService
             return FormatVersionSummary(code, match.Groups[1].Value, match.Groups[2].Value);
 
         return GetMap(code).TryGetValue(value, out var translated) ? translated : value;
+    }
+
+    public static string FormatRestartButton(int seconds, bool relaunch, string? language)
+    {
+        var code = Normalize(language);
+        var template = code switch
+        {
+            Japanese => relaunch ? "強制終了して再起動（{0}秒）" : "強制終了（{0}秒）",
+            German => relaunch ? "Beenden und neu starten ({0} Sek.)" : "Beenden ({0} Sek.)",
+            French => relaunch ? "Forcer la fermeture et relancer ({0} s)" : "Forcer la fermeture ({0} s)",
+            TraditionalChinese => relaunch ? "強制關閉並重新啟動（{0} 秒）" : "強制關閉（{0} 秒）",
+            _ => relaunch ? "Force Close & Relaunch ({0} sec)" : "Force Close ({0} sec)"
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, seconds);
+    }
+
+    public static string FormatRestartPrompt(string details, string launchMode, bool relaunch, string? language)
+    {
+        var code = Normalize(language);
+        var template = code switch
+        {
+            Japanese => relaunch
+                ? "⚠ このアカウントで起動したFFXIVを検出しました：{0}。8秒以内にこのボタンをもう一度押すと、これらのゲームプロセスを強制終了して「{1}」モードで再起動します。強制終了すると未保存の進行状況が失われる場合があります。他のアカウントで起動したゲームには影響しません。"
+                : "⚠ このアカウントで起動したFFXIVを検出しました：{0}。8秒以内にこのボタンをもう一度押すと、これらのゲームプロセスを強制終了します。強制終了すると未保存の進行状況が失われる場合があります。他のアカウントで起動したゲームには影響しません。",
+            German => relaunch
+                ? "⚠ Von diesem Konto gestartete FFXIV-Prozesse wurden gefunden: {0}. Drücke diese Schaltfläche innerhalb von 8 Sekunden erneut, um die Prozesse zu beenden und im Modus „{1}“ neu zu starten. Ungespeicherter Fortschritt kann dabei verloren gehen. Spiele anderer Konten bleiben unberührt."
+                : "⚠ Von diesem Konto gestartete FFXIV-Prozesse wurden gefunden: {0}. Drücke diese Schaltfläche innerhalb von 8 Sekunden erneut, um die Prozesse zu beenden. Ungespeicherter Fortschritt kann dabei verloren gehen. Spiele anderer Konten bleiben unberührt.",
+            French => relaunch
+                ? "⚠ Des processus FFXIV lancés par ce compte ont été détectés : {0}. Appuyez de nouveau sur ce bouton dans les 8 secondes pour les fermer et relancer le jeu avec le mode « {1} ». La fermeture forcée peut faire perdre la progression non enregistrée. Les jeux lancés par d’autres comptes ne seront pas affectés."
+                : "⚠ Des processus FFXIV lancés par ce compte ont été détectés : {0}. Appuyez de nouveau sur ce bouton dans les 8 secondes pour les fermer. La fermeture forcée peut faire perdre la progression non enregistrée. Les jeux lancés par d’autres comptes ne seront pas affectés.",
+            TraditionalChinese => relaunch
+                ? "⚠ 偵測到此帳號啟動的 FFXIV：{0}。請在 8 秒內再次按下此按鈕，強制關閉遊戲程序並以「{1}」模式重新啟動。強制關閉可能會造成尚未儲存的進度遺失；其他帳號啟動的遊戲不受影響。"
+                : "⚠ 偵測到此帳號啟動的 FFXIV：{0}。請在 8 秒內再次按下此按鈕，強制關閉這些遊戲程序。強制關閉可能會造成尚未儲存的進度遺失；其他帳號啟動的遊戲不受影響。",
+            _ => relaunch
+                ? "⚠ FFXIV launched by this account was detected: {0}. Press this button again within 8 seconds to force-close these game processes and relaunch using \"{1}\". Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected."
+                : "⚠ FFXIV launched by this account was detected: {0}. Press this button again within 8 seconds to force-close these game processes. Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected."
+        };
+        return relaunch
+            ? string.Format(System.Globalization.CultureInfo.InvariantCulture, template, details, launchMode)
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, template, details);
+    }
+
+    public static string FormatClosedSessionStatus(string processList, string? language)
+    {
+        var template = Normalize(language) switch
+        {
+            Japanese => "以前のゲームプロセスを終了しました（{0}）。起動モードが同じため、ゲームは再起動していません。",
+            German => "Vorherige Spielprozesse wurden beendet ({0}). Der Spielmodus ist unverändert, daher wurde das Spiel nicht neu gestartet.",
+            French => "Les processus de jeu précédents ont été fermés ({0}). Le mode étant identique, le jeu n’a pas été relancé.",
+            TraditionalChinese => "已關閉先前的遊戲程序（{0}）。由於啟動模式相同，遊戲並未重新啟動。",
+            _ => "Closed previous game processes ({0}). The launch mode is unchanged, so the game was not restarted."
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, processList);
     }
 
     private static string FormatBackupSummary(string language, string version, string date, string files)
@@ -659,6 +752,8 @@ public static class LocalizationService
 
         if (element is Window)
             ApplyText(element, Window.TitleProperty, language);
+        if (element is TabItem)
+            ApplyText(element, HeaderedContentControl.HeaderProperty, language);
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
         if (element is Button)
