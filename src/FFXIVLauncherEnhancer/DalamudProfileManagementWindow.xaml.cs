@@ -44,7 +44,11 @@ public partial class DalamudProfileManagementWindow : Window
             _profiles.Add(profile);
 
         ProfilesListBox.ItemsSource = _profiles;
-        Loaded += (_, _) => RefreshSourceOptions();
+        Loaded += (_, _) =>
+        {
+            LocalizationService.Apply(this, LocalizationService.CurrentLanguage);
+            RefreshSourceOptions();
+        };
         Closing += (_, e) =>
         {
             if (DialogResult != true)
