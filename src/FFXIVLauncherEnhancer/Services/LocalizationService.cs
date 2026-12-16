@@ -214,6 +214,8 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "分離環境：{0}。ログイン時にXIVLauncherへ共有Dalamudを読み込まないよう指示し、Enhancerがこのプロファイルをアカウントのゲームプロセスに読み込みます。インストール済みプラグイン、標準devPlugins、プラグイン設定、UI、VFSはすべてこの分離データを使用します。"),
         ("Sync XIVLauncher Accounts", "同期"),
         ("Local program path", "ローカルプログラムのパス")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "アカウント {0} をXIVLauncherに追加し、Enhancerと同期しました。")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -407,6 +409,8 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "Isolierte Umgebung: {0}. Bei der Anmeldung wird XIVLauncher angewiesen, das gemeinsame Dalamud nicht zu laden. Enhancer lädt dieses Profil anschließend in den Spielprozess des Kontos. Installierte Plugins, standardmäßige devPlugins, Plugin-Einstellungen, UI und VFS verwenden diese isolierten Daten."),
         ("Sync XIVLauncher Accounts", "XIVLauncher-Konten synchronisieren"),
         ("Local program path", "Pfad zum lokalen Programm")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Konto {0} wurde zu XIVLauncher hinzugefügt und mit Enhancer synchronisiert.")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -600,6 +604,8 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "Environnement isolé : {0}. Lors de la connexion, XIVLauncher ne chargera pas le Dalamud partagé. Enhancer chargera ensuite ce profil dans le processus de jeu du compte. Les plugins installés, devPlugins standard, paramètres des plugins, interface et VFS utiliseront ces données isolées."),
         ("Sync XIVLauncher Accounts", "Synchroniser les comptes XIVLauncher"),
         ("Local program path", "Chemin du programme local")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Le compte {0} a été ajouté à XIVLauncher et synchronisé avec Enhancer.")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -793,6 +799,8 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "隔離環境：{0}。登入時會要求 XIVLauncher 不載入共用 Dalamud，再由 Enhancer 將此設定檔載入該帳號的遊戲程序。已安裝插件、標準 devPlugins、插件設定、介面與 VFS 都會使用這份隔離資料。"),
         ("Sync XIVLauncher Accounts", "同步 XIVLauncher 帳號"),
         ("Local program path", "本機程式路徑")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "已將帳號 {0} 新增至 XIVLauncher，並與 Enhancer 同步。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
