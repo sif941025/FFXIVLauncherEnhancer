@@ -91,6 +91,7 @@ public static class LocalizationService
         ("Hide OTP", "OTPを隠す"),
         ("One-Time Password", "ワンタイムパスワード"),
         ("Copy Code", "コードをコピー"),
+        ("Generated from the saved secret, or enter manually at login", "保存されたシークレットから生成されます。ログイン時に手動で入力することもできます。"),
         ("＋ Add Account Info", "＋ アカウント情報を追加"),
         ("Saved Account Info", "保存済みアカウント情報"),
         ("Delete Account Info (Ctrl + Shift)", "アカウント情報を削除（Ctrl + Shift）"),
@@ -219,6 +220,7 @@ public static class LocalizationService
         ("Hide OTP", "OTP ausblenden"),
         ("One-Time Password", "Einmalpasswort"),
         ("Copy Code", "Code kopieren"),
+        ("Generated from the saved secret, or enter manually at login", "Wird aus dem gespeicherten Secret erzeugt oder kann bei der Anmeldung manuell eingegeben werden."),
         ("＋ Add Account Info", "＋ Kontoinformation hinzufügen"),
         ("Saved Account Info", "Gespeicherte Kontoinformationen"),
         ("Delete Account Info (Ctrl + Shift)", "Kontoinformation löschen (Strg + Umschalt)"),
@@ -347,6 +349,7 @@ public static class LocalizationService
         ("Hide OTP", "Masquer l’OTP"),
         ("One-Time Password", "Mot de passe à usage unique"),
         ("Copy Code", "Copier le code"),
+        ("Generated from the saved secret, or enter manually at login", "Généré à partir du secret enregistré, ou saisissez-le manuellement lors de la connexion."),
         ("＋ Add Account Info", "＋ Ajouter les informations du compte"),
         ("Saved Account Info", "Informations de compte enregistrées"),
         ("Delete Account Info (Ctrl + Shift)", "Supprimer les informations du compte (Ctrl + Maj)"),
@@ -475,6 +478,7 @@ public static class LocalizationService
         ("Hide OTP", "隱藏 OTP"),
         ("One-Time Password", "一次性密碼"),
         ("Copy Code", "複製驗證碼"),
+        ("Generated from the saved secret, or enter manually at login", "根據已儲存的密鑰產生，也可在登入時手動輸入。"),
         ("＋ Add Account Info", "＋ 新增帳號資訊"),
         ("Saved Account Info", "已儲存的帳號資訊"),
         ("Delete Account Info (Ctrl + Shift)", "刪除帳號資訊（Ctrl + Shift）"),
@@ -558,7 +562,6 @@ public static class LocalizationService
         @"^Current version v(.+?)\s+→\s+Latest version v(.+?)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    private static readonly ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, TextValueState>> TextValues = new();
 
     public static string Normalize(string? language) =>
         language?.ToLowerInvariant() switch
