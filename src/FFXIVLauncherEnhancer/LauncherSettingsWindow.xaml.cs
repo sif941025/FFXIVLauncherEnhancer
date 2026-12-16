@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Input;
 using Microsoft.Win32;
@@ -506,10 +507,26 @@ public partial class LauncherSettingsWindow : Window
 
     private void ShortcutColorSwatchButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button &&
-            button.DataContext is QuickLinkSetting link &&
-            button.Tag is string color)
-            link.Color = color;
+        if (sender is not Button button ||
+            button.DataContext is not QuickLinkSetting link ||
+            button.Tag is not string color)
+            return;
+
+        link.Color = color;
+
+        // The popup is a separate visual tree. Its surface carries the toggle
+        // button so a palette choice can close the menu immediately.
+        DependencyObject? current = button;
+        while (current is not null)
+        {
+            if (current is Border { Tag: ToggleButton toggle })
+            {
+                toggle.IsChecked = false;
+                break;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
     }
 
     private void RemoveQuickLinkButton_Click(object sender, RoutedEventArgs e)
