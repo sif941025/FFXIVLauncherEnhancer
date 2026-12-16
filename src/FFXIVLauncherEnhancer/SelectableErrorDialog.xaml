@@ -6,8 +6,8 @@
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         ShowInTaskbar="False"
-        Background="#10131B"
-        Foreground="#F3F4F6">
+        Background="{DynamicResource ThemeBrush_10131B}"
+        Foreground="{DynamicResource ThemeBrush_F3F4F6}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -17,7 +17,7 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,18">
             <TextBlock Text="ERROR DETAILS"
-                       Foreground="#A99AF4"
+                       Foreground="{DynamicResource ThemeBrush_A99AF4}"
                        FontSize="11"
                        FontWeight="SemiBold"/>
             <TextBlock x:Name="HeadingTextBlock"
@@ -27,25 +27,25 @@
                        TextWrapping="Wrap"/>
             <TextBlock x:Name="ContextTextBlock"
                        Margin="0,7,0,0"
-                       Foreground="#AAB4C5"
+                       Foreground="{DynamicResource ThemeBrush_AAB4C5}"
                        FontSize="13"
                        TextWrapping="Wrap"/>
             <TextBlock Text="Select the error text below, or press Ctrl+A to select all and Ctrl+C to copy."
                        Margin="0,12,0,0"
-                       Foreground="#8792A6"
+                       Foreground="{DynamicResource ThemeBrush_8792A6}"
                        FontSize="12"
                        TextWrapping="Wrap"/>
         </StackPanel>
 
         <Border Grid.Row="1"
-                Background="#0B1019"
-                BorderBrush="#354158"
+                Background="{DynamicResource ThemeBrush_0B1019}"
+                BorderBrush="{DynamicResource ThemeBrush_354158}"
                 BorderThickness="1"
                 CornerRadius="9"
                 Padding="12">
             <TextBox x:Name="ErrorDetailsTextBox"
                      Background="Transparent"
-                     Foreground="#DCE3F0"
+                     Foreground="{DynamicResource ThemeBrush_DCE3F0}"
                      BorderThickness="0"
                      FontFamily="Consolas"
                      FontSize="12"
@@ -71,7 +71,7 @@
 
             <TextBlock x:Name="CopyStatusTextBlock"
                        VerticalAlignment="Center"
-                       Foreground="#8F9AAF"
+                       Foreground="{DynamicResource ThemeBrush_8F9AAF}"
                        FontSize="12"
                        TextWrapping="Wrap"/>
 
