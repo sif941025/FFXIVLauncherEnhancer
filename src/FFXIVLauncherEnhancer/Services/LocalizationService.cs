@@ -175,7 +175,63 @@ public static class LocalizationService
         ("Select an existing local program path.", "既存のローカルプログラムを選択してください。"),
         ("Invalid Local Program", "ローカルプログラムが無効です"),
         ("A shortcut name must be 1–36 characters.", "ショートカット名は1～36文字で入力してください。"),
-        ("Invalid Shortcut", "ショートカットが無効です")
+        ("Invalid Shortcut", "ショートカットが無効です"),
+        ("＋ Add XIVLauncher Account", "＋ XIVLauncher アカウントを追加"),
+        ("Hold Ctrl + Shift to arm deletion.", "Ctrl + Shiftを押して削除を有効にします。"),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "XIVLauncherを開いています。そこでサインインして新しいアカウントを保存すると、Enhancerが自動検出します。"),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "新しいアカウントが検出されませんでした。XIVLauncherでサインインを完了してアカウントを保存し、もう一度同期してください。"),
+        ("No New Account Detected", "新しいアカウントが見つかりません"),
+        ("Unable to Add XIVLauncher Account", "XIVLauncherアカウントを追加できません"),
+        ("This local program could not be found. Check its path in Settings.", "ローカルプログラムが見つかりません。設定でパスを確認してください。"),
+        ("Unable to open program", "プログラムを開けません"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "このショートカットのURLが無効です。設定でURLを確認してください。"),
+        ("Unable to open website", "ウェブサイトを開けません"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "誤削除を防ぐため、Ctrl + Shiftを押しながら削除をクリックしてください。"),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "削除をキャンセルしました。削除が実行されるまでCtrl + Shiftを押し続けてください。"),
+        ("Confirm OTP Secret Deletion", "OTPシークレットの削除を確認"),
+        ("Continue?", "続行しますか？"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "5分以内に新しいアカウントを検出できませんでした。既存のアカウントは変更されていません。\n\nXIVLauncherでサインインを完了してアカウントを保存し、もう一度同期してください。")
+,
+        ("Yes", "はい"),
+        ("No", "いいえ"),
+        ("Enabled", "有効"),
+        ("No account selected.", "アカウントが選択されていません。"),
+        ("Account: {0}\nXIVLauncher password saved: {1}\nXIVLauncher OTP: {2}\nSteam service account: {3}", "アカウント：{0}\nXIVLauncherのパスワード保存：{1}\nXIVLauncher OTP：{2}\nSteamサービスアカウント：{3}"),
+        ("OTP secret configured", "OTPシークレット設定済み"),
+        ("OTP enabled (manual entry available)", "OTP有効（手動入力可）"),
+        ("OTP is not enabled in XIVLauncher", "XIVLauncherでOTPは有効になっていません"),
+        ("No game process is running", "ゲームプロセスは実行されていません"),
+        ("Logging in; waiting for the game process...", "ログイン中：ゲームプロセスを待機しています..."),
+        ("Waiting for this account's FFXIV game process to start...", "このアカウントのFFXIVゲームプロセスの起動を待っています..."),
+        ("No game process tracked by Enhancer.", "Enhancerはゲームプロセスを追跡していません。"),
+        ("FFXIV Running · {0}", "FFXIV実行中 · {0}"),
+        ("PID {0}", "PID {0}"),
+        ("FFXIV Running · PID {0} · {1} · {2}", "FFXIV実行中 · PID {0} · {1} · {2}"),
+        ("Synced {0} account(s)", "{0}件のアカウントを同期しました"),
+        ("Synced {0} account(s). Account passwords remain managed by XIVLauncher.", "{0}件のアカウントを同期しました。パスワードは引き続きXIVLauncherが管理します。"),
+        ("Secret not saved; enter the code manually during login", "シークレット未保存：ログイン時にコードを手動入力してください"),
+        ("OTP is not configured", "OTPが設定されていません"),
+        ("{0} seconds until refresh", "更新まであと{0}秒"),
+        ("Select an account first, then choose the Dalamud plugin profile for that account.", "まずアカウントを選択し、そのアカウントのDalamudプラグインプロファイルを選択してください。"),
+        ("Shared settings: use XIVLauncher's current plugins, settings, and shared folders.", "共有設定：XIVLauncherの現在のプラグイン、設定、共有フォルダーを使用します。"),
+        ("This profile could not be found. Reverted to shared settings.", "このプロファイルが見つかりません。共有設定に戻しました。"),
+        ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "分離環境：{0}。ログイン時にXIVLauncherへ共有Dalamudを読み込まないよう指示し、Enhancerがこのプロファイルをアカウントのゲームプロセスに読み込みます。インストール済みプラグイン、標準devPlugins、プラグイン設定、UI、VFSはすべてこの分離データを使用します。"),
+        ("Sync XIVLauncher Accounts", "XIVLauncherアカウントを同期"),
+        ("Local program path", "ローカルプログラムのパス")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "アカウント {0} をXIVLauncherに追加し、Enhancerと同期しました。")
+,
+        ("FFLogs", "FFLogs（戦闘ログ解析）"),
+        ("https://... or local program path", "https://... またはローカルプログラムのパス"),
+        ("Shortcut URL or local program path", "ショートカットURLまたはローカルプログラムのパス")
+,
+        ("Checking for the latest Beta...", "最新のベータ版を確認しています..."),
+        ("Beta is up to date ({0}).", "ベータ版は最新です（{0}）。"),
+        ("Current Beta {0} is up to date.", "現在のベータ版 {0} は最新です。"),
+        ("Beta update failed: {0}", "ベータ版の更新に失敗しました：{0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "ベータ版の更新に失敗しました。現在のバージョンは変更されていません。\n\n{0}"),
+        ("Beta Update", "ベータ版の更新"),
+        ("Beta Update Failed", "ベータ版の更新に失敗")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -330,7 +386,63 @@ public static class LocalizationService
         ("Select an existing local program path.", "Wähle einen vorhandenen Pfad zu einem lokalen Programm aus."),
         ("Invalid Local Program", "Ungültiges lokales Programm"),
         ("A shortcut name must be 1–36 characters.", "Der Name der Verknüpfung muss 1 bis 36 Zeichen lang sein."),
-        ("Invalid Shortcut", "Ungültige Verknüpfung")
+        ("Invalid Shortcut", "Ungültige Verknüpfung"),
+        ("＋ Add XIVLauncher Account", "＋ XIVLauncher-Konto hinzufügen"),
+        ("Hold Ctrl + Shift to arm deletion.", "Zum Aktivieren des Löschens Ctrl + Shift gedrückt halten."),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "XIVLauncher wird geöffnet. Melde dich dort an und speichere das neue Konto. Enhancer erkennt es automatisch."),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "Es wurde kein neues Konto erkannt. Schließe die Anmeldung in XIVLauncher ab, speichere das Konto und versuche erneut zu synchronisieren."),
+        ("No New Account Detected", "Kein neues Konto erkannt"),
+        ("Unable to Add XIVLauncher Account", "XIVLauncher-Konto kann nicht hinzugefügt werden"),
+        ("This local program could not be found. Check its path in Settings.", "Dieses lokale Programm wurde nicht gefunden. Überprüfe den Pfad in den Einstellungen."),
+        ("Unable to open program", "Programm kann nicht geöffnet werden"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "Diese Verknüpfung hat eine ungültige URL. Überprüfe die URL in den Einstellungen."),
+        ("Unable to open website", "Website kann nicht geöffnet werden"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "Halte beim Klicken auf Löschen Ctrl + Shift gedrückt, um versehentliches Löschen zu verhindern."),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "Löschen abgebrochen. Halte Ctrl + Shift gedrückt, bis der Löschvorgang ausgeführt wird."),
+        ("Confirm OTP Secret Deletion", "Löschen des OTP-Schlüssels bestätigen"),
+        ("Continue?", "Fortfahren?"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer hat innerhalb von fünf Minuten kein neues Konto erkannt. Deine vorhandenen Konten wurden nicht geändert.\n\nSchließe die Anmeldung in XIVLauncher ab, speichere das Konto und versuche erneut zu synchronisieren.")
+,
+        ("Yes", "Ja"),
+        ("No", "Nein"),
+        ("Enabled", "Aktiviert"),
+        ("No account selected.", "Kein Konto ausgewählt."),
+        ("Account: {0}\nXIVLauncher password saved: {1}\nXIVLauncher OTP: {2}\nSteam service account: {3}", "Konto: {0}\nXIVLauncher-Passwort gespeichert: {1}\nXIVLauncher-OTP: {2}\nSteam-Servicekonto: {3}"),
+        ("OTP secret configured", "OTP-Schlüssel eingerichtet"),
+        ("OTP enabled (manual entry available)", "OTP aktiviert (manuelle Eingabe möglich)"),
+        ("OTP is not enabled in XIVLauncher", "OTP ist in XIVLauncher nicht aktiviert"),
+        ("No game process is running", "Kein Spielprozess läuft"),
+        ("Logging in; waiting for the game process...", "Anmeldung läuft; warte auf den Spielprozess..."),
+        ("Waiting for this account's FFXIV game process to start...", "Warte darauf, dass der FFXIV-Spielprozess dieses Kontos startet..."),
+        ("No game process tracked by Enhancer.", "Enhancer verfolgt derzeit keinen Spielprozess."),
+        ("FFXIV Running · {0}", "FFXIV läuft · {0}"),
+        ("PID {0}", "PID {0}"),
+        ("FFXIV Running · PID {0} · {1} · {2}", "FFXIV läuft · PID {0} · {1} · {2}"),
+        ("Synced {0} account(s)", "{0} Konto/Konten synchronisiert"),
+        ("Synced {0} account(s). Account passwords remain managed by XIVLauncher.", "{0} Konto/Konten synchronisiert. Passwörter werden weiterhin von XIVLauncher verwaltet."),
+        ("Secret not saved; enter the code manually during login", "Schlüssel nicht gespeichert; gib den Code bei der Anmeldung manuell ein"),
+        ("OTP is not configured", "OTP ist nicht eingerichtet"),
+        ("{0} seconds until refresh", "Aktualisierung in {0} Sekunden"),
+        ("Select an account first, then choose the Dalamud plugin profile for that account.", "Wähle zuerst ein Konto und anschließend das Dalamud-Pluginprofil für dieses Konto aus."),
+        ("Shared settings: use XIVLauncher's current plugins, settings, and shared folders.", "Gemeinsame Einstellungen: Aktuelle Plugins, Einstellungen und gemeinsame Ordner von XIVLauncher verwenden."),
+        ("This profile could not be found. Reverted to shared settings.", "Dieses Profil wurde nicht gefunden. Zu den gemeinsamen Einstellungen zurückgekehrt."),
+        ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "Isolierte Umgebung: {0}. Bei der Anmeldung wird XIVLauncher angewiesen, das gemeinsame Dalamud nicht zu laden. Enhancer lädt dieses Profil anschließend in den Spielprozess des Kontos. Installierte Plugins, standardmäßige devPlugins, Plugin-Einstellungen, UI und VFS verwenden diese isolierten Daten."),
+        ("Sync XIVLauncher Accounts", "XIVLauncher-Konten synchronisieren"),
+        ("Local program path", "Pfad zum lokalen Programm")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Konto {0} wurde zu XIVLauncher hinzugefügt und mit Enhancer synchronisiert.")
+,
+        ("FFLogs", "FFLogs (Kampflog-Analyse)"),
+        ("https://... or local program path", "https://... oder Pfad zum lokalen Programm"),
+        ("Shortcut URL or local program path", "Shortcut-URL oder Pfad zum lokalen Programm")
+,
+        ("Checking for the latest Beta...", "Suche nach der neuesten Beta-Version..."),
+        ("Beta is up to date ({0}).", "Die Beta-Version ist aktuell ({0})."),
+        ("Current Beta {0} is up to date.", "Die aktuelle Beta-Version {0} ist auf dem neuesten Stand."),
+        ("Beta update failed: {0}", "Beta-Update fehlgeschlagen: {0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "Das Beta-Update ist fehlgeschlagen. Deine aktuelle Version wurde nicht geändert.\n\n{0}"),
+        ("Beta Update", "Beta-Update"),
+        ("Beta Update Failed", "Beta-Update fehlgeschlagen")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -485,7 +597,63 @@ public static class LocalizationService
         ("Select an existing local program path.", "Sélectionnez un chemin vers un programme local existant."),
         ("Invalid Local Program", "Programme local non valide"),
         ("A shortcut name must be 1–36 characters.", "Le nom du raccourci doit comporter de 1 à 36 caractères."),
-        ("Invalid Shortcut", "Raccourci non valide")
+        ("Invalid Shortcut", "Raccourci non valide"),
+        ("＋ Add XIVLauncher Account", "＋ Ajouter un compte XIVLauncher"),
+        ("Hold Ctrl + Shift to arm deletion.", "Maintenez Ctrl + Shift pour activer la suppression."),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "Ouverture de XIVLauncher. Connectez-vous et enregistrez le nouveau compte dans le lanceur ; Enhancer le détectera automatiquement."),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "Aucun nouveau compte détecté. Terminez la connexion et enregistrez le compte dans XIVLauncher, puis relancez la synchronisation."),
+        ("No New Account Detected", "Aucun nouveau compte détecté"),
+        ("Unable to Add XIVLauncher Account", "Impossible d’ajouter le compte XIVLauncher"),
+        ("This local program could not be found. Check its path in Settings.", "Ce programme local est introuvable. Vérifiez son chemin dans les paramètres."),
+        ("Unable to open program", "Impossible d’ouvrir le programme"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "L’URL de ce raccourci est invalide. Vérifiez-la dans les paramètres."),
+        ("Unable to open website", "Impossible d’ouvrir le site Web"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "Pour éviter toute suppression accidentelle, maintenez Ctrl + Shift en cliquant sur Supprimer."),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "Suppression annulée. Maintenez Ctrl + Shift jusqu’à l’exécution de la suppression."),
+        ("Confirm OTP Secret Deletion", "Confirmer la suppression du secret OTP"),
+        ("Continue?", "Continuer ?"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer n’a détecté aucun nouveau compte en cinq minutes. Vos comptes existants n’ont pas été modifiés.\n\nTerminez la connexion dans XIVLauncher, enregistrez le compte et réessayez la synchronisation.")
+,
+        ("Yes", "Oui"),
+        ("No", "Non"),
+        ("Enabled", "Activé"),
+        ("No account selected.", "Aucun compte sélectionné."),
+        ("Account: {0}\nXIVLauncher password saved: {1}\nXIVLauncher OTP: {2}\nSteam service account: {3}", "Compte : {0}\nMot de passe XIVLauncher enregistré : {1}\nOTP XIVLauncher : {2}\nCompte de service Steam : {3}"),
+        ("OTP secret configured", "Secret OTP configuré"),
+        ("OTP enabled (manual entry available)", "OTP activé (saisie manuelle disponible)"),
+        ("OTP is not enabled in XIVLauncher", "L’OTP n’est pas activé dans XIVLauncher"),
+        ("No game process is running", "Aucun processus de jeu en cours"),
+        ("Logging in; waiting for the game process...", "Connexion en cours ; en attente du processus de jeu..."),
+        ("Waiting for this account's FFXIV game process to start...", "En attente du démarrage du processus FFXIV de ce compte..."),
+        ("No game process tracked by Enhancer.", "Aucun processus de jeu n’est suivi par Enhancer."),
+        ("FFXIV Running · {0}", "FFXIV en cours · {0}"),
+        ("PID {0}", "PID {0}"),
+        ("FFXIV Running · PID {0} · {1} · {2}", "FFXIV en cours · PID {0} · {1} · {2}"),
+        ("Synced {0} account(s)", "{0} compte(s) synchronisé(s)"),
+        ("Synced {0} account(s). Account passwords remain managed by XIVLauncher.", "{0} compte(s) synchronisé(s). Les mots de passe restent gérés par XIVLauncher."),
+        ("Secret not saved; enter the code manually during login", "Secret non enregistré ; saisissez le code manuellement lors de la connexion"),
+        ("OTP is not configured", "L’OTP n’est pas configuré"),
+        ("{0} seconds until refresh", "Actualisation dans {0} secondes"),
+        ("Select an account first, then choose the Dalamud plugin profile for that account.", "Sélectionnez d’abord un compte, puis le profil de plugins Dalamud correspondant."),
+        ("Shared settings: use XIVLauncher's current plugins, settings, and shared folders.", "Paramètres partagés : utiliser les plugins, paramètres et dossiers partagés actuels de XIVLauncher."),
+        ("This profile could not be found. Reverted to shared settings.", "Profil introuvable. Retour aux paramètres partagés."),
+        ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "Environnement isolé : {0}. Lors de la connexion, XIVLauncher ne chargera pas le Dalamud partagé. Enhancer chargera ensuite ce profil dans le processus de jeu du compte. Les plugins installés, devPlugins standard, paramètres des plugins, interface et VFS utiliseront ces données isolées."),
+        ("Sync XIVLauncher Accounts", "Synchroniser les comptes XIVLauncher"),
+        ("Local program path", "Chemin du programme local")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Le compte {0} a été ajouté à XIVLauncher et synchronisé avec Enhancer.")
+,
+        ("FFLogs", "FFLogs (analyse des journaux de combat)"),
+        ("https://... or local program path", "https://... ou chemin du programme local"),
+        ("Shortcut URL or local program path", "URL du raccourci ou chemin du programme local")
+,
+        ("Checking for the latest Beta...", "Recherche de la dernière version bêta..."),
+        ("Beta is up to date ({0}).", "La version bêta est à jour ({0})."),
+        ("Current Beta {0} is up to date.", "La version bêta actuelle {0} est à jour."),
+        ("Beta update failed: {0}", "Échec de la mise à jour bêta : {0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "Échec de la mise à jour bêta. Votre version actuelle n’a pas été modifiée.\n\n{0}"),
+        ("Beta Update", "Mise à jour bêta"),
+        ("Beta Update Failed", "Échec de la mise à jour bêta")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -640,7 +808,63 @@ public static class LocalizationService
         ("Select an existing local program path.", "請選擇現有的本機程式路徑。"),
         ("Invalid Local Program", "本機程式無效"),
         ("A shortcut name must be 1–36 characters.", "捷徑名稱需為 1 至 36 個字元。"),
-        ("Invalid Shortcut", "捷徑無效")
+        ("Invalid Shortcut", "捷徑無效"),
+        ("＋ Add XIVLauncher Account", "＋ 新增 XIVLauncher 帳號"),
+        ("Hold Ctrl + Shift to arm deletion.", "按住 Ctrl + Shift 以啟用刪除。"),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "正在開啟 XIVLauncher。請在啟動器中登入並儲存新帳號，Enhancer 會自動偵測。"),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "沒有偵測到新帳號。請在 XIVLauncher 完成登入並儲存帳號，再重新同步。"),
+        ("No New Account Detected", "未偵測到新帳號"),
+        ("Unable to Add XIVLauncher Account", "無法新增 XIVLauncher 帳號"),
+        ("This local program could not be found. Check its path in Settings.", "找不到這個本機程式，請至設定檢查程式路徑。"),
+        ("Unable to open program", "無法開啟程式"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "此捷徑的網址無效，請至設定檢查網址。"),
+        ("Unable to open website", "無法開啟網站"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "為避免誤刪，請按住 Ctrl + Shift 再點擊刪除。"),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "已取消刪除。請持續按住 Ctrl + Shift，直到刪除程序執行。"),
+        ("Confirm OTP Secret Deletion", "確認刪除 OTP 密鑰"),
+        ("Continue?", "是否繼續？"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer 在五分鐘內沒有偵測到新帳號，現有帳號並未受到任何修改。\n\n請在 XIVLauncher 完成登入並儲存帳號，再重新同步。")
+,
+        ("Yes", "是"),
+        ("No", "否"),
+        ("Enabled", "已啟用"),
+        ("No account selected.", "尚未選擇帳號。"),
+        ("Account: {0}\nXIVLauncher password saved: {1}\nXIVLauncher OTP: {2}\nSteam service account: {3}", "帳號：{0}\nXIVLauncher 已儲存密碼：{1}\nXIVLauncher OTP：{2}\nSteam 服務帳號：{3}"),
+        ("OTP secret configured", "已設定 OTP 金鑰"),
+        ("OTP enabled (manual entry available)", "OTP 已啟用（可手動輸入）"),
+        ("OTP is not enabled in XIVLauncher", "XIVLauncher 尚未啟用 OTP"),
+        ("No game process is running", "目前沒有遊戲程序執行"),
+        ("Logging in; waiting for the game process...", "登入中；正在等待遊戲程序..."),
+        ("Waiting for this account's FFXIV game process to start...", "正在等待此帳號的 FFXIV 遊戲程序啟動..."),
+        ("No game process tracked by Enhancer.", "Enhancer 目前沒有追蹤此帳號的遊戲程序。"),
+        ("FFXIV Running · {0}", "FFXIV 執行中 · {0}"),
+        ("PID {0}", "PID {0}"),
+        ("FFXIV Running · PID {0} · {1} · {2}", "FFXIV 執行中 · PID {0} · {1} · {2}"),
+        ("Synced {0} account(s)", "已同步 {0} 個帳號"),
+        ("Synced {0} account(s). Account passwords remain managed by XIVLauncher.", "已同步 {0} 個帳號。帳號密碼仍由 XIVLauncher 管理。"),
+        ("Secret not saved; enter the code manually during login", "尚未儲存金鑰；登入時請手動輸入驗證碼"),
+        ("OTP is not configured", "尚未設定 OTP"),
+        ("{0} seconds until refresh", "距離更新還有 {0} 秒"),
+        ("Select an account first, then choose the Dalamud plugin profile for that account.", "請先選擇帳號，再選擇該帳號使用的 Dalamud 插件設定檔。"),
+        ("Shared settings: use XIVLauncher's current plugins, settings, and shared folders.", "共用設定：使用 XIVLauncher 目前的插件、設定與共用資料夾。"),
+        ("This profile could not be found. Reverted to shared settings.", "找不到此設定檔，已切回共用設定。"),
+        ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "隔離環境：{0}。登入時會要求 XIVLauncher 不載入共用 Dalamud，再由 Enhancer 將此設定檔載入該帳號的遊戲程序。已安裝插件、標準 devPlugins、插件設定、介面與 VFS 都會使用這份隔離資料。"),
+        ("Sync XIVLauncher Accounts", "同步 XIVLauncher 帳號"),
+        ("Local program path", "本機程式路徑")
+,
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "已將帳號 {0} 新增至 XIVLauncher，並與 Enhancer 同步。")
+,
+        ("FFLogs", "FFLogs（戰鬥紀錄分析）"),
+        ("https://... or local program path", "https://... 或本機程式路徑"),
+        ("Shortcut URL or local program path", "捷徑網址或本機程式路徑")
+,
+        ("Checking for the latest Beta...", "正在檢查最新測試版..."),
+        ("Beta is up to date ({0}).", "測試版已是最新版本（{0}）。"),
+        ("Current Beta {0} is up to date.", "目前 Beta 版本 {0} 已是最新版本。"),
+        ("Beta update failed: {0}", "測試版更新失敗：{0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "測試版更新失敗，目前安裝的版本未受到變更。\n\n{0}"),
+        ("Beta Update", "測試版更新"),
+        ("Beta Update Failed", "測試版更新失敗")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
@@ -694,6 +918,12 @@ public static class LocalizationService
             return FormatVersionSummary(code, match.Groups[1].Value, match.Groups[2].Value);
 
         return GetMap(code).TryGetValue(value, out var translated) ? translated : value;
+    }
+
+    public static string Format(string template, string? language, params object?[] args)
+    {
+        var translatedTemplate = Translate(template, language);
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, translatedTemplate, args);
     }
 
     public static string FormatRestartButton(int seconds, bool relaunch, string? language)
@@ -760,6 +990,19 @@ public static class LocalizationService
             _ => "Could not open the game-start program \"{0}\"."
         };
         return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, shortcutName);
+    }
+
+    public static string FormatOtpDeleteConfirmation(string accountName, string? language)
+    {
+        var template = Normalize(language) switch
+        {
+            Japanese => "アカウント {0} の OTP シークレットを完全に削除します。\n\nXIVLauncher のアカウントとパスワードには影響しません。\n\n続行しますか？",
+            German => "Der OTP-Schlüssel für Konto {0} wird dauerhaft gelöscht.\n\nDein XIVLauncher-Konto und Passwort bleiben unverändert.\n\nFortfahren?",
+            French => "Le secret OTP du compte {0} sera définitivement supprimé.\n\nVotre compte et votre mot de passe XIVLauncher ne seront pas affectés.\n\nContinuer ?",
+            TraditionalChinese => "這將永久刪除帳號 {0} 的 OTP 密鑰。\n\n不會影響你的 XIVLauncher 帳號與密碼。\n\n確定繼續嗎？",
+            _ => "This will permanently delete the OTP secret for {0}.\n\nYour XIVLauncher account and password will not be affected.\n\nContinue?"
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, accountName);
     }
 
     public static string FormatClosedSessionStatus(string processList, string? language)
@@ -842,6 +1085,8 @@ public static class LocalizationService
 
         if (element is Window)
             ApplyText(element, Window.TitleProperty, language);
+        if (element is FrameworkElement)
+            ApplyText(element, FrameworkElement.ToolTipProperty, language);
         if (element is TabItem)
             ApplyText(element, HeaderedContentControl.HeaderProperty, language);
         if (element is TextBlock)

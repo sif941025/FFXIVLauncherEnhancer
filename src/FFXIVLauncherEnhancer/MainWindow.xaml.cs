@@ -14,6 +14,7 @@ namespace FFXIVLauncherEnhancer;
 public partial class MainWindow : Window
 {
     private readonly LauncherLocator _launcherLocator = new();
+    private readonly LauncherStarter _launcherStarter = new();
     private readonly XivLauncherInstallerService _xivLauncherInstallerService = new();
     private bool _isXivLauncherInstallFlowRunning;
     private readonly LauncherLoginService _loginService = new();
@@ -46,7 +47,7 @@ public partial class MainWindow : Window
     private DateTime _restartConfirmExpiresUtc;
     private bool _pendingRestartShouldRelaunch;
     private int _accountDetailsTransitionVersion;
-    private bool _isAccountDetailsWidthAnimating;
+    private bool _isAddingLauncherAccount;
 
     public MainWindow()
     {
@@ -61,7 +62,7 @@ public partial class MainWindow : Window
         _settings.Theme = ThemeService.Normalize(_settings.Theme);
         ThemeService.Apply(_settings.Theme);
         LocalizationService.CurrentLanguage = _settings.Language;
-        LocalizationService.Apply(this, _settings.Language);
+        ApplyMainWindowLocalization();
         LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
         _isInitializingLaunchMode = false;
         AccountsListBox.ItemsSource = _accounts;
@@ -100,7 +101,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        LocalizationService.Apply(this, _settings.Language);
+        ApplyMainWindowLocalization();
 
         // Start the network request immediately while local launcher detection runs.
         // The prompt itself is shown after startup detection has finished to avoid
@@ -110,11 +111,88 @@ public partial class MainWindow : Window
         await DetectLauncherAsync();
         SyncAccountsFromDisk();
         _accountService.StartWatching();
+        WarmUpAccountDetailsPanel();
         RefreshAccountSessionStatuses();
 
         var startupUpdate = await startupUpdateCheck;
         if (startupUpdate is not null)
             await ShowUpdatePromptAsync(this, startupUpdate);
+    }
+
+    private async void AddXivLauncherAccountButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isAddingLauncherAccount)
+            return;
+
+        if (_selectedCandidate is null || !File.Exists(_selectedCandidate.ExecutablePath))
+        {
+            await DetectLauncherAsync();
+            if (_selectedCandidate is null)
+                return;
+        }
+
+        _isAddingLauncherAccount = true;
+        AddXivLauncherAccountButton.IsEnabled = false;
+        try
+        {
+            var knownIds = new HashSet<string>(
+                _accountService.LoadAccounts().Select(account => account.Id),
+                StringComparer.OrdinalIgnoreCase);
+            StatusTextBlock.Text = LocalizationService.Translate("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", _settings.Language);
+            _launcherStarter.Start(_selectedCandidate!.ExecutablePath);
+
+            // XIVLauncher remains the authority for authentication, passwords and
+            // account persistence. Enhancer only waits for its account list to change.
+            var deadline = DateTime.UtcNow.AddMinutes(5);
+            while (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(1000);
+                IReadOnlyList<XivLauncherAccount> current;
+                try
+                {
+                    current = await Task.Run(() => _accountService.LoadAccounts());
+                }
+                catch (IOException)
+                {
+                    continue;
+                }
+                catch (InvalidDataException)
+                {
+                    continue;
+                }
+
+                var added = current.FirstOrDefault(account => !knownIds.Contains(account.Id));
+                if (added is null)
+                    continue;
+
+                SyncAccountsFromDisk();
+                AccountsListBox.SelectedItem = _accounts.FirstOrDefault(account =>
+                    string.Equals(account.Id, added.Id, StringComparison.OrdinalIgnoreCase));
+                StatusTextBlock.Text = LocalizationService.Format(
+                "Account {0} was added to XIVLauncher and synced with Enhancer.",
+                _settings.Language,
+                added.UserName);
+                return;
+            }
+
+            SyncAccountsFromDisk();
+            StatusTextBlock.Text = LocalizationService.Translate("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", _settings.Language);
+            MessageBox.Show(this,
+                LocalizationService.Translate("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", _settings.Language),
+                LocalizationService.Translate("No New Account Detected", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
+            MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to Add XIVLauncher Account", _settings.Language),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _isAddingLauncherAccount = false;
+            AddXivLauncherAccountButton.IsEnabled = true;
+            UpdateOtpDeleteArmedState();
+        }
     }
 
     private async Task DetectLauncherAsync()
@@ -275,14 +353,14 @@ public partial class MainWindow : Window
         BetaUpdateButton.IsEnabled = false;
         try
         {
-            StatusTextBlock.Text = "Checking for the latest Beta...";
+            StatusTextBlock.Text = LocalizationService.Translate("Checking for the latest Beta...", _settings.Language);
             var update = await _updateService.CheckForUpdateAsync();
             if (!update.HasUpdate)
             {
-                StatusTextBlock.Text = $"Beta is up to date ({update.CurrentVersion}.";
+                StatusTextBlock.Text = LocalizationService.Format("Beta is up to date ({0}).", _settings.Language, update.CurrentVersion);
                 MessageBox.Show(this,
-                    $"Current Beta {update.CurrentVersion} is up to date.",
-                    "Beta Update", MessageBoxButton.OK, MessageBoxImage.Information);
+                    LocalizationService.Format("Current Beta {0} is up to date.", _settings.Language, update.CurrentVersion),
+                    LocalizationService.Translate("Beta Update", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -290,9 +368,10 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Beta update failed: {ex.Message}";
-            MessageBox.Show(this, $"Beta update failed. Your current version has not been changed.\n\n{ex.Message}",
-                "Beta Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            StatusTextBlock.Text = LocalizationService.Format("Beta update failed: {0}", _settings.Language, ex.Message);
+            MessageBox.Show(this,
+                LocalizationService.Format("Beta update failed. Your current version has not been changed.\n\n{0}", _settings.Language, ex.Message),
+                LocalizationService.Translate("Beta Update Failed", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -343,7 +422,7 @@ public partial class MainWindow : Window
         _settings.Theme = window.SelectedTheme;
         ThemeService.Apply(_settings.Theme);
         LocalizationService.CurrentLanguage = _settings.Language;
-        LocalizationService.Apply(this, _settings.Language);
+        ApplyMainWindowLocalization();
         SaveSettings();
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
@@ -351,7 +430,7 @@ public partial class MainWindow : Window
         StatusTextBlock.Text = "Settings saved.";
 
         await DetectLauncherAsync();
-        LocalizationService.Apply(this, _settings.Language);
+        ApplyMainWindowLocalization();
     }
 
     private async Task InstallBetaAsync(Window owner)
@@ -545,7 +624,9 @@ public partial class MainWindow : Window
     private void SetOtpPanelVisibility(bool visible)
     {
         OtpSettingsPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        OtpVisibilityButton.Content = visible ? "Hide OTP" : "Show OTP";
+        OtpVisibilityButton.Content = LocalizationService.Translate(
+            visible ? "Hide OTP" : "Show OTP",
+            _settings.Language);
     }
 
     private bool EnsureBuiltInQuickLinks()
@@ -697,8 +778,8 @@ public partial class MainWindow : Window
         {
             if (!File.Exists(link.Url))
             {
-                MessageBox.Show(this, "This local program could not be found. Check its path in Settings.",
-                    "Unable to open program", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, LocalizationService.Translate("This local program could not be found. Check its path in Settings.", _settings.Language),
+                    LocalizationService.Translate("Unable to open program", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -721,8 +802,8 @@ public partial class MainWindow : Window
 
         if (!TryGetSafeWebUrl(link.Url, out var uri))
         {
-            MessageBox.Show(this, "This shortcut has an invalid URL. Check the URL in Settings.",
-                "Unable to open website", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, LocalizationService.Translate("This shortcut has an invalid URL. Check the URL in Settings.", _settings.Language),
+                LocalizationService.Translate("Unable to open website", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -1239,7 +1320,7 @@ public partial class MainWindow : Window
         RestartPromptTextBlock.Text = string.Empty;
         RestartPromptTextBlock.Visibility = Visibility.Collapsed;
         if (IsLoaded)
-            LocalizationService.Apply(this, _settings.Language);
+            LoginSelectedAccountButton.Content = LocalizationService.Translate("Launch Game", _settings.Language);
     }
 
     private void RefreshAccountSessionStatuses()
@@ -1255,16 +1336,8 @@ public partial class MainWindow : Window
             _launcherWindowRetirementManager.Clear();
         }
 
-        var active = _sessionTracker.GetActiveSessions();
         foreach (var account in _accounts)
-        {
-            var sessions = active.Where(x =>
-                string.Equals(x.AccountId, account.Id, StringComparison.OrdinalIgnoreCase)).ToList();
-
-            account.SessionStatus = sessions.Count == 0
-                ? (_pendingTrackingAccounts.Contains(account.Id) ? "Logging in; waiting for the game process..." : "No game process is running")
-                : $"FFXIV Running · {string.Join(", ", sessions.Select(x => $"PID {x.GameProcessId}"))}";
-        }
+            account.SessionStatus = GetLocalizedSessionStatus(account);
 
         AccountsListBox.Items.Refresh();
         if (_selectedAccount is not null)
@@ -1276,14 +1349,21 @@ public partial class MainWindow : Window
         var sessions = _sessionTracker.GetActiveSessions(account.Id);
         if (sessions.Count == 0)
         {
-            GameSessionTextBlock.Text = _pendingTrackingAccounts.Contains(account.Id)
-                ? "Waiting for this account's FFXIV game process to start..."
-                : "No game process tracked by Enhancer.";
+            GameSessionTextBlock.Text = LocalizationService.Translate(
+                _pendingTrackingAccounts.Contains(account.Id)
+                    ? "Waiting for this account's FFXIV game process to start..."
+                    : "No game process tracked by Enhancer.",
+                _settings.Language);
             return;
         }
 
         GameSessionTextBlock.Text = string.Join(Environment.NewLine, sessions.Select(x =>
-            $"FFXIV Running · PID {x.GameProcessId} · {x.LaunchMode.ToDisplayName()} · {x.StartedUtc.ToLocalTime():yyyy/MM/dd HH:mm:ss}"));
+            LocalizationService.Format(
+                "FFXIV Running · PID {0} · {1} · {2}",
+                _settings.Language,
+                x.GameProcessId,
+                LocalizationService.Translate(x.LaunchMode.ToDisplayName(), _settings.Language),
+                x.StartedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))));
     }
 
     private void SyncAccountsFromDisk()
@@ -1304,14 +1384,8 @@ public partial class MainWindow : Window
 
                 foreach (var account in loaded)
                 {
-                    account.OtpStatus = _otpSecretStore.HasSecret(account.Id)
-                        ? "OTP secret configured"
-                        : account.UseOtp ? "OTP enabled (manual entry available)" : "OTP is not enabled in XIVLauncher";
-
-                    var sessions = _sessionTracker.GetActiveSessions(account.Id);
-                    account.SessionStatus = sessions.Count == 0
-                        ? (_pendingTrackingAccounts.Contains(account.Id) ? "Logging in; waiting for the game process..." : "No game process is running")
-                        : $"FFXIV Running · {string.Join(", ", sessions.Select(x => $"PID {x.GameProcessId}"))}";
+                    account.OtpStatus = GetLocalizedOtpStatus(account);
+                    account.SessionStatus = GetLocalizedSessionStatus(account);
 
                     var existingIndex = -1;
                     for (var i = 0; i < _accounts.Count; i++)
@@ -1342,14 +1416,17 @@ public partial class MainWindow : Window
                 _isSyncingAccounts = false;
             }
 
-            AccountCountTextBlock.Text = $"Synced {_accounts.Count} account(s)";
+            AccountCountTextBlock.Text = LocalizationService.Format("Synced {0} account(s)", _settings.Language, _accounts.Count);
             AccountEmptyTextBlock.Visibility = _accounts.Count == 0
                 ? Visibility.Visible : Visibility.Collapsed;
 
             if (_selectedAccount is not null)
                 UpdateSelectedAccountPanel();
 
-            StatusTextBlock.Text = $"Synced {_accounts.Count} account(s). Account passwords remain managed by XIVLauncher.";
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Synced {0} account(s). Account passwords remain managed by XIVLauncher.",
+                _settings.Language,
+                _accounts.Count);
         }
         catch (Exception ex)
         {
@@ -1381,13 +1458,6 @@ public partial class MainWindow : Window
         if (string.Equals(_selectedAccount.Id, selected.Id, StringComparison.OrdinalIgnoreCase))
         {
             _accountDetailsTransitionVersion++;
-            if (_isAccountDetailsWidthAnimating)
-            {
-                AccountDetailsPanel.BeginAnimation(FrameworkElement.WidthProperty, null);
-                AccountDetailsPanel.MaxWidth = GetAccountDetailsPanelWidth();
-                AccountDetailsPanel.Width = AccountDetailsPanel.MaxWidth;
-                _isAccountDetailsWidthAnimating = false;
-            }
             AccountDetailsPanel.BeginAnimation(UIElement.OpacityProperty, null);
             AccountDetailsPanel.Opacity = 1;
             AccountDetailsTranslation.BeginAnimation(TranslateTransform.XProperty, null);
@@ -1400,57 +1470,102 @@ public partial class MainWindow : Window
         SwitchAccountDetailsPanel(selected);
     }
 
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e) =>
+        UpdateOtpDeleteArmedState(e, isKeyDown: true);
+
+    private void MainWindow_PreviewKeyUp(object sender, KeyEventArgs e) =>
+        UpdateOtpDeleteArmedState(e, isKeyDown: false);
+
+    private void MainWindow_Deactivated(object? sender, EventArgs e) =>
+        SetOtpDeleteArmedVisual(armed: false);
+
+    private void UpdateOtpDeleteArmedState() =>
+        SetOtpDeleteArmedVisual(
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+            (ModifierKeys.Control | ModifierKeys.Shift));
+
+    private void UpdateOtpDeleteArmedState(KeyEventArgs e, bool isKeyDown)
+    {
+        var modifiers = Keyboard.Modifiers;
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+            modifiers = isKeyDown ? modifiers | ModifierKeys.Control : modifiers & ~ModifierKeys.Control;
+        if (e.Key is Key.LeftShift or Key.RightShift)
+            modifiers = isKeyDown ? modifiers | ModifierKeys.Shift : modifiers & ~ModifierKeys.Shift;
+
+        SetOtpDeleteArmedVisual(
+            (modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+            (ModifierKeys.Control | ModifierKeys.Shift));
+    }
+
+    private void SetOtpDeleteArmedVisual(bool armed)
+    {
+        if (DeleteOtpButton is null)
+            return;
+
+        DeleteOtpButton.Background = new SolidColorBrush(armed
+            ? Color.FromRgb(0x8B, 0x3F, 0x55)
+            : Color.FromRgb(0x3A, 0x25, 0x2E));
+        DeleteOtpButton.BorderBrush = new SolidColorBrush(armed
+            ? Color.FromRgb(0xF0, 0x8A, 0xA0)
+            : Color.FromRgb(0x88, 0x50, 0x5E));
+    }
+
     private TranslateTransform AccountDetailsTranslation =>
         (TranslateTransform)AccountDetailsPanel.RenderTransform;
 
-    private double GetAccountDetailsPanelWidth() =>
-        Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
-
     private void AccountsLayoutGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (AccountDetailsPanel.Visibility == Visibility.Visible && !_isAccountDetailsWidthAnimating)
-        {
-            var width = GetAccountDetailsPanelWidth();
-            AccountDetailsPanel.MaxWidth = width;
-            AccountDetailsPanel.Width = width;
-        }
+        if (AccountDetailsPanel.Visibility == Visibility.Visible)
+            AccountDetailsPanel.MaxWidth = Math.Max(0, e.NewSize.Width * 0.56);
+    }
+
+    private void WarmUpAccountDetailsPanel()
+    {
+        // Realize the right-hand panel once after the main window has completed
+        // its first layout. This prevents the first account selection from
+        // paying the entire ScrollViewer/template measurement cost during the
+        // visible transition.
+        var panel = AccountDetailsPanel;
+        panel.BeginAnimation(FrameworkElement.WidthProperty, null);
+        panel.BeginAnimation(UIElement.OpacityProperty, null);
+        AccountDetailsTranslation.BeginAnimation(TranslateTransform.XProperty, null);
+
+        panel.Visibility = Visibility.Visible;
+        panel.Width = double.NaN;
+        panel.MaxWidth = Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
+        panel.Opacity = 0;
+        AccountDetailsTranslation.X = 0;
+        AccountsLayoutGrid.UpdateLayout();
+        panel.UpdateLayout();
+
+        panel.Visibility = Visibility.Collapsed;
+        panel.Width = 0;
+        panel.MaxWidth = 0;
+        panel.Opacity = 0;
+        AccountDetailsTranslation.X = 26;
+        AccountsLayoutGrid.UpdateLayout();
     }
 
     private void ShowAccountDetailsPanel()
     {
-        var transition = ++_accountDetailsTransitionVersion;
+        ++_accountDetailsTransitionVersion;
         var panel = AccountDetailsPanel;
         var translation = AccountDetailsTranslation;
 
         panel.BeginAnimation(FrameworkElement.WidthProperty, null);
         panel.BeginAnimation(UIElement.OpacityProperty, null);
         translation.BeginAnimation(TranslateTransform.XProperty, null);
-        _isAccountDetailsWidthAnimating = false;
-        var targetWidth = GetAccountDetailsPanelWidth();
         panel.Visibility = Visibility.Visible;
-        panel.Width = 0;
-        panel.MaxWidth = targetWidth;
+        panel.Width = double.NaN;
+        panel.MaxWidth = Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
         panel.Opacity = 0;
         translation.X = 26;
 
-        var duration = new Duration(TimeSpan.FromMilliseconds(240));
-        var widthAnimation = new DoubleAnimation(0, panel.MaxWidth, duration)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        widthAnimation.Completed += (_, _) =>
-        {
-            if (transition != _accountDetailsTransitionVersion)
-                return;
-
-            _isAccountDetailsWidthAnimating = false;
-            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
-            var finalWidth = GetAccountDetailsPanelWidth();
-            panel.MaxWidth = finalWidth;
-            panel.Width = finalWidth;
-        };
-        _isAccountDetailsWidthAnimating = true;
-        panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
+        // Force the panel's final layout before animating only its visual
+        // transform and opacity; no per-frame width re-measure is performed.
+        AccountsLayoutGrid.UpdateLayout();
+        panel.UpdateLayout();
+        var duration = new Duration(TimeSpan.FromMilliseconds(170));
         panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, duration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
@@ -1468,53 +1583,30 @@ public partial class MainWindow : Window
         if (panel.Visibility == Visibility.Collapsed)
             return;
 
-        var startWidth = panel.ActualWidth;
-        var startOpacity = panel.Opacity;
         var translation = AccountDetailsTranslation;
-        var startX = translation.X;
-        panel.BeginAnimation(FrameworkElement.WidthProperty, null);
         panel.BeginAnimation(UIElement.OpacityProperty, null);
         translation.BeginAnimation(TranslateTransform.XProperty, null);
-        _isAccountDetailsWidthAnimating = false;
 
-        if (startWidth <= 1)
-        {
-            panel.Width = double.NaN;
-            panel.MaxWidth = 0;
-            panel.Opacity = 0;
-            translation.X = 26;
-            panel.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        panel.Width = startWidth;
-        _isAccountDetailsWidthAnimating = true;
-        var duration = new Duration(TimeSpan.FromMilliseconds(180));
-        var widthAnimation = new DoubleAnimation(startWidth, 0, duration)
+        var duration = new Duration(TimeSpan.FromMilliseconds(140));
+        var fadeOut = new DoubleAnimation(panel.Opacity, 0, duration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
-        widthAnimation.Completed += (_, _) =>
+        fadeOut.Completed += (_, _) =>
         {
             if (transition != _accountDetailsTransitionVersion)
                 return;
 
-            _isAccountDetailsWidthAnimating = false;
-            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
             panel.BeginAnimation(UIElement.OpacityProperty, null);
             translation.BeginAnimation(TranslateTransform.XProperty, null);
-            panel.Width = double.NaN;
+            panel.Width = 0;
             panel.MaxWidth = 0;
             panel.Opacity = 0;
             translation.X = 26;
             panel.Visibility = Visibility.Collapsed;
         };
-        panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
-        panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(startOpacity, 0, duration)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-        });
-        translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(startX, 26, duration)
+        panel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(translation.X, 26, duration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         });
@@ -1524,13 +1616,6 @@ public partial class MainWindow : Window
     {
         var transition = ++_accountDetailsTransitionVersion;
         var panel = AccountDetailsPanel;
-        if (_isAccountDetailsWidthAnimating)
-        {
-            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
-            panel.MaxWidth = GetAccountDetailsPanelWidth();
-            panel.Width = panel.MaxWidth;
-            _isAccountDetailsWidthAnimating = false;
-        }
         if (panel.Visibility != Visibility.Visible)
         {
             _selectedAccount = account;
@@ -1588,24 +1673,91 @@ public partial class MainWindow : Window
         });
     }
 
+    private string GetLocalizedOtpStatus(XivLauncherAccount account)
+    {
+        var source = _otpSecretStore.HasSecret(account.Id)
+            ? "OTP secret configured"
+            : account.UseOtp ? "OTP enabled (manual entry available)" : "OTP is not enabled in XIVLauncher";
+        return LocalizationService.Translate(source, _settings.Language);
+    }
+
+    private string GetLocalizedSessionStatus(XivLauncherAccount account)
+    {
+        var sessions = _sessionTracker.GetActiveSessions(account.Id);
+        if (sessions.Count == 0)
+        {
+            var source = _pendingTrackingAccounts.Contains(account.Id)
+                ? "Logging in; waiting for the game process..."
+                : "No game process is running";
+            return LocalizationService.Translate(source, _settings.Language);
+        }
+
+        var pids = string.Join(", ", sessions.Select(x =>
+            LocalizationService.Format("PID {0}", _settings.Language, x.GameProcessId)));
+        return LocalizationService.Format("FFXIV Running · {0}", _settings.Language, pids);
+    }
+
+    private void ApplyMainWindowLocalization()
+    {
+        LocalizationService.Apply(this, _settings.Language);
+        RefreshLocalizedAccountPanelTexts();
+    }
+
+    private void RefreshLocalizedAccountPanelTexts()
+    {
+        // Rebuild programmatically generated strings after the XAML translation
+        // pass. They are not static XAML labels and must not be translated by
+        // replacing the selected account's values with stale source text.
+        SetOtpPanelVisibility(OtpSettingsPanel.Visibility == Visibility.Visible);
+        AccountCountTextBlock.Text = LocalizationService.Format("Synced {0} account(s)", _settings.Language, _accounts.Count);
+
+        foreach (var account in _accounts)
+        {
+            account.OtpStatus = GetLocalizedOtpStatus(account);
+            account.SessionStatus = GetLocalizedSessionStatus(account);
+        }
+        AccountsListBox.Items.Refresh();
+
+        if (_selectedAccount is not null)
+        {
+            UpdateSelectedAccountSummary();
+            UpdateGameSessionDisplay(_selectedAccount);
+            UpdateDalamudProfileHint();
+            RefreshOtpPreview();
+        }
+    }
+
     private void UpdateSelectedAccountPanel()
     {
         if (_selectedAccount is null)
             return;
-
-        SelectedAccountTextBlock.Text =
-            _selectedAccount.DisplayName + "\nAccount: " + _selectedAccount.UserName + "\n" +
-            "XIVLauncher password saved: " + (_selectedAccount.SavePassword ? "Yes" : "No") + "\n" +
-            "XIVLauncher OTP: " + (_selectedAccount.UseOtp ? "Enabled" : "Disabled") + "\n" +
-            "Steam service account: " + (_selectedAccount.UseSteamServiceAccount ? "Yes" : "No");
 
         LoginSelectedAccountButton.IsEnabled = _selectedCandidate is not null;
         RefreshDalamudProfileSelector();
         SetOtpPanelVisibility(false);
         AddOtpAccountButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
+        UpdateOtpDeleteArmedState();
         RefreshOtpPreview();
         UpdateGameSessionDisplay(_selectedAccount);
+        RefreshLocalizedAccountPanelTexts();
+    }
+
+    private void UpdateSelectedAccountSummary()
+    {
+        if (_selectedAccount is null)
+            return;
+
+        var language = _settings.Language;
+        SelectedAccountTextBlock.Text =
+            _selectedAccount.DisplayName + "\n" +
+            LocalizationService.Format(
+                "Account: {0}\nXIVLauncher password saved: {1}\nXIVLauncher OTP: {2}\nSteam service account: {3}",
+                language,
+                _selectedAccount.UserName,
+                LocalizationService.Translate(_selectedAccount.SavePassword ? "Yes" : "No", language),
+                LocalizationService.Translate(_selectedAccount.UseOtp ? "Enabled" : "Disabled", language),
+                LocalizationService.Translate(_selectedAccount.UseSteamServiceAccount ? "Yes" : "No", language));
     }
 
     private void RefreshDalamudProfileSelector()
@@ -1629,25 +1781,31 @@ public partial class MainWindow : Window
 
     private void UpdateDalamudProfileHint()
     {
+        var language = _settings.Language;
         if (_selectedAccount is null)
         {
-            DalamudProfileHintTextBlock.Text = "Select an account first, then choose the Dalamud plugin profile for that account.";
+            DalamudProfileHintTextBlock.Text = LocalizationService.Translate(
+                "Select an account first, then choose the Dalamud plugin profile for that account.",
+                language);
             return;
         }
 
         var profileId = _dalamudProfileService.GetAssignedProfileId(_settings, _selectedAccount.Id);
         if (string.IsNullOrWhiteSpace(profileId))
         {
-            DalamudProfileHintTextBlock.Text =
-                "Shared settings: use XIVLaunchers current plugins, settings, and shared folders."; 
+            DalamudProfileHintTextBlock.Text = LocalizationService.Translate(
+                "Shared settings: use XIVLauncher's current plugins, settings, and shared folders.",
+                language);
             return;
         }
 
         var profile = _dalamudProfileService.FindProfile(_settings, profileId);
         DalamudProfileHintTextBlock.Text = profile is null
-            ? "This profile could not be found. Reverted to shared settings."
-            : "Isolated environment: " + profile.Name +
-              ". During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.";
+            ? LocalizationService.Translate("This profile could not be found. Reverted to shared settings.", language)
+            : LocalizationService.Format(
+                "Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.",
+                language,
+                profile.Name);
     }
 
     private void DalamudProfileComboBox_SelectionChanged(
@@ -1748,7 +1906,7 @@ public partial class MainWindow : Window
         const ModifierKeys requiredModifiers = ModifierKeys.Control | ModifierKeys.Shift;
         if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
         {
-            StatusTextBlock.Text = "To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.";
+            StatusTextBlock.Text = LocalizationService.Translate("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", _settings.Language);
             return;
         }
 
@@ -1759,16 +1917,19 @@ public partial class MainWindow : Window
         var accountName = account.UserName;
 
         var answer = MessageBox.Show(this,
-            $"This will permanently delete the OTP secret for {accountName}.\n\nYour XIVLauncher account and password will not be affected.\n\nContinue?",
-            "Confirm OTP Secret Deletion", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            LocalizationService.FormatOtpDeleteConfirmation(accountName, _settings.Language),
+            LocalizationService.Translate("Confirm OTP Secret Deletion", _settings.Language), MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
+        {
+            UpdateOtpDeleteArmedState();
             return;
+        }
 
         // Re-check after confirmation: Ctrl+Shift must still be held when
         // the deletion is actually executed.
         if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
         {
-            StatusTextBlock.Text = "Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.";
+            StatusTextBlock.Text = LocalizationService.Translate("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", _settings.Language);
             return;
         }
 
@@ -1794,10 +1955,10 @@ public partial class MainWindow : Window
     {
         _selectedAccount = null;
         HideAccountDetailsPanel();
-        SelectedAccountTextBlock.Text = "Select an account on the left";
-        GameSessionTextBlock.Text = "No account selected.";
+        SelectedAccountTextBlock.Text = LocalizationService.Translate("Select an account on the left", _settings.Language);
+        GameSessionTextBlock.Text = LocalizationService.Translate("No account selected.", _settings.Language);
         OtpCodeTextBlock.Text = "------";
-        OtpCountdownTextBlock.Text = "OTP is not configured";
+        OtpCountdownTextBlock.Text = LocalizationService.Translate("OTP is not configured", _settings.Language);
         OtpCountdownProgressBar.Value = 0;
         CopyOtpButton.IsEnabled = false;
         AddOtpAccountButton.IsEnabled = false;
@@ -1819,9 +1980,11 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(secret))
             {
                 OtpCodeTextBlock.Text = "------";
-                OtpCountdownTextBlock.Text = _selectedAccount.UseOtp
-                    ? "Secret not saved; enter the code manually during login"
-                    : "OTP is not configured Secret";
+                OtpCountdownTextBlock.Text = LocalizationService.Translate(
+                    _selectedAccount.UseOtp
+                        ? "Secret not saved; enter the code manually during login"
+                        : "OTP is not configured",
+                    _settings.Language);
                 OtpCountdownProgressBar.Value = 0;
                 CopyOtpButton.IsEnabled = false;
                 DeleteOtpButton.IsEnabled = false;
@@ -1830,7 +1993,8 @@ public partial class MainWindow : Window
 
             OtpCodeTextBlock.Text = TotpGenerator.Generate(secret);
             var remaining = 30 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30);
-            OtpCountdownTextBlock.Text = $"{remaining} seconds until refresh";
+            OtpCountdownTextBlock.Text = LocalizationService.Format(
+                "{0} seconds until refresh", _settings.Language, remaining);
             OtpCountdownProgressBar.Value = remaining;
             CopyOtpButton.IsEnabled = true;
             DeleteOtpButton.IsEnabled = true;
