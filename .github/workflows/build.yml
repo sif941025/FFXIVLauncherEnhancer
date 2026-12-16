@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 1.0.2'
+        description: '正式版版本號（僅 stable 通道使用），例如 1.0.3'
         required: false
         type: string
 
@@ -48,13 +48,13 @@ jobs:
         shell: pwsh
         run: |
           if ($env:BUILD_CHANNEL -eq 'Beta') {
-            $version = "1.0.2.$($env:RUN_NUMBER)"
+            $version = "1.0.3.$($env:RUN_NUMBER)"
           } elseif ($env:GITHUB_REF -like 'refs/tags/v*') {
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '1.0.2'
+            $version = '1.0.3'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -238,8 +238,8 @@ jobs:
           }
 
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if (-not $project.Contains("<Version>1.0.2</Version>")) {
-            throw "Stable application version is not 1.0.2."
+          if (-not $project.Contains("<Version>1.0.3</Version>")) {
+            throw "Stable application version is not 1.0.3."
           }
 
       - name: Publish Windows x64
@@ -257,7 +257,7 @@ jobs:
         if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
         shell: pwsh
         run: |
-          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.2.999' }
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.3.999' }
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
