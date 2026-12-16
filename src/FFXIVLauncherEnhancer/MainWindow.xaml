@@ -1,4 +1,5 @@
 <Window x:Class="FFXIVLauncherEnhancer.MainWindow"
+        PreviewKeyDown="MainWindow_PreviewKeyDown" PreviewKeyUp="MainWindow_PreviewKeyUp"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:services="clr-namespace:FFXIVLauncherEnhancer.Services"
@@ -183,6 +184,10 @@
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" Margin="0,0,0,14">
                 <TextBlock Text="XIVLauncher Accounts" FontSize="16" FontWeight="SemiBold" Foreground="#E5E7EB" VerticalAlignment="Center"/>
+                <Button x:Name="AddXivLauncherAccountButton" DockPanel.Dock="Right"
+                        Content="＋ Add XIVLauncher Account" Click="AddXivLauncherAccountButton_Click"
+                        Margin="0" Padding="13,7" Background="#5140A5" BorderBrush="#8069E8"
+                        VerticalAlignment="Center"/>
             </DockPanel>
             <Grid x:Name="AccountsLayoutGrid" Grid.Row="1" SizeChanged="AccountsLayoutGrid_SizeChanged">
                 <Grid.ColumnDefinitions>
