@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.IO;
 using Microsoft.Win32;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using FFXIVLauncherEnhancer.Services;
 
 namespace FFXIVLauncherEnhancer;
@@ -22,6 +24,88 @@ public partial class AddOtpAccountDialog : Window
         ReplaceWarningTextBlock.Visibility = replacingExistingSecret ? Visibility.Visible : Visibility.Collapsed;
         MigrationEntriesListBox.ItemsSource = _migrationEntries;
         Loaded += (_, _) => LocalizationService.Apply(this, _language);
+    }
+
+    private async void PasteQrImageButton_Click(object sender, RoutedEventArgs e)
+    {
+        await PasteQrImageFromClipboardAsync();
+    }
+
+    private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.V || (Keyboard.Modifiers & ModifierKeys.Control) == 0)
+            return;
+
+        try
+        {
+            if (Clipboard.ContainsImage())
+            {
+                e.Handled = true;
+                await PasteQrImageFromClipboardAsync();
+                return;
+            }
+
+            if (Clipboard.ContainsText())
+            {
+                var clipboardText = Clipboard.GetText().Trim();
+                if (clipboardText.StartsWith("otpauth-migration://", StringComparison.OrdinalIgnoreCase))
+                {
+                    e.Handled = true;
+                    MigrationUriTextBox.Text = clipboardText;
+                    ParseMigrationLink();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            MigrationStatusTextBlock.Text = LocalizationService.Format(
+                "Unable to paste QR image: {0}", _language, ex.Message);
+        }
+    }
+
+    private async Task PasteQrImageFromClipboardAsync()
+    {
+        try
+        {
+            if (!Clipboard.ContainsImage())
+            {
+                MigrationStatusTextBlock.Text = LocalizationService.Translate(
+                    "No QR image is available in the clipboard. Copy a QR Code image first.",
+                    _language);
+                return;
+            }
+
+            var image = Clipboard.GetImage();
+            if (image is null)
+            {
+                MigrationStatusTextBlock.Text = LocalizationService.Translate(
+                    "No QR image is available in the clipboard. Copy a QR Code image first.",
+                    _language);
+                return;
+            }
+
+            if (!image.IsFrozen && image.CanFreeze)
+                image.Freeze();
+
+            await DecodeQrBatchesAsync(() => OtpMigrationQrImageReader.DecodeBitmapSource(image));
+        }
+        catch (Exception ex)
+        {
+            MigrationStatusTextBlock.Text = LocalizationService.Format(
+                "Unable to paste QR image: {0}", _language, ex.Message);
+        }
+    }
+
+    private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (ImportScrollViewer is null || !ImportScrollViewer.IsVisible)
+            return;
+
+        // Always send wheel input to the dialog's outer scroll viewer, even
+        // when the pointer is over the entries ListBox or another inner control.
+        var nextOffset = Math.Max(0, ImportScrollViewer.VerticalOffset - e.Delta);
+        ImportScrollViewer.ScrollToVerticalOffset(nextOffset);
+        e.Handled = true;
     }
 
     private void PasteMigrationLinkButton_Click(object sender, RoutedEventArgs e)
@@ -91,35 +175,10 @@ public partial class AddOtpAccountDialog : Window
             return;
         }
 
-        SetImportControlsEnabled(false);
-        MigrationStatusTextBlock.Text = LocalizationService.Translate("Reading QR images locally...", _language);
-        _migrationEntries.Clear();
-        MigrationEntriesListBox.SelectedItem = null;
-        OtpSecretPasswordBox.Clear();
-
-        try
-        {
-            var batches = await Task.Run(() =>
-                dialog.FileNames
-                    .SelectMany(OtpMigrationQrImageReader.DecodeFile)
-                    .ToList());
-
-            var entries = OtpMigrationParser.CombineBatches(batches);
-            ShowImportedEntries(entries);
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException or ArgumentException)
-        {
-            MigrationStatusTextBlock.Text = LocalizationService.Translate(ex.Message, _language);
-        }
-        catch (Exception ex)
-        {
-            MigrationStatusTextBlock.Text = LocalizationService.Format(
-                "Unable to import QR data: {0}", _language, ex.Message);
-        }
-        finally
-        {
-            SetImportControlsEnabled(true);
-        }
+        await DecodeQrBatchesAsync(() =>
+            dialog.FileNames
+                .SelectMany(OtpMigrationQrImageReader.DecodeFile)
+                .ToList());
     }
 
     private void ShowImportedEntries(IReadOnlyList<OtpMigrationEntry> entries)
@@ -239,9 +298,39 @@ public partial class AddOtpAccountDialog : Window
         ValidationTextBlock.Text = string.Empty;
     }
 
+    private async Task DecodeQrBatchesAsync(Func<IReadOnlyList<OtpMigrationBatch>> decodeBatches)
+    {
+        SetImportControlsEnabled(false);
+        MigrationStatusTextBlock.Text = LocalizationService.Translate("Reading QR images locally...", _language);
+        _migrationEntries.Clear();
+        MigrationEntriesListBox.SelectedItem = null;
+        OtpSecretPasswordBox.Clear();
+
+        try
+        {
+            var batches = await Task.Run(decodeBatches);
+            var entries = OtpMigrationParser.CombineBatches(batches);
+            ShowImportedEntries(entries);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException or ArgumentException)
+        {
+            MigrationStatusTextBlock.Text = LocalizationService.Translate(ex.Message, _language);
+        }
+        catch (Exception ex)
+        {
+            MigrationStatusTextBlock.Text = LocalizationService.Format(
+                "Unable to import QR data: {0}", _language, ex.Message);
+        }
+        finally
+        {
+            SetImportControlsEnabled(true);
+        }
+    }
+
     private void SetImportControlsEnabled(bool enabled)
     {
         PasteMigrationLinkButton.IsEnabled = enabled;
+        PasteQrImageButton.IsEnabled = enabled;
         ParseMigrationLinkButton.IsEnabled = enabled;
         ImportQrImagesButton.IsEnabled = enabled;
     }
