@@ -2,7 +2,7 @@ name: Build Windows App
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, 'feature/account-management-ui-polish']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -31,7 +31,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      BUILD_CHANNEL: ${{ (github.ref == 'refs/heads/beta' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')) && 'Beta' || 'Stable' }}
+      BUILD_CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/feature/account-management-ui-polish' || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta')) && 'Beta' || 'Stable' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -257,7 +257,7 @@ jobs:
         if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
         shell: pwsh
         run: |
-          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.3.999' }
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.3.0' }
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
