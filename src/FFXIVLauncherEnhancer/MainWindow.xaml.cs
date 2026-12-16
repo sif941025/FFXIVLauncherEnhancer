@@ -1861,6 +1861,7 @@ public partial class MainWindow : Window
                 ? DalamudProfileService.SharedProfileId
                 : _dalamudProfileService.GetAssignedProfileId(_settings, _selectedAccount.Id);
             UpdateDalamudProfileHint();
+            RefreshFontChangerStatus();
         }
         finally
         {
@@ -1897,6 +1898,84 @@ public partial class MainWindow : Window
                 profile.Name);
     }
 
+    private void RefreshFontChangerStatus()
+    {
+        if (_selectedAccount is null)
+        {
+            EnableFontChangerButton.IsEnabled = false;
+            FontChangerStatusTextBlock.Text = LocalizationService.Translate(
+                "Select an account to prepare Font Changer for its Dalamud profile.", _settings.Language);
+            return;
+        }
+
+        EnableFontChangerButton.IsEnabled = true;
+        try
+        {
+            var profileId = _dalamudProfileService.GetAssignedProfileId(_settings, _selectedAccount.Id);
+            var enabled = _dalamudProfileService.IsPluginTestingEnabled(profileId);
+            FontChangerStatusTextBlock.Text = LocalizationService.Translate(
+                enabled
+                    ? "Testing plugin builds are enabled for this profile. Launch FFXIV with Dalamud, open /xlplugins, install Font Changer, then enter /fontchanger in game."
+                    : "Testing plugin builds are not enabled for this profile.",
+                _settings.Language);
+        }
+        catch (Exception ex)
+        {
+            FontChangerStatusTextBlock.Text = LocalizationService.Format(
+                "Unable to read the selected Dalamud profile settings: {0}", _settings.Language, ex.Message);
+            EnableFontChangerButton.IsEnabled = false;
+        }
+    }
+
+    private void EnableFontChangerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedAccount is null)
+            return;
+
+        if (DalamudProfileService.IsAnyGameRunning())
+        {
+            MessageBox.Show(this,
+                LocalizationService.Translate(
+                    "Close all FFXIV game processes before changing Dalamud plugin settings.", _settings.Language),
+                LocalizationService.Translate("A game is currently running", _settings.Language),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var profileId = _dalamudProfileService.GetAssignedProfileId(_settings, _selectedAccount.Id);
+        try
+        {
+            if (!_dalamudProfileService.IsPluginTestingEnabled(profileId))
+            {
+                var answer = MessageBox.Show(this,
+                    LocalizationService.Translate(
+                        "This enables Dalamud's testing-plugin catalog for the selected account's profile, not only Font Changer. Testing plugins may be unstable. Continue?",
+                        _settings.Language),
+                    LocalizationService.Translate("Enable Font Changer testing plugins?", _settings.Language),
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (answer != MessageBoxResult.Yes)
+                    return;
+
+                _dalamudProfileService.EnablePluginTesting(profileId);
+            }
+
+            RefreshFontChangerStatus();
+            MessageBox.Show(this,
+                LocalizationService.Translate(
+                    "Testing plugin builds are enabled for this profile. Launch FFXIV with Dalamud, open /xlplugins, install Font Changer, then enter /fontchanger in game.",
+                    _settings.Language),
+                LocalizationService.Translate("Font Changer setup", _settings.Language),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message,
+                LocalizationService.Translate("Unable to prepare Font Changer", _settings.Language),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            RefreshFontChangerStatus();
+        }
+    }
+
     private void DalamudProfileComboBox_SelectionChanged(
         object sender,
         System.Windows.Controls.SelectionChangedEventArgs e)
@@ -1912,6 +1991,7 @@ public partial class MainWindow : Window
             _dalamudProfileService.SetAssignedProfileId(_settings, _selectedAccount.Id, selectedId);
             SaveSettings();
             UpdateDalamudProfileHint();
+            RefreshFontChangerStatus();
             StatusTextBlock.Text = "Assigned " + _selectedAccount.UserName + " to the Dalamud plugin profile.";
         }
         catch (Exception ex)
@@ -2054,6 +2134,7 @@ public partial class MainWindow : Window
         DeleteOtpButton.IsEnabled = false;
         LoginSelectedAccountButton.IsEnabled = false;
         RefreshDalamudProfileSelector();
+        EnableFontChangerButton.IsEnabled = false;
         SetOtpPanelVisibility(false);
         ResetRestartConfirmation();
     }

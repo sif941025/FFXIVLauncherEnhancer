@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 1.0.3'
+        description: '正式版版本號（僅 stable 通道使用），例如 1.1.0'
         required: false
         type: string
 
@@ -48,13 +48,13 @@ jobs:
         shell: pwsh
         run: |
           if ($env:BUILD_CHANNEL -eq 'Beta') {
-            $version = "1.0.3.$($env:RUN_NUMBER)"
+            $version = "1.1.0.$($env:RUN_NUMBER)"
           } elseif ($env:GITHUB_REF -like 'refs/tags/v*') {
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '1.0.3'
+            $version = '1.0.4'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -317,6 +317,37 @@ jobs:
             if (-not $dialogCode.Contains($required)) { throw "Add-account dialog validation is missing: $required" }
           }
 
+      - name: Verify Font Changer profile setup and Beta version series
+        shell: pwsh
+        run: |
+          $profileService = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" -Raw
+          foreach ($required in @("DoPluginTest", ".pre-fontchanger-testing.bak", "IsPluginTestingEnabled(", "EnablePluginTesting(")) {
+            if (-not $profileService.Contains($required)) { throw "Font Changer profile setup is missing: $required" }
+          }
+
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          foreach ($required in @("EnableFontChangerButton_Click", "RefreshFontChangerStatus", "Font Changer")) {
+            if (-not $mainWindow.Contains($required)) { throw "Font Changer setup UI behavior is missing: $required" }
+          }
+          $mainXaml = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
+          if (-not $mainXaml.Contains('x:Name="EnableFontChangerButton"')) {
+            throw "The account panel does not expose Font Changer setup."
+          }
+
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          foreach ($required in @("service.EnablePluginTesting(", "Font Changer setup enables the official testing plugin catalog", "Font Changer setup backs up the original Dalamud configuration once")) {
+            if (-not $tests.Contains($required)) { throw "Font Changer profile tests are missing: $required" }
+          }
+
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains("<Version>1.1.0</Version>")) {
+            throw "Beta development version must be 1.1.0."
+          }
+          $workflow = Get-Content ".github/workflows/build.yml" -Raw
+          foreach ($required in @('1.1.0.$($env:RUN_NUMBER)', "'1.1.0.0'", '$tag = "beta-$env:APP_VERSION"')) {
+            if (-not $workflow.Contains($required)) { throw "Beta versioning contract is missing: $required" }
+          }
+
       - name: Verify Stable-to-Beta backup and rollback flow
         shell: pwsh
         run: |
@@ -342,8 +373,8 @@ jobs:
           }
 
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if (-not $project.Contains("<Version>1.0.3</Version>")) {
-            throw "Stable application version is not 1.0.3."
+          if (-not $project.Contains("<Version>1.1.0</Version>")) {
+            throw "Beta development application version is not 1.1.0."
           }
 
       - name: Publish Windows x64
@@ -361,7 +392,7 @@ jobs:
         if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
         shell: pwsh
         run: |
-          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.0.3.0' }
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.1.0.0' }
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
