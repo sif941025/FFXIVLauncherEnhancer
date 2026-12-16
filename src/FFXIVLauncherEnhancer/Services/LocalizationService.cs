@@ -149,7 +149,7 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "今すぐ更新するか、このバージョンをスキップできます。「今後通知しない」を選んでも、設定 → 更新から手動で確認できます。"),
         ("Never Remind", "今後通知しない"),
         ("Skip This Version", "このバージョンをスキップ"),
-        ("Update Now", "今すぐ更新")
+        ("Update Now", "今すぐ更新"),
         ("General", "一般"),
         ("Interface", "インターフェース"),
         ("Updates & Beta", "更新とベータ"),
@@ -300,7 +300,7 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "Aktualisiere jetzt oder überspringe diese Version. Mit „Nie erinnern“ kannst du weiterhin unter Einstellungen → Updates manuell suchen."),
         ("Never Remind", "Nie erinnern"),
         ("Skip This Version", "Diese Version überspringen"),
-        ("Update Now", "Jetzt aktualisieren")
+        ("Update Now", "Jetzt aktualisieren"),
         ("General", "Allgemein"),
         ("Interface", "Oberfläche"),
         ("Updates & Beta", "Updates und Beta"),
@@ -451,7 +451,7 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "Mettez à jour maintenant ou ignorez cette version. Même avec « Ne plus rappeler », vous pouvez vérifier les mises à jour dans Paramètres → Mises à jour."),
         ("Never Remind", "Ne plus rappeler"),
         ("Skip This Version", "Ignorer cette version"),
-        ("Update Now", "Mettre à jour")
+        ("Update Now", "Mettre à jour"),
         ("General", "Général"),
         ("Interface", "Interface"),
         ("Updates & Beta", "Mises à jour et bêta"),
@@ -602,7 +602,7 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "您可以立即更新或略過此版本。若選擇「不再提醒」，仍可在「設定 → 更新」手動檢查。"),
         ("Never Remind", "不再提醒"),
         ("Skip This Version", "略過此版本"),
-        ("Update Now", "立即更新")
+        ("Update Now", "立即更新"),
         ("General", "一般"),
         ("Interface", "介面"),
         ("Updates & Beta", "更新與測試版"),
