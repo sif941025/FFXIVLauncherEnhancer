@@ -1,4 +1,5 @@
 using System.Windows;
+using FFXIVLauncherEnhancer.Services;
 
 namespace FFXIVLauncherEnhancer;
 
@@ -13,7 +14,11 @@ public partial class SelectableErrorDialog : Window
         ErrorDetailsTextBox.Text = details;
 
         WindowIconHelper.TryApply(this);
-        Loaded += (_, _) => ErrorDetailsTextBox.Focus();
+        Loaded += (_, _) =>
+        {
+            LocalizationService.Apply(this, LocalizationService.CurrentLanguage);
+            ErrorDetailsTextBox.Focus();
+        };
     }
 
     private void CopyButton_Click(object sender, RoutedEventArgs e)
