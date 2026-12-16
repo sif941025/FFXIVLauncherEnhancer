@@ -724,6 +724,11 @@ public partial class MainWindow : Window
         var links = new List<QuickLinkSetting>();
         foreach (var defaultItem in QuickLinkSetting.CreateBuiltInDefaults())
         {
+            // XIVLauncher has a permanent home-screen button, so it is not part
+            // of the retired/configurable website shortcut collection.
+            if (string.Equals(defaultItem.Id, "xivlauncher", StringComparison.Ordinal))
+                continue;
+
             var configured = _settings.BuiltInQuickLinks.FirstOrDefault(x => x.Id == defaultItem.Id)
                 ?? defaultItem;
             if (configured.UrlMode == "Disabled")
@@ -852,6 +857,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OpenXivLauncherQuickLinkButton_Click(object sender, RoutedEventArgs e)
+    {
+        await OpenXivLauncherAsync();
+    }
+
     private async Task OpenXivLauncherAsync()
     {
         try
@@ -881,12 +891,12 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Windows Unable to Launch XIVLauncher。");
 
             launcher.Dispose();
-            StatusTextBlock.Text = "Opened XIVLauncher without logging in.";
+            StatusTextBlock.Text = LocalizationService.Translate("Opened XIVLauncher without logging in.", _settings.Language);
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Unable to open XIVLauncher",
+            StatusTextBlock.Text = LocalizationService.Format("Unable to open XIVLauncher: {0}", _settings.Language, ex.Message);
+            MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to open XIVLauncher", _settings.Language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }

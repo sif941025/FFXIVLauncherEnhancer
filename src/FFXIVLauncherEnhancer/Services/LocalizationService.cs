@@ -234,6 +234,11 @@ public static class LocalizationService
         ("Beta Update Failed", "ベータ版の更新に失敗")
 ,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "新しいアカウントが追加される前にXIVLauncherが終了しました。アカウント追加ボタンを再び使用できます。")
+,
+        ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "XIVLauncherの設定やアカウントを管理するため、自動ログインせずに公式XIVLauncherを開きます。"),
+        ("Opened XIVLauncher without logging in.", "XIVLauncherをログインせずに開きました。"),
+        ("Unable to open XIVLauncher", "XIVLauncherを開けません"),
+        ("Unable to open XIVLauncher: {0}", "XIVLauncherを開けません：{0}")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -447,6 +452,11 @@ public static class LocalizationService
         ("Beta Update Failed", "Beta-Update fehlgeschlagen")
 ,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher wurde geschlossen, bevor ein neues Konto hinzugefügt wurde. Die Schaltfläche zum Hinzufügen ist wieder verfügbar.")
+,
+        ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "Öffnet den offiziellen XIVLauncher ohne automatische Anmeldung, um Einstellungen und Konten zu verwalten."),
+        ("Opened XIVLauncher without logging in.", "XIVLauncher wurde ohne Anmeldung geöffnet."),
+        ("Unable to open XIVLauncher", "XIVLauncher konnte nicht geöffnet werden"),
+        ("Unable to open XIVLauncher: {0}", "XIVLauncher konnte nicht geöffnet werden: {0}")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -660,6 +670,11 @@ public static class LocalizationService
         ("Beta Update Failed", "Échec de la mise à jour bêta")
 ,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher a été fermé avant l’ajout d’un nouveau compte. Le bouton d’ajout est de nouveau disponible.")
+,
+        ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "Ouvre le XIVLauncher officiel sans connexion automatique pour gérer ses paramètres et ses comptes."),
+        ("Opened XIVLauncher without logging in.", "XIVLauncher a été ouvert sans connexion."),
+        ("Unable to open XIVLauncher", "Impossible d’ouvrir XIVLauncher"),
+        ("Unable to open XIVLauncher: {0}", "Impossible d’ouvrir XIVLauncher : {0}")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -873,6 +888,11 @@ public static class LocalizationService
         ("Beta Update Failed", "測試版更新失敗")
 ,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher 已關閉，尚未新增帳號。新增帳號按鈕已恢復，可以再次使用。")
+,
+        ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "開啟官方 XIVLauncher（不自動登入），方便管理啟動器與帳號設定。"),
+        ("Opened XIVLauncher without logging in.", "已開啟 XIVLauncher（未自動登入）。"),
+        ("Unable to open XIVLauncher", "無法開啟 XIVLauncher"),
+        ("Unable to open XIVLauncher: {0}", "無法開啟 XIVLauncher：{0}")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>

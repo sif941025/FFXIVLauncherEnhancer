@@ -6,6 +6,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/RefinedButtonStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="ThemeBrush_059669" Color="#059669"/>
             <SolidColorBrush x:Key="ThemeBrush_0891B2" Color="#0891B2"/>
             <SolidColorBrush x:Key="ThemeBrush_0B1019" Color="#0B1019"/>

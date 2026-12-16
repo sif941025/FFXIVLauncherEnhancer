@@ -170,11 +170,11 @@
 
         <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,18">
             <StackPanel DockPanel.Dock="Left">
-                <TextBlock Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_FFFFFF}"/>
+                <TextBlock Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}"/>
                 <TextBlock Text="A companion utility for XIVLauncher" Margin="0,6,0,0" FontSize="14" Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
             </StackPanel>
             <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Settings" Click="SettingsButton_Click" Margin="0" Padding="16,9" VerticalAlignment="Center"/>
-            <Button x:Name="BetaUpdateButton" DockPanel.Dock="Right" Content="Update Beta" Click="BetaUpdateButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center" Background="{DynamicResource ThemeBrush_5140A5}" BorderBrush="{DynamicResource ThemeBrush_8069E8}" Visibility="Collapsed"/>
+            <Button x:Name="BetaUpdateButton" DockPanel.Dock="Right" Content="Update Beta" Click="BetaUpdateButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center" Background="{DynamicResource ThemeBrush_5140A5}" Foreground="{DynamicResource AccentForegroundBrush}" BorderBrush="{DynamicResource ThemeBrush_8069E8}" Visibility="Collapsed"/>
         </DockPanel>
 
         <Grid Grid.Row="1">
@@ -187,7 +187,7 @@
                 <Button x:Name="AddXivLauncherAccountButton" DockPanel.Dock="Right"
                         Content="＋ Add XIVLauncher Account" Click="AddXivLauncherAccountButton_Click"
                         Width="190" Height="34" Padding="10,6" Margin="12,0,0,0"
-                        HorizontalAlignment="Right" Background="#5140A5" BorderBrush="#8069E8"
+                        HorizontalAlignment="Right" Background="#5140A5" BorderBrush="#8069E8" Foreground="{DynamicResource AccentForegroundBrush}"
                         VerticalAlignment="Center"/>
             </DockPanel>
             <Grid x:Name="AccountsLayoutGrid" Grid.Row="1" SizeChanged="AccountsLayoutGrid_SizeChanged">
@@ -353,6 +353,12 @@
                            Foreground="{DynamicResource ThemeBrush_F5C86B}" FontSize="11" TextWrapping="Wrap"
                            Margin="2,7,2,0"/>
                 <WrapPanel VerticalAlignment="Center" Margin="0,12,0,0">
+                <Button x:Name="OpenXivLauncherQuickLinkButton"
+                        Content="XIVLauncher" Click="OpenXivLauncherQuickLinkButton_Click"
+                        Padding="13,10" Margin="0,0,8,8" Height="38"
+                        Background="#0F766E" BorderBrush="#0D9488"
+                        Foreground="{DynamicResource AccentForegroundBrush}"
+                        ToolTip="Open the official XIVLauncher without auto-login to manage its settings and accounts."/>
                 <ItemsControl x:Name="CustomQuickLinksItemsControl" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

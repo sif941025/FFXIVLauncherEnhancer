@@ -131,6 +131,21 @@ jobs:
             }
           }
 
+      - name: Verify light-theme contrast and XIVLauncher shortcut
+        shell: pwsh
+        run: |
+          $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
+          $converter = Get-Content "src/FFXIVLauncherEnhancer/Services/HexColorBrushConverter.cs" -Raw
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
+          $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          if (-not $app.Contains('x:Key="AccentForegroundBrush"')) { throw "Accent foreground brush is missing." }
+          if (-not $converter.Contains("GetRelativeLuminance")) { throw "Quick-link foreground contrast calculation is missing." }
+          if (-not $mainWindow.Contains('x:Name="OpenXivLauncherQuickLinkButton"')) { throw "Pinned XIVLauncher shortcut is missing." }
+          if (-not $mainCode.Contains("OpenXivLauncherQuickLinkButton_Click")) { throw "Pinned XIVLauncher shortcut is not wired to its launch handler." }
+          if (-not $mainWindow.Contains('Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}"')) {
+            throw "Main heading does not use a theme-aware readable foreground."
+          }
+
       - name: Verify selectable injector error dialog
         shell: pwsh
         run: |

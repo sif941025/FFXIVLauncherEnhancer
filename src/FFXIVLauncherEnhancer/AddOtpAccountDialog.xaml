@@ -20,7 +20,7 @@
                 CornerRadius="9" Padding="16">
             <StackPanel>
                 <TextBlock Text="XIVLauncher Accounts" Foreground="{DynamicResource ThemeBrush_AAB4C5}" FontSize="12"/>
-                <TextBlock x:Name="AccountNameTextBlock" Foreground="{DynamicResource ThemeBrush_FFFFFF}" FontSize="16"
+                <TextBlock x:Name="AccountNameTextBlock" Foreground="{DynamicResource ThemeBrush_F3F4F6}" FontSize="16"
                            FontWeight="SemiBold" Margin="0,5,0,15"/>
                 <TextBlock Text="OTP Secret Key (Base32)" Foreground="{DynamicResource ThemeBrush_CBD5E1}" FontSize="12" Margin="0,0,0,6"/>
                 <PasswordBox x:Name="OtpSecretPasswordBox" Height="42" Padding="10,8"
