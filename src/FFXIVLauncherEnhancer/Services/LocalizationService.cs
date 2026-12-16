@@ -275,17 +275,6 @@ public static class LocalizationService
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "QR画像をコピーして、このウィンドウ内のどこかでCtrl+Vを押してください。"),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "クリップボードにQR画像がありません。先にQRコード画像をコピーしてください。"),
         ("Unable to paste QR image: {0}", "QR画像を貼り付けられません：{0}"),
-        ("Font Changer", "Font Changer"),
-        ("Set Up Font Changer", "Font Changerをセットアップ"),
-        ("Select an account to prepare Font Changer for its Dalamud profile.", "アカウントを選択して、そのDalamudプロファイルにFont Changerを設定してください。"),
-        ("Testing plugin builds are not enabled for this profile.", "このプロファイルではテスト版プラグインが無効です。"),
-        ("Testing plugin builds are enabled for this profile. Launch FFXIV with Dalamud, open /xlplugins, install Font Changer, then enter /fontchanger in game.", "このプロファイルではテスト版プラグインが有効です。DalamudでFFXIVを起動し、/xlpluginsを開いてFont Changerをインストールした後、ゲーム内で/fontchangerを入力してください。"),
-        ("This enables Dalamud's testing-plugin catalog for the selected account's profile, not only Font Changer. Testing plugins may be unstable. Continue?", "選択したアカウントのプロファイルで、Font ChangerだけでなくDalamudのテスト版プラグイン一覧を有効にします。テスト版プラグインは不安定な場合があります。続行しますか？"),
-        ("Enable Font Changer testing plugins?", "Font Changerのテスト版プラグインを有効にしますか？"),
-        ("Close all FFXIV game processes before changing Dalamud plugin settings.", "Dalamudプラグイン設定を変更する前に、FFXIVのゲームプロセスをすべて終了してください。"),
-        ("Font Changer setup", "Font Changerのセットアップ"),
-        ("Unable to prepare Font Changer", "Font Changerを準備できません"),
-        ("Unable to read the selected Dalamud profile settings: {0}", "選択したDalamudプロファイル設定を読み込めません：{0}")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -540,17 +529,6 @@ public static class LocalizationService
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Tipp: Kopiere ein QR-Bild und drücke Strg+V an einer beliebigen Stelle in diesem Fenster."),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "Kein QR-Bild in der Zwischenablage. Kopiere zuerst ein QR-Code-Bild."),
         ("Unable to paste QR image: {0}", "QR-Bild konnte nicht eingefügt werden: {0}"),
-        ("Font Changer", "Font Changer"),
-        ("Set Up Font Changer", "Font Changer einrichten"),
-        ("Select an account to prepare Font Changer for its Dalamud profile.", "Wähle ein Konto aus, um Font Changer für dessen Dalamud-Profil einzurichten."),
-        ("Testing plugin builds are not enabled for this profile.", "Test-Plugin-Versionen sind für dieses Profil nicht aktiviert."),
-        ("Testing plugin builds are enabled for this profile. Launch FFXIV with Dalamud, open /xlplugins, install Font Changer, then enter /fontchanger in game.", "Test-Plugin-Versionen sind für dieses Profil aktiviert. Starte FFXIV mit Dalamud, öffne /xlplugins, installiere Font Changer und gib anschließend im Spiel /fontchanger ein."),
-        ("This enables Dalamud's testing-plugin catalog for the selected account's profile, not only Font Changer. Testing plugins may be unstable. Continue?", "Dadurch wird der Katalog für Test-Plugins von Dalamud für das Profil des ausgewählten Kontos aktiviert, nicht nur Font Changer. Test-Plugins können instabil sein. Fortfahren?"),
-        ("Enable Font Changer testing plugins?", "Font-Changer-Test-Plugins aktivieren?"),
-        ("Close all FFXIV game processes before changing Dalamud plugin settings.", "Schließe alle FFXIV-Spielprozesse, bevor du Dalamud-Plugin-Einstellungen änderst."),
-        ("Font Changer setup", "Font-Changer-Einrichtung"),
-        ("Unable to prepare Font Changer", "Font Changer konnte nicht eingerichtet werden"),
-        ("Unable to read the selected Dalamud profile settings: {0}", "Die Einstellungen des ausgewählten Dalamud-Profils können nicht gelesen werden: {0}")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -805,17 +783,6 @@ public static class LocalizationService
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Conseil : copiez une image QR et appuyez sur Ctrl+V n’importe où dans cette fenêtre."),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "Aucune image QR dans le presse-papiers. Copiez d’abord une image QR Code."),
         ("Unable to paste QR image: {0}", "Impossible de coller l’image QR : {0}"),
-        ("Font Changer", "Font Changer"),
-        ("Set Up Font Changer", "Configurer Font Changer"),
-        ("Select an account to prepare Font Changer for its Dalamud profile.", "Sélectionnez un compte pour préparer Font Changer dans son profil Dalamud."),
-        ("Testing plugin builds are not enabled for this profile.", "Les versions de test des plugins ne sont pas activées pour ce profil."),
-        ("Testing plugin builds are enabled for this profile. Launch FFXIV with Dalamud, open /xlplugins, install Font Changer, then enter /fontchanger in game.", "Les versions de test des plugins sont activées pour ce profil. Lancez FFXIV avec Dalamud, ouvrez /xlplugins, installez Font Changer, puis saisissez /fontchanger en jeu."),
-        ("This enables Dalamud's testing-plugin catalog for the selected account's profile, not only Font Changer. Testing plugins may be unstable. Continue?", "Cela active le catalogue des plugins de test de Dalamud pour le profil du compte sélectionné, et pas seulement Font Changer. Les plugins de test peuvent être instables. Continuer ?"),
-        ("Enable Font Changer testing plugins?", "Activer les plugins de test Font Changer ?"),
-        ("Close all FFXIV game processes before changing Dalamud plugin settings.", "Fermez tous les processus du jeu FFXIV avant de modifier les paramètres des plugins Dalamud."),
-        ("Font Changer setup", "Configuration de Font Changer"),
-        ("Unable to prepare Font Changer", "Impossible de préparer Font Changer"),
-        ("Unable to read the selected Dalamud profile settings: {0}", "Impossible de lire les paramètres du profil Dalamud sélectionné : {0}")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1070,17 +1037,6 @@ public static class LocalizationService
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "提示：複製 QR Code 圖片後，在此視窗任意位置按 Ctrl+V 即可貼上。"),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "剪貼簿中沒有 QR 圖片，請先複製 QR Code 圖片。"),
         ("Unable to paste QR image: {0}", "無法貼上 QR 圖片：{0}"),
-        ("Font Changer", "Font Changer"),
-        ("Set Up Font Changer", "設定 Font Changer"),
-        ("Select an account to prepare Font Changer for its Dalamud profile.", "請先選擇帳號，才能為該帳號的 Dalamud 設定檔準備 Font Changer。"),
-        ("Testing plugin builds are not enabled for this profile.", "此設定檔尚未啟用測試版插件清單。"),
-        ("Testing plugin builds are enabled for this profile. Launch FFXIV with Dalamud, open /xlplugins, install Font Changer, then enter /fontchanger in game.", "此設定檔已啟用測試版插件清單。使用 Dalamud 啟動 FFXIV，輸入 /xlplugins 安裝 Font Changer，再於遊戲內輸入 /fontchanger。"),
-        ("This enables Dalamud's testing-plugin catalog for the selected account's profile, not only Font Changer. Testing plugins may be unstable. Continue?", "這會為所選帳號的設定檔啟用 Dalamud 測試版插件清單，不只會顯示 Font Changer。測試版插件可能不穩定，確定繼續嗎？"),
-        ("Enable Font Changer testing plugins?", "啟用 Font Changer 測試版插件？"),
-        ("Close all FFXIV game processes before changing Dalamud plugin settings.", "修改 Dalamud 插件設定前，請先關閉所有 FFXIV 遊戲程序。"),
-        ("Font Changer setup", "Font Changer 設定"),
-        ("Unable to prepare Font Changer", "無法準備 Font Changer"),
-        ("Unable to read the selected Dalamud profile settings: {0}", "無法讀取所選 Dalamud 設定檔：{0}")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
@@ -1355,3 +1311,4 @@ public static class LocalizationService
         element.SetCurrentValue(property, translated);
     }
 }
+
