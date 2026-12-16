@@ -135,7 +135,7 @@ public partial class MainWindow : Window
             var knownIds = new HashSet<string>(
                 _accountService.LoadAccounts().Select(account => account.Id),
                 StringComparer.OrdinalIgnoreCase);
-            StatusTextBlock.Text = "Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.";
+            StatusTextBlock.Text = LocalizationService.Translate("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", _settings.Language);
             _launcherStarter.Start(_selectedCandidate!.ExecutablePath);
 
             // XIVLauncher remains the authority for authentication, passwords and
@@ -170,15 +170,15 @@ public partial class MainWindow : Window
             }
 
             SyncAccountsFromDisk();
-            StatusTextBlock.Text = "No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.";
+            StatusTextBlock.Text = LocalizationService.Translate("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", _settings.Language);
             MessageBox.Show(this,
                 "Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.",
-                "No New Account Detected", MessageBoxButton.OK, MessageBoxImage.Information);
+                LocalizationService.Translate("No New Account Detected", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
             StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Unable to Add XIVLauncher Account",
+            MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to Add XIVLauncher Account", _settings.Language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -766,8 +766,8 @@ public partial class MainWindow : Window
         {
             if (!File.Exists(link.Url))
             {
-                MessageBox.Show(this, "This local program could not be found. Check its path in Settings.",
-                    "Unable to open program", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, LocalizationService.Translate("This local program could not be found. Check its path in Settings.", _settings.Language),
+                    LocalizationService.Translate("Unable to open program", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -790,8 +790,8 @@ public partial class MainWindow : Window
 
         if (!TryGetSafeWebUrl(link.Url, out var uri))
         {
-            MessageBox.Show(this, "This shortcut has an invalid URL. Check the URL in Settings.",
-                "Unable to open website", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, LocalizationService.Translate("This shortcut has an invalid URL. Check the URL in Settings.", _settings.Language),
+                LocalizationService.Translate("Unable to open website", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -1782,7 +1782,7 @@ public partial class MainWindow : Window
         const ModifierKeys requiredModifiers = ModifierKeys.Control | ModifierKeys.Shift;
         if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
         {
-            StatusTextBlock.Text = "To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.";
+            StatusTextBlock.Text = LocalizationService.Translate("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", _settings.Language);
             return;
         }
 
@@ -1793,8 +1793,8 @@ public partial class MainWindow : Window
         var accountName = account.UserName;
 
         var answer = MessageBox.Show(this,
-            $"This will permanently delete the OTP secret for {accountName}.\n\nYour XIVLauncher account and password will not be affected.\n\nContinue?",
-            "Confirm OTP Secret Deletion", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            LocalizationService.FormatOtpDeleteConfirmation(accountName, _settings.Language),
+            LocalizationService.Translate("Confirm OTP Secret Deletion", _settings.Language), MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
         {
             UpdateOtpDeleteArmedState();
@@ -1805,7 +1805,7 @@ public partial class MainWindow : Window
         // the deletion is actually executed.
         if ((Keyboard.Modifiers & requiredModifiers) != requiredModifiers)
         {
-            StatusTextBlock.Text = "Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.";
+            StatusTextBlock.Text = LocalizationService.Translate("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", _settings.Language);
             return;
         }
 
