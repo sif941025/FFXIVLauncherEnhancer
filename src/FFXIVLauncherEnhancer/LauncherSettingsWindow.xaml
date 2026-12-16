@@ -319,12 +319,13 @@
                 </TabItem>
                 <TabItem x:Name="ShortcutsSettingsTab" Header="Shortcuts">
                     <ScrollViewer x:Name="SettingsScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="12">\n                            <Border x:Name="QuickLinksSettingsPanel" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}"
-                        BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
+                        <StackPanel Margin="12">
+                            <Border x:Name="QuickLinksSettingsPanel" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                        BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,10,0,0">
                     <StackPanel>
                         <TextBlock Text="Shortcuts" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="Manage every shortcut in one place. Choose a recommended website or add your own custom link."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,6"/>
+                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,5"/>
                         <TextBlock Text="Hold Ctrl + Shift to unlock shortcut deletion."
                                    Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"/>
                         <ListBox x:Name="CustomLinksListBox" Height="240" PreviewMouseWheel="CustomLinksListBox_PreviewMouseWheel"
