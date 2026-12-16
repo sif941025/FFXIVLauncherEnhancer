@@ -351,14 +351,14 @@ public partial class MainWindow : Window
         BetaUpdateButton.IsEnabled = false;
         try
         {
-            StatusTextBlock.Text = "Checking for the latest Beta...";
+            StatusTextBlock.Text = LocalizationService.Translate("Checking for the latest Beta...", _settings.Language);
             var update = await _updateService.CheckForUpdateAsync();
             if (!update.HasUpdate)
             {
-                StatusTextBlock.Text = $"Beta is up to date ({update.CurrentVersion}.";
+                StatusTextBlock.Text = LocalizationService.Format("Beta is up to date ({0}).", _settings.Language, update.CurrentVersion);
                 MessageBox.Show(this,
-                    $"Current Beta {update.CurrentVersion} is up to date.",
-                    "Beta Update", MessageBoxButton.OK, MessageBoxImage.Information);
+                    LocalizationService.Format("Current Beta {0} is up to date.", _settings.Language, update.CurrentVersion),
+                    LocalizationService.Translate("Beta Update", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -366,9 +366,10 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Beta update failed: {ex.Message}";
-            MessageBox.Show(this, $"Beta update failed. Your current version has not been changed.\n\n{ex.Message}",
-                "Beta Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            StatusTextBlock.Text = LocalizationService.Format("Beta update failed: {0}", _settings.Language, ex.Message);
+            MessageBox.Show(this,
+                LocalizationService.Format("Beta update failed. Your current version has not been changed.\n\n{0}", _settings.Language, ex.Message),
+                LocalizationService.Translate("Beta Update Failed", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
