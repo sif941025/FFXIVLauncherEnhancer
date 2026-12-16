@@ -212,7 +212,7 @@ public static class LocalizationService
         ("Shared settings: use XIVLauncher's current plugins, settings, and shared folders.", "共有設定：XIVLauncherの現在のプラグイン、設定、共有フォルダーを使用します。"),
         ("This profile could not be found. Reverted to shared settings.", "このプロファイルが見つかりません。共有設定に戻しました。"),
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "分離環境：{0}。ログイン時にXIVLauncherへ共有Dalamudを読み込まないよう指示し、Enhancerがこのプロファイルをアカウントのゲームプロセスに読み込みます。インストール済みプラグイン、標準devPlugins、プラグイン設定、UI、VFSはすべてこの分離データを使用します。"),
-        ("Sync XIVLauncher Accounts", "同期"),
+        ("Sync XIVLauncher Accounts", "XIVLauncherアカウントを同期"),
         ("Local program path", "ローカルプログラムのパス")
 ,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "アカウント {0} をXIVLauncherに追加し、Enhancerと同期しました。")
