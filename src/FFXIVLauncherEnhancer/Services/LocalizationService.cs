@@ -273,7 +273,7 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "QR画像を貼り付け（Ctrl+V）"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "QR画像をコピーして、このウィンドウ内のどこかでCtrl+Vを押してください。"),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "クリップボードにQR画像がありません。先にQRコード画像をコピーしてください。"),
-        ("Unable to paste QR image: {0}", "QR画像を貼り付けられません：{0}"),
+        ("Unable to paste QR image: {0}", "QR画像を貼り付けられません：{0}")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -526,7 +526,7 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "QR-Bild einfügen (Strg+V)"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Tipp: Kopiere ein QR-Bild und drücke Strg+V an einer beliebigen Stelle in diesem Fenster."),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "Kein QR-Bild in der Zwischenablage. Kopiere zuerst ein QR-Code-Bild."),
-        ("Unable to paste QR image: {0}", "QR-Bild konnte nicht eingefügt werden: {0}"),
+        ("Unable to paste QR image: {0}", "QR-Bild konnte nicht eingefügt werden: {0}")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -779,7 +779,7 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "Coller l’image QR (Ctrl+V)"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Conseil : copiez une image QR et appuyez sur Ctrl+V n’importe où dans cette fenêtre."),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "Aucune image QR dans le presse-papiers. Copiez d’abord une image QR Code."),
-        ("Unable to paste QR image: {0}", "Impossible de coller l’image QR : {0}"),
+        ("Unable to paste QR image: {0}", "Impossible de coller l’image QR : {0}")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1032,7 +1032,7 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "貼上 QR Code 圖片（Ctrl+V）"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "提示：複製 QR Code 圖片後，在此視窗任意位置按 Ctrl+V 即可貼上。"),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "剪貼簿中沒有 QR 圖片，請先複製 QR Code 圖片。"),
-        ("Unable to paste QR image: {0}", "無法貼上 QR 圖片：{0}"),
+        ("Unable to paste QR image: {0}", "無法貼上 QR 圖片：{0}")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
