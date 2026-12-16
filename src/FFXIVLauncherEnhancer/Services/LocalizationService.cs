@@ -185,7 +185,8 @@ public static class LocalizationService
         ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "誤削除を防ぐため、Ctrl + Shiftを押しながら削除をクリックしてください。"),
         ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "削除をキャンセルしました。削除が実行されるまでCtrl + Shiftを押し続けてください。"),
         ("Confirm OTP Secret Deletion", "OTPシークレットの削除を確認"),
-        ("Continue?", "続行しますか？")
+        ("Continue?", "続行しますか？"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "5分以内に新しいアカウントを検出できませんでした。既存のアカウントは変更されていません。\n\nXIVLauncherでサインインを完了してアカウントを保存し、もう一度同期してください。")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -350,7 +351,8 @@ public static class LocalizationService
         ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "Halte beim Klicken auf Löschen Ctrl + Shift gedrückt, um versehentliches Löschen zu verhindern."),
         ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "Löschen abgebrochen. Halte Ctrl + Shift gedrückt, bis der Löschvorgang ausgeführt wird."),
         ("Confirm OTP Secret Deletion", "Löschen des OTP-Schlüssels bestätigen"),
-        ("Continue?", "Fortfahren?")
+        ("Continue?", "Fortfahren?"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer hat innerhalb von fünf Minuten kein neues Konto erkannt. Deine vorhandenen Konten wurden nicht geändert.\n\nSchließe die Anmeldung in XIVLauncher ab, speichere das Konto und versuche erneut zu synchronisieren.")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -515,7 +517,8 @@ public static class LocalizationService
         ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "Pour éviter toute suppression accidentelle, maintenez Ctrl + Shift en cliquant sur Supprimer."),
         ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "Suppression annulée. Maintenez Ctrl + Shift jusqu’à l’exécution de la suppression."),
         ("Confirm OTP Secret Deletion", "Confirmer la suppression du secret OTP"),
-        ("Continue?", "Continuer ?")
+        ("Continue?", "Continuer ?"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer n’a détecté aucun nouveau compte en cinq minutes. Vos comptes existants n’ont pas été modifiés.\n\nTerminez la connexion dans XIVLauncher, enregistrez le compte et réessayez la synchronisation.")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -680,7 +683,8 @@ public static class LocalizationService
         ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "為避免誤刪，請按住 Ctrl + Shift 再點擊刪除。"),
         ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "已取消刪除。請持續按住 Ctrl + Shift，直到刪除程序執行。"),
         ("Confirm OTP Secret Deletion", "確認刪除 OTP 密鑰"),
-        ("Continue?", "是否繼續？")
+        ("Continue?", "是否繼續？"),
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer 在五分鐘內沒有偵測到新帳號，現有帳號並未受到任何修改。\n\n請在 XIVLauncher 完成登入並儲存帳號，再重新同步。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
