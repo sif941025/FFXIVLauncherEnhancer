@@ -182,11 +182,12 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <DockPanel Grid.Row="0" Margin="0,0,0,14">
-                <TextBlock Text="XIVLauncher Accounts" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_E5E7EB}" VerticalAlignment="Center"/>
+            <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,14">
+                <TextBlock DockPanel.Dock="Left" Text="XIVLauncher Accounts" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_E5E7EB}" VerticalAlignment="Center"/>
                 <Button x:Name="AddXivLauncherAccountButton" DockPanel.Dock="Right"
                         Content="＋ Add XIVLauncher Account" Click="AddXivLauncherAccountButton_Click"
-                        Margin="0" Padding="13,7" Background="#5140A5" BorderBrush="#8069E8"
+                        Width="190" Height="34" Padding="10,6" Margin="12,0,0,0"
+                        HorizontalAlignment="Right" Background="#5140A5" BorderBrush="#8069E8"
                         VerticalAlignment="Center"/>
             </DockPanel>
             <Grid x:Name="AccountsLayoutGrid" Grid.Row="1" SizeChanged="AccountsLayoutGrid_SizeChanged">
