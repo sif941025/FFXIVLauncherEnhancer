@@ -30,11 +30,12 @@ Windows desktop companion for XIVLauncher. It enhances account selection, launch
 - Reads saved XIVLauncher account list; does not store passwords.
 - Selects launch modes: normal Dalamud, disable Dalamud, disable all plugins.
 - OTP secrets stored in Windows Credential Manager; TOTP display and autofill.
+- Google Authenticator migration QR import, local image decoding, clipboard paste, batch assembly, and supported-entry selection.
 - Tracks launched FFXIV processes with PID, start time, executable path and associated account/mode.
 - Optional closure of the specific XIVLauncher instance associated with a game session.
 - Settings window for launcher path and post-game launcher behavior.
 - Built-in and custom HTTP/HTTPS shortcuts.
-- Beta channel with separate install/data locations and validated stable backup/rollback.
+- Stable release v1.1.0; Beta channel uses separate install/data locations and validated Stable backup/rollback.
 - Shared or isolated Dalamud profiles, including plugin/config/UI/VFS data and standard devPlugins path rebasing.
 
 ## Required workflow for every task

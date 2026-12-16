@@ -24,4 +24,6 @@ XIVLauncher's own account data, passwords, and credential vault are not copied o
 
 ## Release versioning
 
-Stable releases use `v1.0.0` and subsequent `v1.x.y` tags. Beta prereleases use `beta-1.0.1.<run-number>` and install side-by-side with Stable.
+Stable now uses `v1.1.0`. Beta prereleases use the separate `beta-1.1.0.<run-number>` tag format and remain installed side-by-side with Stable. Each Beta build uses the GitHub Actions run number as its fourth version component.
+
+Version `1.1.0` promotes the tested Beta feature set to Stable, including Google Authenticator migration QR import, local QR image decoding, clipboard image paste, and the OTP dialog scrolling improvements. The QR migration data is parsed locally; OTP secrets continue to be stored in Windows Credential Manager.
