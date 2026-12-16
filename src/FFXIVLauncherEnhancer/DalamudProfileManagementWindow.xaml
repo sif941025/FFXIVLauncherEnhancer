@@ -237,7 +237,7 @@
                             <Button Content="Open Folder" Click="OpenProfileFolderButton_Click"/>
                             <Button Content="Save Name / Description" Click="SaveProfileDetailsButton_Click"
                                     Background="#5140A5"/>
-                            <Button Content="DeleteProfile" Click="DeleteProfileButton_Click"
+                            <Button Content="Delete Profile" Click="DeleteProfileButton_Click"
                                     Background="#5B3038" BorderBrush="#8E4652" Margin="0"/>
                         </WrapPanel>
                     </StackPanel>

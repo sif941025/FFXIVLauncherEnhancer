@@ -13,6 +13,7 @@ public partial class AddOtpAccountDialog : Window
         WindowIconHelper.TryApply(this);
         AccountNameTextBlock.Text = $"{account.DisplayName}  ·  {account.UserName}";
         ReplaceWarningTextBlock.Visibility = replacingExistingSecret ? Visibility.Visible : Visibility.Collapsed;
+        Loaded += (_, _) => LocalizationService.Apply(this, LocalizationService.CurrentLanguage);
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)

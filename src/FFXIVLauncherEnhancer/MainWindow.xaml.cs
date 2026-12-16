@@ -53,6 +53,7 @@ public partial class MainWindow : Window
 
         _settings = _settingsStore.Load();
         _settings.Language = LocalizationService.Normalize(_settings.Language);
+        LocalizationService.CurrentLanguage = _settings.Language;
         LocalizationService.Apply(this, _settings.Language);
         LaunchModeComboBox.SelectedValue = _settings.LaunchMode.ToString();
         _isInitializingLaunchMode = false;
@@ -92,6 +93,8 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        LocalizationService.Apply(this, _settings.Language);
+
         // Start the network request immediately while local launcher detection runs.
         // The prompt itself is shown after startup detection has finished to avoid
         // competing modal dialogs if XIVLauncher needs user attention.
@@ -329,6 +332,7 @@ public partial class MainWindow : Window
         _settings.AutoCheckForUpdates = window.AutoCheckForUpdates;
         _settings.EnableBetaChannel = window.EnableBetaChannel;
         _settings.Language = window.SelectedLanguage;
+        LocalizationService.CurrentLanguage = _settings.Language;
         LocalizationService.Apply(this, _settings.Language);
         SaveSettings();
         RefreshCustomQuickLinks();
@@ -337,6 +341,7 @@ public partial class MainWindow : Window
         StatusTextBlock.Text = "Settings saved.";
 
         await DetectLauncherAsync();
+        LocalizationService.Apply(this, _settings.Language);
     }
 
     private async Task InstallBetaAsync(Window owner)
@@ -602,16 +607,14 @@ public partial class MainWindow : Window
             visible.Url = configured.UrlMode == "Custom"
                 ? configured.Url
                 : configured.DefaultUrl;
-            if (_settings.Language == LocalizationService.TraditionalChinese)
-                visible.Name = LocalizationService.Translate(visible.Name);
+            visible.Name = LocalizationService.Translate(visible.Name, _settings.Language);
             links.Add(visible);
         }
 
         foreach (var configured in _settings.CustomQuickLinks)
         {
             var visible = configured.Clone();
-            if (_settings.Language == LocalizationService.TraditionalChinese)
-                visible.Name = LocalizationService.Translate(visible.Name);
+            visible.Name = LocalizationService.Translate(visible.Name, _settings.Language);
             links.Add(visible);
         }
         CustomQuickLinksItemsControl.ItemsSource = links;
