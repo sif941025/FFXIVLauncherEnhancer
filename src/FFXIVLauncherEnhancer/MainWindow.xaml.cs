@@ -172,7 +172,7 @@ public partial class MainWindow : Window
             SyncAccountsFromDisk();
             StatusTextBlock.Text = LocalizationService.Translate("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", _settings.Language);
             MessageBox.Show(this,
-                "Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.",
+                LocalizationService.Translate("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", _settings.Language),
                 LocalizationService.Translate("No New Account Detected", _settings.Language), MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
