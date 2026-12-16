@@ -1198,8 +1198,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        var sessions = _pendingRestartAccountId is null
-            ? []
+        IReadOnlyList<TrackedGameSession> sessions = _pendingRestartAccountId is null
+            ? Array.Empty<TrackedGameSession>()
             : _sessionTracker.GetActiveSessions(_pendingRestartAccountId);
         if (sessions.Count == 0)
         {
