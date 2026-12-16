@@ -27,6 +27,7 @@ public partial class UpdateAvailableDialog : Window
         ReleaseNotesTextBox.Text = string.IsNullOrWhiteSpace(notes)
             ? "No release notes are available for this version."
             : FormatReleaseNotes(notes);
+        Loaded += (_, _) => Services.LocalizationService.Apply(this, Services.LocalizationService.CurrentLanguage);
     }
 
     private static string FormatReleaseNotes(string notes)
