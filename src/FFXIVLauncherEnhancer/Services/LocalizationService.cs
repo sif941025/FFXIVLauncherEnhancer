@@ -270,6 +270,11 @@ public static class LocalizationService
         ("Reading QR images locally...", "QR画像をこのPC内で解析しています..."),
         ("Unable to import QR data: {0}", "QRデータをインポートできません：{0}"),
         ("Too many QR images were selected. Select one Google Authenticator export at a time.", "QR画像が多すぎます。一度に1つのGoogle Authenticatorエクスポートを選択してください。")
+,
+        ("Paste QR Image (Ctrl+V)", "QR画像を貼り付け（Ctrl+V）"),
+        ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "QR画像をコピーして、このウィンドウ内のどこかでCtrl+Vを押してください。"),
+        ("No QR image is available in the clipboard. Copy a QR Code image first.", "クリップボードにQR画像がありません。先にQRコード画像をコピーしてください。"),
+        ("Unable to paste QR image: {0}", "QR画像を貼り付けられません：{0}")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -519,6 +524,11 @@ public static class LocalizationService
         ("Reading QR images locally...", "QR-Bilder werden lokal gelesen..."),
         ("Unable to import QR data: {0}", "QR-Daten konnten nicht importiert werden: {0}"),
         ("Too many QR images were selected. Select one Google Authenticator export at a time.", "Zu viele QR-Bilder ausgewählt. Wähle jeweils nur einen Google-Authenticator-Export aus.")
+,
+        ("Paste QR Image (Ctrl+V)", "QR-Bild einfügen (Strg+V)"),
+        ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Tipp: Kopiere ein QR-Bild und drücke Strg+V an einer beliebigen Stelle in diesem Fenster."),
+        ("No QR image is available in the clipboard. Copy a QR Code image first.", "Kein QR-Bild in der Zwischenablage. Kopiere zuerst ein QR-Code-Bild."),
+        ("Unable to paste QR image: {0}", "QR-Bild konnte nicht eingefügt werden: {0}")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -768,6 +778,11 @@ public static class LocalizationService
         ("Reading QR images locally...", "Lecture locale des images QR..."),
         ("Unable to import QR data: {0}", "Impossible d’importer les données QR : {0}"),
         ("Too many QR images were selected. Select one Google Authenticator export at a time.", "Trop d’images QR sélectionnées. Sélectionnez un seul export Google Authenticator à la fois.")
+,
+        ("Paste QR Image (Ctrl+V)", "Coller l’image QR (Ctrl+V)"),
+        ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Conseil : copiez une image QR et appuyez sur Ctrl+V n’importe où dans cette fenêtre."),
+        ("No QR image is available in the clipboard. Copy a QR Code image first.", "Aucune image QR dans le presse-papiers. Copiez d’abord une image QR Code."),
+        ("Unable to paste QR image: {0}", "Impossible de coller l’image QR : {0}")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1017,6 +1032,11 @@ public static class LocalizationService
         ("Reading QR images locally...", "正在本機解析 QR 圖片..."),
         ("Unable to import QR data: {0}", "無法匯入 QR 資料：{0}"),
         ("Too many QR images were selected. Select one Google Authenticator export at a time.", "選取的 QR 圖片過多，請一次匯入一批 Google Authenticator 匯出資料。")
+,
+        ("Paste QR Image (Ctrl+V)", "貼上 QR Code 圖片（Ctrl+V）"),
+        ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "提示：複製 QR Code 圖片後，在此視窗任意位置按 Ctrl+V 即可貼上。"),
+        ("No QR image is available in the clipboard. Copy a QR Code image first.", "剪貼簿中沒有 QR 圖片，請先複製 QR Code 圖片。"),
+        ("Unable to paste QR image: {0}", "無法貼上 QR 圖片：{0}")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>

@@ -240,6 +240,33 @@ jobs:
             throw "The user cannot re-enable startup update notifications from Settings."
           }
 
+      - name: Verify QR clipboard paste and dialog-wide scrolling
+        shell: pwsh
+        run: |
+          $dialogXaml = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml" -Raw
+          foreach ($required in @(
+            'PreviewKeyDown="Window_PreviewKeyDown"',
+            'PreviewMouseWheel="Window_PreviewMouseWheel"',
+            'x:Name="ImportScrollViewer"',
+            'Content="Paste QR Image (Ctrl+V)"'
+          )) {
+            if (-not $dialogXaml.Contains($required)) { throw "OTP dialog clipboard/scroll UI is missing: $required" }
+          }
+          $dialogCode = Get-Content "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml.cs" -Raw
+          foreach ($required in @(
+            "Clipboard.ContainsImage()",
+            "Clipboard.GetImage()",
+            "OtpMigrationQrImageReader.DecodeBitmapSource(image)",
+            "ImportScrollViewer.ScrollToVerticalOffset(nextOffset)",
+            "e.Handled = true"
+          )) {
+            if (-not $dialogCode.Contains($required)) { throw "OTP dialog clipboard/scroll behavior is missing: $required" }
+          }
+          $qrReader = Get-Content "src/FFXIVLauncherEnhancer/Services/OtpMigrationQrImageReader.cs" -Raw
+          if (-not $qrReader.Contains("DecodeBitmapSource(BitmapSource image)")) {
+            throw "Clipboard BitmapSource QR decoding path is missing."
+          }
+
       - name: Verify Google Authenticator migration QR import
         shell: pwsh
         run: |

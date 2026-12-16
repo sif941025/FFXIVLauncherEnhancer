@@ -35,13 +35,27 @@ public static class OtpMigrationQrImageReader
         if (decoder.Frames.Count == 0)
             throw new InvalidDataException("The selected QR image does not contain a readable image frame.");
 
-        var frame = decoder.Frames[0];
-        var width = frame.PixelWidth;
-        var height = frame.PixelHeight;
+        return DecodeBitmapSource(decoder.Frames[0]);
+    }
+
+    public static IReadOnlyList<OtpMigrationBatch> DecodeBitmapSource(BitmapSource image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+
+        var width = image.PixelWidth;
+        var height = image.PixelHeight;
         if (width <= 0 || height <= 0 || (long)width * height > MaximumImagePixels)
             throw new InvalidDataException("The QR image is too large to process safely.");
 
-        var grayscale = new FormatConvertedBitmap(frame, PixelFormats.Gray8, null, 0);
+        // Clipboard images may originate on the UI thread. Freeze the source
+        // before handing it to the background decoder.
+        if (!image.IsFrozen && image.CanFreeze)
+            image.Freeze();
+
+        var grayscale = new FormatConvertedBitmap(image, PixelFormats.Gray8, null, 0);
+        if (!grayscale.IsFrozen && grayscale.CanFreeze)
+            grayscale.Freeze();
+
         var stride = grayscale.PixelWidth;
         var pixels = new byte[checked(stride * grayscale.PixelHeight)];
         grayscale.CopyPixels(pixels, stride, 0);

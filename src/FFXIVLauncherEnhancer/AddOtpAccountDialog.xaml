@@ -7,7 +7,9 @@
         ResizeMode="CanResize"
         ShowInTaskbar="False"
         Background="{DynamicResource ThemeBrush_10131B}"
-        Foreground="{DynamicResource ThemeBrush_F3F4F6}">
+        Foreground="{DynamicResource ThemeBrush_F3F4F6}"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewMouseWheel="Window_PreviewMouseWheel">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -22,7 +24,9 @@
                        Foreground="{DynamicResource ThemeBrush_AAB4C5}" FontSize="12" Margin="0,7,0,0" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="ImportScrollViewer" Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <Border Background="{DynamicResource ThemeBrush_191F2B}"
                         BorderBrush="{DynamicResource ThemeBrush_354158}"
@@ -57,6 +61,12 @@
                             <Button x:Name="PasteMigrationLinkButton" Content="Paste from Clipboard"
                                     Style="{StaticResource RefinedButtonStyle}" Padding="12,7" Margin="0,0,7,6"
                                     Click="PasteMigrationLinkButton_Click"/>
+                            <Button x:Name="PasteQrImageButton" Content="Paste QR Image (Ctrl+V)"
+                                    Style="{StaticResource RefinedButtonStyle}" Padding="12,7" Margin="0,0,7,6"
+                                    Background="{DynamicResource ThemeBrush_0891B2}"
+                                    BorderBrush="{DynamicResource ThemeBrush_2563EB}"
+                                    Foreground="{DynamicResource AccentForegroundBrush}"
+                                    Click="PasteQrImageButton_Click"/>
                             <Button x:Name="ParseMigrationLinkButton" Content="Parse Link"
                                     Style="{StaticResource RefinedButtonStyle}" Padding="12,7" Margin="0,0,7,6"
                                     Background="{DynamicResource ThemeBrush_5140A5}"
@@ -71,6 +81,9 @@
                                     Click="ImportQrImagesButton_Click"/>
                         </WrapPanel>
 
+                        <TextBlock Text="Tip: Copy a QR image and press Ctrl+V anywhere in this window."
+                                   Foreground="{DynamicResource ThemeBrush_AAB4C5}" FontSize="10"
+                                   TextWrapping="Wrap" Margin="0,0,0,7"/>
                         <TextBlock x:Name="MigrationStatusTextBlock" Foreground="{DynamicResource ThemeBrush_AAB4C5}"
                                    FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
