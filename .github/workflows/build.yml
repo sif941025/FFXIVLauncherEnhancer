@@ -54,7 +54,12 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $version = '1.0.4'
+            $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+            $versionMatch = [regex]::Match($project, '<Version>\s*([^<]+)\s*</Version>')
+            if (-not $versionMatch.Success) {
+              throw "Unable to resolve the Stable version from the project file."
+            }
+            $version = $versionMatch.Groups[1].Value.Trim()
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
