@@ -229,6 +229,76 @@ public sealed class DalamudProfileService
             File.WriteAllText(paths.ConfigurationPath, "{}");
     }
 
+    /// <summary>
+    /// Returns whether Dalamud testing plugin builds are enabled for the selected profile.
+    /// </summary>
+    public bool IsPluginTestingEnabled(string? profileId)
+    {
+        var paths = ResolvePaths(profileId);
+        if (!File.Exists(paths.ConfigurationPath))
+            return false;
+
+        var config = JsonNode.Parse(File.ReadAllText(paths.ConfigurationPath)) as JsonObject
+            ?? throw new InvalidDataException("The Dalamud configuration is not a valid JSON object.");
+
+        return TryGetProperty(config, "DoPluginTest", out var value) &&
+               value is JsonValue jsonValue &&
+               jsonValue.TryGetValue<bool>(out var enabled) && enabled;
+    }
+
+    /// <summary>
+    /// Enables Dalamud's official testing-plugin catalog for one shared or isolated profile.
+    /// The original configuration is backed up once before the first change.
+    /// </summary>
+    public void EnablePluginTesting(string? profileId)
+    {
+        if (IsAnyGameRunning())
+            throw new InvalidOperationException("Close all FFXIV game processes before changing Dalamud plugin settings.");
+
+        var paths = ResolvePaths(profileId);
+        EnsureProfileDirectories(paths);
+
+        JsonObject config;
+        if (File.Exists(paths.ConfigurationPath))
+        {
+            config = JsonNode.Parse(File.ReadAllText(paths.ConfigurationPath)) as JsonObject
+                ?? throw new InvalidDataException("The Dalamud configuration is not a valid JSON object.");
+        }
+        else
+        {
+            config = new JsonObject();
+        }
+
+        if (TryGetProperty(config, "DoPluginTest", out var currentValue) &&
+            currentValue is JsonValue currentJsonValue &&
+            currentJsonValue.TryGetValue<bool>(out var alreadyEnabled) && alreadyEnabled)
+        {
+            return;
+        }
+
+        if (File.Exists(paths.ConfigurationPath))
+        {
+            var backupPath = paths.ConfigurationPath + ".pre-fontchanger-testing.bak";
+            if (!File.Exists(backupPath))
+                File.Copy(paths.ConfigurationPath, backupPath, overwrite: false);
+        }
+
+        SetProperty(config, "DoPluginTest", JsonValue.Create(true));
+        var temporaryPath = paths.ConfigurationPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(
+                temporaryPath,
+                config.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, paths.ConfigurationPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
+        }
+    }
+
     public void OpenProfileDirectory(string? profileId)
     {
         var paths = ResolvePaths(profileId);

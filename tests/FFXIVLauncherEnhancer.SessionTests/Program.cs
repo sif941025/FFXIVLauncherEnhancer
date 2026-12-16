@@ -143,6 +143,27 @@ static int RunDalamudProfileTests()
                     [sharedDevPlugin] = new { StartOnBoot = true }
                 }
             }));
+
+        var originalSharedConfig = File.ReadAllText(shared.ConfigurationPath);
+        Check("Dalamud testing plugin builds are disabled until explicitly enabled",
+            !service.IsPluginTestingEnabled(DalamudProfileService.SharedProfileId));
+        service.EnablePluginTesting(DalamudProfileService.SharedProfileId);
+        Check("Font Changer setup enables the official testing plugin catalog",
+            service.IsPluginTestingEnabled(DalamudProfileService.SharedProfileId));
+        var fontChangerBackupPath = shared.ConfigurationPath + ".pre-fontchanger-testing.bak";
+        Check("Font Changer setup backs up the original Dalamud configuration once",
+            File.Exists(fontChangerBackupPath) && File.ReadAllText(fontChangerBackupPath) == originalSharedConfig);
+        using (var updatedSharedConfig = System.Text.Json.JsonDocument.Parse(File.ReadAllText(shared.ConfigurationPath)))
+        {
+            Check("Font Changer setup preserves existing Dalamud settings",
+                updatedSharedConfig.RootElement.GetProperty("profile").GetString() == "shared" &&
+                updatedSharedConfig.RootElement.GetProperty("DevPluginLoadLocations").GetArrayLength() == 1 &&
+                updatedSharedConfig.RootElement.GetProperty("DoPluginTest").GetBoolean());
+        }
+        service.EnablePluginTesting(DalamudProfileService.SharedProfileId);
+        Check("Font Changer setup is idempotent and keeps the original backup unchanged",
+            File.ReadAllText(fontChangerBackupPath) == originalSharedConfig &&
+            service.IsPluginTestingEnabled(DalamudProfileService.SharedProfileId));
         File.WriteAllText(shared.UiConfigurationPath, "shared-ui");
         File.WriteAllText(shared.VfsDatabasePath, "shared-vfs");
         File.WriteAllText(
