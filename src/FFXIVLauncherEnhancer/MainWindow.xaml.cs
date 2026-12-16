@@ -1703,6 +1703,7 @@ public partial class MainWindow : Window
         // pass. They are not static XAML labels and must not be translated by
         // replacing the selected account's values with stale source text.
         SetOtpPanelVisibility(OtpSettingsPanel.Visibility == Visibility.Visible);
+        AccountCountTextBlock.Text = LocalizationService.Format("Synced {0} account(s)", _settings.Language, _accounts.Count);
 
         foreach (var account in _accounts)
         {
