@@ -232,6 +232,8 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "ベータ版の更新に失敗しました。現在のバージョンは変更されていません。\n\n{0}"),
         ("Beta Update", "ベータ版の更新"),
         ("Beta Update Failed", "ベータ版の更新に失敗")
+,
+        ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "新しいアカウントが追加される前にXIVLauncherが終了しました。アカウント追加ボタンを再び使用できます。")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -443,6 +445,8 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "Das Beta-Update ist fehlgeschlagen. Deine aktuelle Version wurde nicht geändert.\n\n{0}"),
         ("Beta Update", "Beta-Update"),
         ("Beta Update Failed", "Beta-Update fehlgeschlagen")
+,
+        ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher wurde geschlossen, bevor ein neues Konto hinzugefügt wurde. Die Schaltfläche zum Hinzufügen ist wieder verfügbar.")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -654,6 +658,8 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "Échec de la mise à jour bêta. Votre version actuelle n’a pas été modifiée.\n\n{0}"),
         ("Beta Update", "Mise à jour bêta"),
         ("Beta Update Failed", "Échec de la mise à jour bêta")
+,
+        ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher a été fermé avant l’ajout d’un nouveau compte. Le bouton d’ajout est de nouveau disponible.")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -865,6 +871,8 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "測試版更新失敗，目前安裝的版本未受到變更。\n\n{0}"),
         ("Beta Update", "測試版更新"),
         ("Beta Update Failed", "測試版更新失敗")
+,
+        ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher 已關閉，尚未新增帳號。新增帳號按鈕已恢復，可以再次使用。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
