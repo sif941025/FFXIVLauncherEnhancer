@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
@@ -42,6 +44,8 @@ public partial class MainWindow : Window
     private string? _pendingRestartAccountId;
     private LaunchMode _pendingRestartMode;
     private DateTime _restartConfirmExpiresUtc;
+    private bool _pendingRestartShouldRelaunch;
+    private int _accountDetailsTransitionVersion;
 
     public MainWindow()
     {
@@ -620,6 +624,36 @@ public partial class MainWindow : Window
         CustomQuickLinksItemsControl.ItemsSource = links;
     }
 
+    private List<string> LaunchProgramsWithGameStart(XivLauncherAccount account)
+    {
+        var failures = new List<string>();
+        foreach (var shortcut in _settings.CustomQuickLinks.Where(link =>
+                     string.Equals(link.TargetType, "Program", StringComparison.OrdinalIgnoreCase) &&
+                     link.LaunchOnGameStart))
+        {
+            try
+            {
+                if (!File.Exists(shortcut.Url))
+                {
+                    failures.Add(shortcut.Name);
+                    continue;
+                }
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = shortcut.Url,
+                    UseShellExecute = true
+                });
+            }
+            catch
+            {
+                failures.Add(shortcut.Name);
+            }
+        }
+
+        return failures;
+    }
+
     private static bool TryGetSafeWebUrl(string? value, out Uri uri)
     {
         if (Uri.TryCreate(value, UriKind.Absolute, out var parsed) &&
@@ -652,6 +686,26 @@ public partial class MainWindow : Window
         if (sender is not System.Windows.Controls.Button button ||
             button.Tag is not QuickLinkSetting link)
             return;
+
+        if (string.Equals(link.TargetType, "Program", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!File.Exists(link.Url))
+            {
+                MessageBox.Show(this, "This local program could not be found. Check its path in Settings.",
+                    "Unable to open program", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = link.Url, UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                StatusTextBlock.Text = $"Unable to open program: {ex.Message}";
+            }
+            return;
+        }
 
         if (link.Id == "xivlauncher" && link.UrlMode == "Default")
         {
@@ -728,8 +782,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Existing game processes are only closed when they were previously
-        // launched and recorded by this Enhancer under this exact account ID.
+        // Existing sessions are owned by this Enhancer and tied to this account ID.
         var existingSessions = _sessionTracker.GetActiveSessions(account.Id);
         if (existingSessions.Count > 0)
         {
@@ -744,6 +797,7 @@ public partial class MainWindow : Window
                 return;
             }
 
+            var relaunchAfterClose = existingSessions.Any(session => session.LaunchMode != launchMode);
             ResetRestartConfirmation();
 
             StatusTextBlock.Text = $"Closing {account.UserName}'s previously launched FFXIV processes...";
@@ -761,9 +815,17 @@ public partial class MainWindow : Window
             }
 
             var closedPids = closed.Count == 0
-                ? "Confirmed that previous processes have exited"
+                ? "-"
                 : string.Join(", ", closed.Select(x => x.GameProcessId));
-            StatusTextBlock.Text = $"Closed previous game processes ({closedPids}), preparing to relaunch using \"{launchMode.ToDisplayName()}\"...";
+            if (!relaunchAfterClose)
+            {
+                StatusTextBlock.Text = LocalizationService.FormatClosedSessionStatus(closedPids, _settings.Language);
+                RefreshAccountSessionStatuses();
+                return;
+            }
+
+            var translatedMode = LocalizationService.Translate(launchMode.ToDisplayName(), _settings.Language);
+            StatusTextBlock.Text = LocalizationService.FormatRelaunchStatus(closedPids, translatedMode, _settings.Language);
             RefreshAccountSessionStatuses();
         }
         else
@@ -1024,6 +1086,7 @@ public partial class MainWindow : Window
 
             if (tracked.Count > 0)
             {
+                var autoStartFailures = LaunchProgramsWithGameStart(account);
                 var pids = string.Join(", ", tracked.Select(x => x.GameProcessId));
 
                 if (!string.IsNullOrWhiteSpace(dalamudProfileId) &&
@@ -1080,6 +1143,9 @@ public partial class MainWindow : Window
                     StatusTextBlock.Text =
                         "Tracked " + account.UserName + "'s FFXIV game process (PIDs: " + pids +
                         "; Plugin profile: " + profileLabel + "; Mode: " + launchMode.ToDisplayName() + ".";
+                    if (autoStartFailures.Count > 0)
+                        StatusTextBlock.Text = string.Join(Environment.NewLine, autoStartFailures.Select(name =>
+                            LocalizationService.FormatProgramLaunchFailure(name, _settings.Language)));
                 }
             }
             else if (_selectedAccount?.Id == account.Id)
@@ -1112,19 +1178,16 @@ public partial class MainWindow : Window
     {
         _pendingRestartAccountId = account.Id;
         _pendingRestartMode = launchMode;
+        _pendingRestartShouldRelaunch = sessions.Any(session => session.LaunchMode != launchMode);
         _restartConfirmExpiresUtc = DateTime.UtcNow.AddSeconds(8);
         _restartConfirmTimer.Start();
 
-        LoginSelectedAccountButton.Content = "Force Close & Relaunch (8 sec)";
         LoginSelectedAccountButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8B, 0x45, 0x55));
         LoginSelectedAccountButton.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC0, 0x6A, 0x7A));
-        var details = string.Join(", ", sessions.Select(x =>
-            $"PID {x.GameProcessId} / {x.LaunchMode.ToDisplayName()}"));
-
-        RestartPromptTextBlock.Text =
-            $"⚠ FFXIV launched by this account was detected: {details}. To force-close these game processes and relaunch using \"{launchMode.ToDisplayName()}\", press this button again within 8 seconds. Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected.";
         RestartPromptTextBlock.Visibility = Visibility.Visible;
-        StatusTextBlock.Text = "Press the launch button again to close this account's existing game processes.";
+        StatusTextBlock.Text = LocalizationService.Translate(
+            "Press the launch button again to close this account's existing game processes.", _settings.Language);
+        UpdateRestartConfirmationCountdown(this, EventArgs.Empty);
     }
 
     private void UpdateRestartConfirmationCountdown(object? sender, EventArgs e)
@@ -1136,19 +1199,41 @@ public partial class MainWindow : Window
             return;
         }
 
-        LoginSelectedAccountButton.Content = $"Force Close & Relaunch ({remaining} sec)";
+        IReadOnlyList<TrackedGameSession> sessions = _pendingRestartAccountId is null
+            ? Array.Empty<TrackedGameSession>()
+            : _sessionTracker.GetActiveSessions(_pendingRestartAccountId);
+        if (sessions.Count == 0)
+        {
+            ResetRestartConfirmation();
+            return;
+        }
+
+        var language = _settings.Language;
+        var details = string.Join(
+            language is LocalizationService.Japanese or LocalizationService.TraditionalChinese ? "、" : ", ",
+            sessions.Select(session =>
+                $"PID {session.GameProcessId} / {LocalizationService.Translate(session.LaunchMode.ToDisplayName(), language)}"));
+        var mode = LocalizationService.Translate(_pendingRestartMode.ToDisplayName(), language);
+        LoginSelectedAccountButton.Content = LocalizationService.FormatRestartButton(
+            remaining, _pendingRestartShouldRelaunch, language);
+        RestartPromptTextBlock.Text = LocalizationService.FormatRestartPrompt(
+            details, mode, _pendingRestartShouldRelaunch, language);
+        RestartPromptTextBlock.Visibility = Visibility.Visible;
     }
 
     private void ResetRestartConfirmation()
     {
         _restartConfirmTimer.Stop();
         _pendingRestartAccountId = null;
+        _pendingRestartShouldRelaunch = false;
         _restartConfirmExpiresUtc = DateTime.MinValue;
         LoginSelectedAccountButton.Content = "Launch Game";
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
         RestartPromptTextBlock.Text = string.Empty;
         RestartPromptTextBlock.Visibility = Visibility.Collapsed;
+        if (IsLoaded)
+            LocalizationService.Apply(this, _settings.Language);
     }
 
     private void RefreshAccountSessionStatuses()
@@ -1272,14 +1357,199 @@ public partial class MainWindow : Window
             return;
 
         ResetRestartConfirmation();
-        _selectedAccount = AccountsListBox.SelectedItem as XivLauncherAccount;
-        if (_selectedAccount is null)
+        var selected = AccountsListBox.SelectedItem as XivLauncherAccount;
+        if (selected is null)
         {
             ClearSelectedAccount();
             return;
         }
 
-        UpdateSelectedAccountPanel();
+        if (_selectedAccount is null)
+        {
+            _selectedAccount = selected;
+            UpdateSelectedAccountPanel();
+            ShowAccountDetailsPanel();
+            return;
+        }
+
+        if (string.Equals(_selectedAccount.Id, selected.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            _accountDetailsTransitionVersion++;
+            AccountDetailsPanel.BeginAnimation(UIElement.OpacityProperty, null);
+            AccountDetailsPanel.Opacity = 1;
+            AccountDetailsTranslation.BeginAnimation(TranslateTransform.XProperty, null);
+            AccountDetailsTranslation.X = 0;
+            _selectedAccount = selected;
+            UpdateSelectedAccountPanel();
+            return;
+        }
+
+        SwitchAccountDetailsPanel(selected);
+    }
+
+    private TranslateTransform AccountDetailsTranslation =>
+        (TranslateTransform)AccountDetailsPanel.RenderTransform;
+
+    private void AccountsLayoutGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (AccountDetailsPanel.Visibility == Visibility.Visible)
+            AccountDetailsPanel.MaxWidth = Math.Max(0, e.NewSize.Width * 0.56);
+    }
+
+    private void ShowAccountDetailsPanel()
+    {
+        var transition = ++_accountDetailsTransitionVersion;
+        var panel = AccountDetailsPanel;
+        var translation = AccountDetailsTranslation;
+
+        panel.BeginAnimation(FrameworkElement.WidthProperty, null);
+        panel.BeginAnimation(UIElement.OpacityProperty, null);
+        translation.BeginAnimation(TranslateTransform.XProperty, null);
+        panel.Visibility = Visibility.Visible;
+        panel.Width = 0;
+        panel.MaxWidth = Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
+        panel.Opacity = 0;
+        translation.X = 26;
+
+        var duration = new Duration(TimeSpan.FromMilliseconds(240));
+        var widthAnimation = new DoubleAnimation(0, panel.MaxWidth, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        widthAnimation.Completed += (_, _) =>
+        {
+            if (transition != _accountDetailsTransitionVersion)
+                return;
+
+            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
+            panel.Width = double.NaN;
+        };
+        panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
+        panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(26, 0, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+    }
+
+    private void HideAccountDetailsPanel()
+    {
+        var transition = ++_accountDetailsTransitionVersion;
+        var panel = AccountDetailsPanel;
+        if (panel.Visibility == Visibility.Collapsed)
+            return;
+
+        var startWidth = panel.ActualWidth;
+        var startOpacity = panel.Opacity;
+        var translation = AccountDetailsTranslation;
+        var startX = translation.X;
+        panel.BeginAnimation(FrameworkElement.WidthProperty, null);
+        panel.BeginAnimation(UIElement.OpacityProperty, null);
+        translation.BeginAnimation(TranslateTransform.XProperty, null);
+
+        if (startWidth <= 1)
+        {
+            panel.Width = double.NaN;
+            panel.MaxWidth = 0;
+            panel.Opacity = 0;
+            translation.X = 26;
+            panel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        panel.Width = startWidth;
+        var duration = new Duration(TimeSpan.FromMilliseconds(180));
+        var widthAnimation = new DoubleAnimation(startWidth, 0, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        widthAnimation.Completed += (_, _) =>
+        {
+            if (transition != _accountDetailsTransitionVersion)
+                return;
+
+            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
+            panel.BeginAnimation(UIElement.OpacityProperty, null);
+            translation.BeginAnimation(TranslateTransform.XProperty, null);
+            panel.Width = double.NaN;
+            panel.MaxWidth = 0;
+            panel.Opacity = 0;
+            translation.X = 26;
+            panel.Visibility = Visibility.Collapsed;
+        };
+        panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
+        panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(startOpacity, 0, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        });
+        translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(startX, 26, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        });
+    }
+
+    private void SwitchAccountDetailsPanel(XivLauncherAccount account)
+    {
+        var transition = ++_accountDetailsTransitionVersion;
+        var panel = AccountDetailsPanel;
+        if (panel.Visibility != Visibility.Visible)
+        {
+            _selectedAccount = account;
+            UpdateSelectedAccountPanel();
+            ShowAccountDetailsPanel();
+            return;
+        }
+
+        var translation = AccountDetailsTranslation;
+        var startOpacity = panel.Opacity;
+        var startX = translation.X;
+        panel.BeginAnimation(UIElement.OpacityProperty, null);
+        translation.BeginAnimation(TranslateTransform.XProperty, null);
+        var duration = new Duration(TimeSpan.FromMilliseconds(130));
+        var fadeOut = new DoubleAnimation(startOpacity, 0, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            if (transition != _accountDetailsTransitionVersion)
+                return;
+
+            panel.BeginAnimation(UIElement.OpacityProperty, null);
+            translation.BeginAnimation(TranslateTransform.XProperty, null);
+            panel.Opacity = 0;
+            translation.X = 24;
+            _selectedAccount = account;
+            UpdateSelectedAccountPanel();
+
+            var slideDuration = new Duration(TimeSpan.FromMilliseconds(170));
+            var fadeIn = new DoubleAnimation(0, 1, slideDuration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                if (transition != _accountDetailsTransitionVersion)
+                    return;
+                panel.BeginAnimation(UIElement.OpacityProperty, null);
+                translation.BeginAnimation(TranslateTransform.XProperty, null);
+                panel.Opacity = 1;
+                translation.X = 0;
+            };
+            panel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(24, 0, slideDuration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        };
+        panel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(startX, -18, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        });
     }
 
     private void UpdateSelectedAccountPanel()
@@ -1487,6 +1757,7 @@ public partial class MainWindow : Window
     private void ClearSelectedAccount()
     {
         _selectedAccount = null;
+        HideAccountDetailsPanel();
         SelectedAccountTextBlock.Text = "Select an account on the left";
         GameSessionTextBlock.Text = "No account selected.";
         OtpCodeTextBlock.Text = "------";

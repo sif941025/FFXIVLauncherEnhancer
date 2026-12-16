@@ -149,7 +149,29 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "今すぐ更新するか、このバージョンをスキップできます。「今後通知しない」を選んでも、設定 → 更新から手動で確認できます。"),
         ("Never Remind", "今後通知しない"),
         ("Skip This Version", "このバージョンをスキップ"),
-        ("Update Now", "今すぐ更新")
+        ("Update Now", "今すぐ更新"),
+        ("General", "一般"),
+        ("Interface", "インターフェース"),
+        ("Updates & Beta", "更新とベータ"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "Ctrl + Shiftを押すとショートカットの削除が有効になります。"),
+        ("Shortcut Color", "ショートカットの色"),
+        ("Local Program", "ローカルプログラム"),
+        ("Browse Program...", "プログラムを参照..."),
+        ("Start with game", "ゲームと一緒に起動"),
+        ("Enter a valid hex color, such as #7256D8.", "#7256D8のような有効な16進数カラーコードを入力してください。"),
+        ("Invalid Shortcut Color", "ショートカットの色が無効です"),
+        ("Web shortcuts use http:// or https://. Local programs can be opened here or started with the game.", "ウェブショートカットには http:// または https:// を使用してください。ローカルプログラムはここから開くか、ゲームと一緒に起動できます。"),
+        ("Press the launch button again to close this account's existing game processes.", "このアカウントの既存ゲームプロセスを終了するには、起動ボタンをもう一度押してください。"),
+        ("Choose an existing local program and enter a shortcut name.", "既存のローカルプログラムを選び、ショートカット名を入力してください。"),
+        ("Unable to Add Shortcut", "ショートカットを追加できません"),
+        ("This local program has already been added.", "このローカルプログラムはすでに追加されています。"),
+        ("Enter a shortcut name.", "ショートカット名を入力してください。"),
+        ("Enter a valid http:// or https:// URL.", "有効な http:// または https:// のURLを入力してください。"),
+        ("Invalid Website Shortcut", "ウェブショートカットが無効です"),
+        ("Select an existing local program path.", "既存のローカルプログラムを選択してください。"),
+        ("Invalid Local Program", "ローカルプログラムが無効です"),
+        ("A shortcut name must be 1–36 characters.", "ショートカット名は1～36文字で入力してください。"),
+        ("Invalid Shortcut", "ショートカットが無効です")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -278,7 +300,29 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "Aktualisiere jetzt oder überspringe diese Version. Mit „Nie erinnern“ kannst du weiterhin unter Einstellungen → Updates manuell suchen."),
         ("Never Remind", "Nie erinnern"),
         ("Skip This Version", "Diese Version überspringen"),
-        ("Update Now", "Jetzt aktualisieren")
+        ("Update Now", "Jetzt aktualisieren"),
+        ("General", "Allgemein"),
+        ("Interface", "Oberfläche"),
+        ("Updates & Beta", "Updates und Beta"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "Halte Ctrl + Umschalt gedrückt, um Verknüpfungen löschen zu können."),
+        ("Shortcut Color", "Farbe der Verknüpfung"),
+        ("Local Program", "Lokales Programm"),
+        ("Browse Program...", "Programm auswählen..."),
+        ("Start with game", "Mit dem Spiel starten"),
+        ("Enter a valid hex color, such as #7256D8.", "Gib einen gültigen Hex-Farbcode ein, zum Beispiel #7256D8."),
+        ("Invalid Shortcut Color", "Ungültige Verknüpfungsfarbe"),
+        ("Web shortcuts use http:// or https://. Local programs can be opened here or started with the game.", "Web-Verknüpfungen müssen http:// oder https:// verwenden. Lokale Programme können hier geöffnet oder mit dem Spiel gestartet werden."),
+        ("Press the launch button again to close this account's existing game processes.", "Drücke die Startschaltfläche erneut, um die laufenden Spielprozesse dieses Kontos zu beenden."),
+        ("Choose an existing local program and enter a shortcut name.", "Wähle ein vorhandenes lokales Programm aus und gib einen Namen für die Verknüpfung ein."),
+        ("Unable to Add Shortcut", "Verknüpfung kann nicht hinzugefügt werden"),
+        ("This local program has already been added.", "Dieses lokale Programm wurde bereits hinzugefügt."),
+        ("Enter a shortcut name.", "Gib einen Namen für die Verknüpfung ein."),
+        ("Enter a valid http:// or https:// URL.", "Gib eine gültige http://- oder https://-URL ein."),
+        ("Invalid Website Shortcut", "Ungültige Web-Verknüpfung"),
+        ("Select an existing local program path.", "Wähle einen vorhandenen Pfad zu einem lokalen Programm aus."),
+        ("Invalid Local Program", "Ungültiges lokales Programm"),
+        ("A shortcut name must be 1–36 characters.", "Der Name der Verknüpfung muss 1 bis 36 Zeichen lang sein."),
+        ("Invalid Shortcut", "Ungültige Verknüpfung")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -407,7 +451,29 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "Mettez à jour maintenant ou ignorez cette version. Même avec « Ne plus rappeler », vous pouvez vérifier les mises à jour dans Paramètres → Mises à jour."),
         ("Never Remind", "Ne plus rappeler"),
         ("Skip This Version", "Ignorer cette version"),
-        ("Update Now", "Mettre à jour")
+        ("Update Now", "Mettre à jour"),
+        ("General", "Général"),
+        ("Interface", "Interface"),
+        ("Updates & Beta", "Mises à jour et bêta"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "Maintenez Ctrl + Maj enfoncés pour déverrouiller la suppression des raccourcis."),
+        ("Shortcut Color", "Couleur du raccourci"),
+        ("Local Program", "Programme local"),
+        ("Browse Program...", "Parcourir les programmes..."),
+        ("Start with game", "Lancer avec le jeu"),
+        ("Enter a valid hex color, such as #7256D8.", "Saisissez un code hexadécimal valide, par exemple #7256D8."),
+        ("Invalid Shortcut Color", "Couleur de raccourci non valide"),
+        ("Web shortcuts use http:// or https://. Local programs can be opened here or started with the game.", "Les raccourcis Web doivent utiliser http:// ou https://. Vous pouvez ouvrir un programme local ici ou le lancer avec le jeu."),
+        ("Press the launch button again to close this account's existing game processes.", "Appuyez de nouveau sur le bouton de lancement pour fermer les processus de jeu déjà ouverts avec ce compte."),
+        ("Choose an existing local program and enter a shortcut name.", "Choisissez un programme local existant et saisissez un nom de raccourci."),
+        ("Unable to Add Shortcut", "Impossible d’ajouter le raccourci"),
+        ("This local program has already been added.", "Ce programme local a déjà été ajouté."),
+        ("Enter a shortcut name.", "Saisissez un nom de raccourci."),
+        ("Enter a valid http:// or https:// URL.", "Saisissez une URL http:// ou https:// valide."),
+        ("Invalid Website Shortcut", "Raccourci Web non valide"),
+        ("Select an existing local program path.", "Sélectionnez un chemin vers un programme local existant."),
+        ("Invalid Local Program", "Programme local non valide"),
+        ("A shortcut name must be 1–36 characters.", "Le nom du raccourci doit comporter de 1 à 36 caractères."),
+        ("Invalid Shortcut", "Raccourci non valide")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -536,7 +602,29 @@ public static class LocalizationService
         ("Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates.", "您可以立即更新或略過此版本。若選擇「不再提醒」，仍可在「設定 → 更新」手動檢查。"),
         ("Never Remind", "不再提醒"),
         ("Skip This Version", "略過此版本"),
-        ("Update Now", "立即更新")
+        ("Update Now", "立即更新"),
+        ("General", "一般"),
+        ("Interface", "介面"),
+        ("Updates & Beta", "更新與測試版"),
+        ("Hold Ctrl + Shift to unlock shortcut deletion.", "按住 Ctrl + Shift 解鎖捷徑刪除。"),
+        ("Shortcut Color", "捷徑顏色"),
+        ("Local Program", "本機程式"),
+        ("Browse Program...", "瀏覽程式..."),
+        ("Start with game", "隨遊戲啟動"),
+        ("Enter a valid hex color, such as #7256D8.", "請輸入有效的十六進位色碼，例如 #7256D8。"),
+        ("Invalid Shortcut Color", "捷徑顏色無效"),
+        ("Web shortcuts use http:// or https://. Local programs can be opened here or started with the game.", "網站捷徑請使用 http:// 或 https://。本機程式可從這裡開啟，也可設定為隨遊戲啟動。"),
+        ("Press the launch button again to close this account's existing game processes.", "再次按下啟動按鈕即可關閉此帳號已開啟的遊戲程序。"),
+        ("Choose an existing local program and enter a shortcut name.", "請選擇現有的本機程式並輸入捷徑名稱。"),
+        ("Unable to Add Shortcut", "無法新增捷徑"),
+        ("This local program has already been added.", "此本機程式已新增。"),
+        ("Enter a shortcut name.", "請輸入捷徑名稱。"),
+        ("Enter a valid http:// or https:// URL.", "請輸入有效的 http:// 或 https:// 網址。"),
+        ("Invalid Website Shortcut", "網站捷徑無效"),
+        ("Select an existing local program path.", "請選擇現有的本機程式路徑。"),
+        ("Invalid Local Program", "本機程式無效"),
+        ("A shortcut name must be 1–36 characters.", "捷徑名稱需為 1 至 36 個字元。"),
+        ("Invalid Shortcut", "捷徑無效")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
@@ -590,6 +678,85 @@ public static class LocalizationService
             return FormatVersionSummary(code, match.Groups[1].Value, match.Groups[2].Value);
 
         return GetMap(code).TryGetValue(value, out var translated) ? translated : value;
+    }
+
+    public static string FormatRestartButton(int seconds, bool relaunch, string? language)
+    {
+        var code = Normalize(language);
+        var template = code switch
+        {
+            Japanese => relaunch ? "強制終了して再起動（{0}秒）" : "強制終了（{0}秒）",
+            German => relaunch ? "Beenden und neu starten ({0} Sek.)" : "Beenden ({0} Sek.)",
+            French => relaunch ? "Forcer la fermeture et relancer ({0} s)" : "Forcer la fermeture ({0} s)",
+            TraditionalChinese => relaunch ? "強制關閉並重新啟動（{0} 秒）" : "強制關閉（{0} 秒）",
+            _ => relaunch ? "Force Close & Relaunch ({0} sec)" : "Force Close ({0} sec)"
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, seconds);
+    }
+
+    public static string FormatRestartPrompt(string details, string launchMode, bool relaunch, string? language)
+    {
+        var code = Normalize(language);
+        var template = code switch
+        {
+            Japanese => relaunch
+                ? "⚠ このアカウントで起動したFFXIVを検出しました：{0}。8秒以内にこのボタンをもう一度押すと、これらのゲームプロセスを強制終了して「{1}」モードで再起動します。強制終了すると未保存の進行状況が失われる場合があります。他のアカウントで起動したゲームには影響しません。"
+                : "⚠ このアカウントで起動したFFXIVを検出しました：{0}。8秒以内にこのボタンをもう一度押すと、これらのゲームプロセスを強制終了します。強制終了すると未保存の進行状況が失われる場合があります。他のアカウントで起動したゲームには影響しません。",
+            German => relaunch
+                ? "⚠ Von diesem Konto gestartete FFXIV-Prozesse wurden gefunden: {0}. Drücke diese Schaltfläche innerhalb von 8 Sekunden erneut, um die Prozesse zu beenden und im Modus „{1}“ neu zu starten. Ungespeicherter Fortschritt kann dabei verloren gehen. Spiele anderer Konten bleiben unberührt."
+                : "⚠ Von diesem Konto gestartete FFXIV-Prozesse wurden gefunden: {0}. Drücke diese Schaltfläche innerhalb von 8 Sekunden erneut, um die Prozesse zu beenden. Ungespeicherter Fortschritt kann dabei verloren gehen. Spiele anderer Konten bleiben unberührt.",
+            French => relaunch
+                ? "⚠ Des processus FFXIV lancés par ce compte ont été détectés : {0}. Appuyez de nouveau sur ce bouton dans les 8 secondes pour les fermer et relancer le jeu avec le mode « {1} ». La fermeture forcée peut faire perdre la progression non enregistrée. Les jeux lancés par d’autres comptes ne seront pas affectés."
+                : "⚠ Des processus FFXIV lancés par ce compte ont été détectés : {0}. Appuyez de nouveau sur ce bouton dans les 8 secondes pour les fermer. La fermeture forcée peut faire perdre la progression non enregistrée. Les jeux lancés par d’autres comptes ne seront pas affectés.",
+            TraditionalChinese => relaunch
+                ? "⚠ 偵測到此帳號啟動的 FFXIV：{0}。請在 8 秒內再次按下此按鈕，強制關閉遊戲程序並以「{1}」模式重新啟動。強制關閉可能會造成尚未儲存的進度遺失；其他帳號啟動的遊戲不受影響。"
+                : "⚠ 偵測到此帳號啟動的 FFXIV：{0}。請在 8 秒內再次按下此按鈕，強制關閉這些遊戲程序。強制關閉可能會造成尚未儲存的進度遺失；其他帳號啟動的遊戲不受影響。",
+            _ => relaunch
+                ? "⚠ FFXIV launched by this account was detected: {0}. Press this button again within 8 seconds to force-close these game processes and relaunch using \"{1}\". Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected."
+                : "⚠ FFXIV launched by this account was detected: {0}. Press this button again within 8 seconds to force-close these game processes. Force-closing may cause unsaved progress to be lost. Games launched by other accounts will not be affected."
+        };
+        return relaunch
+            ? string.Format(System.Globalization.CultureInfo.InvariantCulture, template, details, launchMode)
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, template, details);
+    }
+
+    public static string FormatRelaunchStatus(string processList, string launchMode, string? language)
+    {
+        var template = Normalize(language) switch
+        {
+            Japanese => "以前のゲームプロセスを終了しました（{0}）。「{1}」モードで再起動します。",
+            German => "Vorherige Spielprozesse wurden beendet ({0}). Das Spiel wird im Modus „{1}“ neu gestartet.",
+            French => "Les processus de jeu précédents ont été fermés ({0}). Le jeu va redémarrer avec le mode « {1} ».",
+            TraditionalChinese => "已關閉先前的遊戲程序（{0}），正在以「{1}」模式重新啟動。",
+            _ => "Closed previous game processes ({0}). Preparing to relaunch with \"{1}\"."
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, processList, launchMode);
+    }
+
+    public static string FormatProgramLaunchFailure(string shortcutName, string? language)
+    {
+        var template = Normalize(language) switch
+        {
+            Japanese => "ゲーム起動時プログラム「{0}」を開けませんでした。",
+            German => "Das Programm „{0}“ konnte beim Spielstart nicht geöffnet werden.",
+            French => "Le programme « {0} » n’a pas pu être ouvert au démarrage du jeu.",
+            TraditionalChinese => "無法在遊戲啟動時開啟程式「{0}」。",
+            _ => "Could not open the game-start program \"{0}\"."
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, shortcutName);
+    }
+
+    public static string FormatClosedSessionStatus(string processList, string? language)
+    {
+        var template = Normalize(language) switch
+        {
+            Japanese => "以前のゲームプロセスを終了しました（{0}）。起動モードが同じため、ゲームは再起動していません。",
+            German => "Vorherige Spielprozesse wurden beendet ({0}). Der Spielmodus ist unverändert, daher wurde das Spiel nicht neu gestartet.",
+            French => "Les processus de jeu précédents ont été fermés ({0}). Le mode étant identique, le jeu n’a pas été relancé.",
+            TraditionalChinese => "已關閉先前的遊戲程序（{0}）。由於啟動模式相同，遊戲並未重新啟動。",
+            _ => "Closed previous game processes ({0}). The launch mode is unchanged, so the game was not restarted."
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, processList);
     }
 
     private static string FormatBackupSummary(string language, string version, string date, string files)
@@ -659,6 +826,8 @@ public static class LocalizationService
 
         if (element is Window)
             ApplyText(element, Window.TitleProperty, language);
+        if (element is TabItem)
+            ApplyText(element, HeaderedContentControl.HeaderProperty, language);
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
         if (element is Button)
