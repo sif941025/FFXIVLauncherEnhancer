@@ -173,7 +173,19 @@ public static class LocalizationService
         ("A shortcut name must be 1–36 characters.", "ショートカット名は1～36文字で入力してください。"),
         ("Invalid Shortcut", "ショートカットが無効です"),
         ("＋ Add XIVLauncher Account", "＋ XIVLauncher アカウントを追加"),
-        ("Hold Ctrl + Shift to arm deletion.", "Ctrl + Shiftを押して削除を有効にします。")
+        ("Hold Ctrl + Shift to arm deletion.", "Ctrl + Shiftを押して削除を有効にします。"),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "XIVLauncherを開いています。そこでサインインして新しいアカウントを保存すると、Enhancerが自動検出します。"),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "新しいアカウントが検出されませんでした。XIVLauncherでサインインを完了してアカウントを保存し、もう一度同期してください。"),
+        ("No New Account Detected", "新しいアカウントが見つかりません"),
+        ("Unable to Add XIVLauncher Account", "XIVLauncherアカウントを追加できません"),
+        ("This local program could not be found. Check its path in Settings.", "ローカルプログラムが見つかりません。設定でパスを確認してください。"),
+        ("Unable to open program", "プログラムを開けません"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "このショートカットのURLが無効です。設定でURLを確認してください。"),
+        ("Unable to open website", "ウェブサイトを開けません"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "誤削除を防ぐため、Ctrl + Shiftを押しながら削除をクリックしてください。"),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "削除をキャンセルしました。削除が実行されるまでCtrl + Shiftを押し続けてください。"),
+        ("Confirm OTP Secret Deletion", "OTPシークレットの削除を確認"),
+        ("Continue?", "続行しますか？")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -326,7 +338,19 @@ public static class LocalizationService
         ("A shortcut name must be 1–36 characters.", "Der Name der Verknüpfung muss 1 bis 36 Zeichen lang sein."),
         ("Invalid Shortcut", "Ungültige Verknüpfung"),
         ("＋ Add XIVLauncher Account", "＋ XIVLauncher-Konto hinzufügen"),
-        ("Hold Ctrl + Shift to arm deletion.", "Zum Aktivieren des Löschens Ctrl + Shift gedrückt halten.")
+        ("Hold Ctrl + Shift to arm deletion.", "Zum Aktivieren des Löschens Ctrl + Shift gedrückt halten."),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "XIVLauncher wird geöffnet. Melde dich dort an und speichere das neue Konto. Enhancer erkennt es automatisch."),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "Es wurde kein neues Konto erkannt. Schließe die Anmeldung in XIVLauncher ab, speichere das Konto und versuche erneut zu synchronisieren."),
+        ("No New Account Detected", "Kein neues Konto erkannt"),
+        ("Unable to Add XIVLauncher Account", "XIVLauncher-Konto kann nicht hinzugefügt werden"),
+        ("This local program could not be found. Check its path in Settings.", "Dieses lokale Programm wurde nicht gefunden. Überprüfe den Pfad in den Einstellungen."),
+        ("Unable to open program", "Programm kann nicht geöffnet werden"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "Diese Verknüpfung hat eine ungültige URL. Überprüfe die URL in den Einstellungen."),
+        ("Unable to open website", "Website kann nicht geöffnet werden"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "Halte beim Klicken auf Löschen Ctrl + Shift gedrückt, um versehentliches Löschen zu verhindern."),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "Löschen abgebrochen. Halte Ctrl + Shift gedrückt, bis der Löschvorgang ausgeführt wird."),
+        ("Confirm OTP Secret Deletion", "Löschen des OTP-Schlüssels bestätigen"),
+        ("Continue?", "Fortfahren?")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -479,7 +503,19 @@ public static class LocalizationService
         ("A shortcut name must be 1–36 characters.", "Le nom du raccourci doit comporter de 1 à 36 caractères."),
         ("Invalid Shortcut", "Raccourci non valide"),
         ("＋ Add XIVLauncher Account", "＋ Ajouter un compte XIVLauncher"),
-        ("Hold Ctrl + Shift to arm deletion.", "Maintenez Ctrl + Shift pour activer la suppression.")
+        ("Hold Ctrl + Shift to arm deletion.", "Maintenez Ctrl + Shift pour activer la suppression."),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "Ouverture de XIVLauncher. Connectez-vous et enregistrez le nouveau compte dans le lanceur ; Enhancer le détectera automatiquement."),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "Aucun nouveau compte détecté. Terminez la connexion et enregistrez le compte dans XIVLauncher, puis relancez la synchronisation."),
+        ("No New Account Detected", "Aucun nouveau compte détecté"),
+        ("Unable to Add XIVLauncher Account", "Impossible d’ajouter le compte XIVLauncher"),
+        ("This local program could not be found. Check its path in Settings.", "Ce programme local est introuvable. Vérifiez son chemin dans les paramètres."),
+        ("Unable to open program", "Impossible d’ouvrir le programme"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "L’URL de ce raccourci est invalide. Vérifiez-la dans les paramètres."),
+        ("Unable to open website", "Impossible d’ouvrir le site Web"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "Pour éviter toute suppression accidentelle, maintenez Ctrl + Shift en cliquant sur Supprimer."),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "Suppression annulée. Maintenez Ctrl + Shift jusqu’à l’exécution de la suppression."),
+        ("Confirm OTP Secret Deletion", "Confirmer la suppression du secret OTP"),
+        ("Continue?", "Continuer ?")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -632,7 +668,19 @@ public static class LocalizationService
         ("A shortcut name must be 1–36 characters.", "捷徑名稱需為 1 至 36 個字元。"),
         ("Invalid Shortcut", "捷徑無效"),
         ("＋ Add XIVLauncher Account", "＋ 新增 XIVLauncher 帳號"),
-        ("Hold Ctrl + Shift to arm deletion.", "按住 Ctrl + Shift 以啟用刪除。")
+        ("Hold Ctrl + Shift to arm deletion.", "按住 Ctrl + Shift 以啟用刪除。"),
+        ("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", "正在開啟 XIVLauncher。請在啟動器中登入並儲存新帳號，Enhancer 會自動偵測。"),
+        ("No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.", "沒有偵測到新帳號。請在 XIVLauncher 完成登入並儲存帳號，再重新同步。"),
+        ("No New Account Detected", "未偵測到新帳號"),
+        ("Unable to Add XIVLauncher Account", "無法新增 XIVLauncher 帳號"),
+        ("This local program could not be found. Check its path in Settings.", "找不到這個本機程式，請至設定檢查程式路徑。"),
+        ("Unable to open program", "無法開啟程式"),
+        ("This shortcut has an invalid URL. Check the URL in Settings.", "此捷徑的網址無效，請至設定檢查網址。"),
+        ("Unable to open website", "無法開啟網站"),
+        ("To prevent accidental deletion, hold Ctrl + Shift while clicking Delete.", "為避免誤刪，請按住 Ctrl + Shift 再點擊刪除。"),
+        ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "已取消刪除。請持續按住 Ctrl + Shift，直到刪除程序執行。"),
+        ("Confirm OTP Secret Deletion", "確認刪除 OTP 密鑰"),
+        ("Continue?", "是否繼續？")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
