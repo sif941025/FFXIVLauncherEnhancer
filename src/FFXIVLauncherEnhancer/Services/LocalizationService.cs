@@ -220,6 +220,14 @@ public static class LocalizationService
         ("FFLogs", "FFLogs（戦闘ログ解析）"),
         ("https://... or local program path", "https://... またはローカルプログラムのパス"),
         ("Shortcut URL or local program path", "ショートカットURLまたはローカルプログラムのパス")
+,
+        ("Checking for the latest Beta...", "最新のベータ版を確認しています..."),
+        ("Beta is up to date ({0}).", "ベータ版は最新です（{0}）。"),
+        ("Current Beta {0} is up to date.", "現在のベータ版 {0} は最新です。"),
+        ("Beta update failed: {0}", "ベータ版の更新に失敗しました：{0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "ベータ版の更新に失敗しました。現在のバージョンは変更されていません。\n\n{0}"),
+        ("Beta Update", "ベータ版の更新"),
+        ("Beta Update Failed", "ベータ版の更新に失敗")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -419,6 +427,14 @@ public static class LocalizationService
         ("FFLogs", "FFLogs (Kampflog-Analyse)"),
         ("https://... or local program path", "https://... oder Pfad zum lokalen Programm"),
         ("Shortcut URL or local program path", "Shortcut-URL oder Pfad zum lokalen Programm")
+,
+        ("Checking for the latest Beta...", "Suche nach der neuesten Beta-Version..."),
+        ("Beta is up to date ({0}).", "Die Beta-Version ist aktuell ({0})."),
+        ("Current Beta {0} is up to date.", "Die aktuelle Beta-Version {0} ist auf dem neuesten Stand."),
+        ("Beta update failed: {0}", "Beta-Update fehlgeschlagen: {0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "Das Beta-Update ist fehlgeschlagen. Deine aktuelle Version wurde nicht geändert.\n\n{0}"),
+        ("Beta Update", "Beta-Update"),
+        ("Beta Update Failed", "Beta-Update fehlgeschlagen")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -618,6 +634,14 @@ public static class LocalizationService
         ("FFLogs", "FFLogs (analyse des journaux de combat)"),
         ("https://... or local program path", "https://... ou chemin du programme local"),
         ("Shortcut URL or local program path", "URL du raccourci ou chemin du programme local")
+,
+        ("Checking for the latest Beta...", "Recherche de la dernière version bêta..."),
+        ("Beta is up to date ({0}).", "La version bêta est à jour ({0})."),
+        ("Current Beta {0} is up to date.", "La version bêta actuelle {0} est à jour."),
+        ("Beta update failed: {0}", "Échec de la mise à jour bêta : {0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "Échec de la mise à jour bêta. Votre version actuelle n’a pas été modifiée.\n\n{0}"),
+        ("Beta Update", "Mise à jour bêta"),
+        ("Beta Update Failed", "Échec de la mise à jour bêta")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -817,6 +841,14 @@ public static class LocalizationService
         ("FFLogs", "FFLogs（戰鬥紀錄分析）"),
         ("https://... or local program path", "https://... 或本機程式路徑"),
         ("Shortcut URL or local program path", "捷徑網址或本機程式路徑")
+,
+        ("Checking for the latest Beta...", "正在檢查最新測試版..."),
+        ("Beta is up to date ({0}).", "測試版已是最新版本（{0}）。"),
+        ("Current Beta {0} is up to date.", "目前 Beta 版本 {0} 已是最新版本。"),
+        ("Beta update failed: {0}", "測試版更新失敗：{0}"),
+        ("Beta update failed. Your current version has not been changed.\n\n{0}", "測試版更新失敗，目前安裝的版本未受到變更。\n\n{0}"),
+        ("Beta Update", "測試版更新"),
+        ("Beta Update Failed", "測試版更新失敗")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
