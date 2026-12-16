@@ -129,13 +129,17 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="Language" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Interface language. More languages may be added in future releases."
+                            <TextBlock Text="Choose the display language for FFXIV Launcher Enhancer."
                                        Foreground="#8994A6" FontSize="10" TextWrapping="Wrap" Margin="0,4,8,0"/>
                         </StackPanel>
                         <ComboBox x:Name="LanguageComboBox" Grid.Column="1" Height="38"
                                   Style="{StaticResource SettingsLaunchModeComboStyle}"
-                                  SelectedValuePath="Tag" VerticalAlignment="Center">
+                                  SelectedValuePath="Tag" VerticalAlignment="Center"
+                                  SelectionChanged="LanguageComboBox_SelectionChanged">
                             <ComboBoxItem Content="English" Tag="en-US"/>
+                            <ComboBoxItem Content="日本語" Tag="ja-JP"/>
+                            <ComboBoxItem Content="Deutsch" Tag="de-DE"/>
+                            <ComboBoxItem Content="Français" Tag="fr-FR"/>
                             <ComboBoxItem Content="繁體中文" Tag="zh-TW"/>
                         </ComboBox>
                     </Grid>
