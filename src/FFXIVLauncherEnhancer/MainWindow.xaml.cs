@@ -14,6 +14,7 @@ namespace FFXIVLauncherEnhancer;
 public partial class MainWindow : Window
 {
     private readonly LauncherLocator _launcherLocator = new();
+    private readonly LauncherStarter _launcherStarter = new();
     private readonly XivLauncherInstallerService _xivLauncherInstallerService = new();
     private bool _isXivLauncherInstallFlowRunning;
     private readonly LauncherLoginService _loginService = new();
@@ -46,6 +47,7 @@ public partial class MainWindow : Window
     private DateTime _restartConfirmExpiresUtc;
     private bool _pendingRestartShouldRelaunch;
     private int _accountDetailsTransitionVersion;
+    private bool _isAddingLauncherAccount;
 
     public MainWindow()
     {
@@ -112,6 +114,80 @@ public partial class MainWindow : Window
         var startupUpdate = await startupUpdateCheck;
         if (startupUpdate is not null)
             await ShowUpdatePromptAsync(this, startupUpdate);
+    }
+
+    private async void AddXivLauncherAccountButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isAddingLauncherAccount)
+            return;
+
+        if (_selectedCandidate is null || !File.Exists(_selectedCandidate.ExecutablePath))
+        {
+            await DetectLauncherAsync();
+            if (_selectedCandidate is null)
+                return;
+        }
+
+        _isAddingLauncherAccount = true;
+        AddXivLauncherAccountButton.IsEnabled = false;
+        var knownIds = new HashSet<string>(
+            _accountService.LoadAccounts().Select(account => account.Id),
+            StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            StatusTextBlock.Text = "Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.";
+            _launcherStarter.Start(_selectedCandidate!.ExecutablePath);
+
+            // XIVLauncher remains the authority for authentication, passwords and
+            // account persistence. Enhancer only waits for its account list to change.
+            var deadline = DateTime.UtcNow.AddMinutes(5);
+            while (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(1000);
+                IReadOnlyList<XivLauncherAccount> current;
+                try
+                {
+                    current = await Task.Run(() => _accountService.LoadAccounts());
+                }
+                catch (IOException)
+                {
+                    continue;
+                }
+                catch (InvalidDataException)
+                {
+                    continue;
+                }
+
+                var added = current.FirstOrDefault(account => !knownIds.Contains(account.Id));
+                if (added is null)
+                    continue;
+
+                SyncAccountsFromDisk();
+                AccountsListBox.SelectedItem = _accounts.FirstOrDefault(account =>
+                    string.Equals(account.Id, added.Id, StringComparison.OrdinalIgnoreCase));
+                StatusTextBlock.Text = $"Account {added.UserName} was added to XIVLauncher and synced with Enhancer.";
+                return;
+            }
+
+            SyncAccountsFromDisk();
+            StatusTextBlock.Text = "No new account was detected. Complete the sign-in and save the account in XIVLauncher, then try syncing again.";
+            MessageBox.Show(this,
+                "Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.",
+                "No New Account Detected", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "Unable to Add XIVLauncher Account",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _isAddingLauncherAccount = false;
+            AddXivLauncherAccountButton.IsEnabled = true;
+            UpdateOtpDeleteArmedState();
+        }
     }
 
     private async Task DetectLauncherAsync()
@@ -1387,6 +1463,27 @@ public partial class MainWindow : Window
         SwitchAccountDetailsPanel(selected);
     }
 
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e) =>
+        UpdateOtpDeleteArmedState();
+
+    private void MainWindow_PreviewKeyUp(object sender, KeyEventArgs e) =>
+        UpdateOtpDeleteArmedState();
+
+    private void UpdateOtpDeleteArmedState()
+    {
+        if (DeleteOtpButton is null)
+            return;
+
+        var armed = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+                    (ModifierKeys.Control | ModifierKeys.Shift);
+        DeleteOtpButton.Background = new SolidColorBrush(armed
+            ? Color.FromRgb(0x8B, 0x3F, 0x55)
+            : Color.FromRgb(0x3A, 0x25, 0x2E));
+        DeleteOtpButton.BorderBrush = new SolidColorBrush(armed
+            ? Color.FromRgb(0xF0, 0x8A, 0xA0)
+            : Color.FromRgb(0x88, 0x50, 0x5E));
+    }
+
     private TranslateTransform AccountDetailsTranslation =>
         (TranslateTransform)AccountDetailsPanel.RenderTransform;
 
@@ -1411,20 +1508,11 @@ public partial class MainWindow : Window
         panel.Opacity = 0;
         translation.X = 26;
 
-        var duration = new Duration(TimeSpan.FromMilliseconds(240));
-        var widthAnimation = new DoubleAnimation(0, panel.MaxWidth, duration)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        widthAnimation.Completed += (_, _) =>
-        {
-            if (transition != _accountDetailsTransitionVersion)
-                return;
-
-            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
-            panel.Width = double.NaN;
-        };
-        panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
+        // Avoid animating Width: every frame forces WPF to re-measure the
+        // ScrollViewer and its children. Lay out once, then animate only opacity
+        // and translation for a smoother first reveal.
+        panel.Width = double.NaN;
+        var duration = new Duration(TimeSpan.FromMilliseconds(190));
         panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, duration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
@@ -1442,50 +1530,30 @@ public partial class MainWindow : Window
         if (panel.Visibility == Visibility.Collapsed)
             return;
 
-        var startWidth = panel.ActualWidth;
-        var startOpacity = panel.Opacity;
         var translation = AccountDetailsTranslation;
-        var startX = translation.X;
-        panel.BeginAnimation(FrameworkElement.WidthProperty, null);
         panel.BeginAnimation(UIElement.OpacityProperty, null);
         translation.BeginAnimation(TranslateTransform.XProperty, null);
 
-        if (startWidth <= 1)
-        {
-            panel.Width = double.NaN;
-            panel.MaxWidth = 0;
-            panel.Opacity = 0;
-            translation.X = 26;
-            panel.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        panel.Width = startWidth;
-        var duration = new Duration(TimeSpan.FromMilliseconds(180));
-        var widthAnimation = new DoubleAnimation(startWidth, 0, duration)
+        var duration = new Duration(TimeSpan.FromMilliseconds(140));
+        var fadeOut = new DoubleAnimation(panel.Opacity, 0, duration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
-        widthAnimation.Completed += (_, _) =>
+        fadeOut.Completed += (_, _) =>
         {
             if (transition != _accountDetailsTransitionVersion)
                 return;
 
-            panel.BeginAnimation(FrameworkElement.WidthProperty, null);
             panel.BeginAnimation(UIElement.OpacityProperty, null);
             translation.BeginAnimation(TranslateTransform.XProperty, null);
-            panel.Width = double.NaN;
+            panel.Width = 0;
             panel.MaxWidth = 0;
             panel.Opacity = 0;
             translation.X = 26;
             panel.Visibility = Visibility.Collapsed;
         };
-        panel.BeginAnimation(FrameworkElement.WidthProperty, widthAnimation);
-        panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(startOpacity, 0, duration)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-        });
-        translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(startX, 26, duration)
+        panel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        translation.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(translation.X, 26, duration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         });
@@ -1568,7 +1636,9 @@ public partial class MainWindow : Window
         SetOtpPanelVisibility(false);
         AddOtpAccountButton.IsEnabled = true;
         DeleteOtpButton.IsEnabled = _otpSecretStore.HasSecret(_selectedAccount.Id);
+        UpdateOtpDeleteArmedState();
         RefreshOtpPreview();
+        LocalizationService.Apply(this, _settings.Language);
         UpdateGameSessionDisplay(_selectedAccount);
     }
 
@@ -1726,7 +1796,10 @@ public partial class MainWindow : Window
             $"This will permanently delete the OTP secret for {accountName}.\n\nYour XIVLauncher account and password will not be affected.\n\nContinue?",
             "Confirm OTP Secret Deletion", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
+        {
+            UpdateOtpDeleteArmedState();
             return;
+        }
 
         // Re-check after confirmation: Ctrl+Shift must still be held when
         // the deletion is actually executed.
