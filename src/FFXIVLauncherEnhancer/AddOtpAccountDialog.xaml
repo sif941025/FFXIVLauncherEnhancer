@@ -35,7 +35,7 @@
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="Cancel" Style="{StaticResource RefinedButtonStyle}" Padding="18,9" Margin="0,0,8,0" IsCancel="True"/>
             <Button Content="Save Account Info" Style="{StaticResource RefinedButtonStyle}" Padding="18,9"
-                    Background="{DynamicResource ThemeBrush_5140A5}" BorderBrush="{DynamicResource ThemeBrush_8069E8}" FontWeight="SemiBold" IsDefault="True" Click="SaveButton_Click"/>
+                    Background="{DynamicResource ThemeBrush_5140A5}" BorderBrush="{DynamicResource ThemeBrush_8069E8}" FontWeight="SemiBold" IsDefault="True" Click="SaveButton_Click" Foreground="{DynamicResource AccentForegroundBrush}"/>
         </StackPanel>
     </Grid>
 </Window>

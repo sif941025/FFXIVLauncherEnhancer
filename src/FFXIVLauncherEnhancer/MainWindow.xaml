@@ -21,6 +21,37 @@
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+        <Style x:Key="AccountListBoxItemStyle" TargetType="{x:Type ListBoxItem}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <Border x:Name="AccountItemChrome" Background="{TemplateBinding Background}" CornerRadius="8" Margin="2,2" Padding="1">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="AccountItemChrome" Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
+                                <Setter TargetName="AccountItemChrome" Property="BorderBrush" Value="{DynamicResource ThemeBrush_30394A}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="AccountItemChrome" Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
@@ -50,11 +81,11 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
                                 <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFFFFF}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFFFFF}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_687386}"/>
@@ -195,7 +226,7 @@
                     <ColumnDefinition Width="1*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,12,0">
+                <Border Grid.Column="0" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,12,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -205,7 +236,8 @@
                         <TextBlock x:Name="AccountCountTextBlock" Text="Not synced yet" Foreground="{DynamicResource ThemeBrush_9CA3AF}" FontSize="12" Margin="4,2,4,8"/>
                         <ListBox x:Name="AccountsListBox" Grid.Row="1" Background="Transparent" BorderThickness="0"
                                  Foreground="{DynamicResource ThemeBrush_F3F4F6}" SelectionChanged="AccountsListBox_SelectionChanged"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ItemContainerStyle="{StaticResource AccountListBoxItemStyle}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Border Padding="8,10" BorderBrush="{DynamicResource ThemeBrush_30394A}" BorderThickness="0,0,0,1">
@@ -224,7 +256,7 @@
                 </Border>
 
                 <Border x:Name="AccountDetailsPanel" Grid.Column="1" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}"
-                        BorderThickness="1" CornerRadius="10" Padding="14" Width="0" MaxWidth="0"
+                        BorderThickness="1" CornerRadius="12" Padding="18" Width="0" MaxWidth="0"
                         Opacity="0" Visibility="Collapsed">
                     <Border.RenderTransform>
                         <TranslateTransform X="26"/>
@@ -289,7 +321,7 @@
                                     Margin="0,0,0,8"
                                     Background="{DynamicResource ThemeBrush_5140A5}"
                                     BorderBrush="{DynamicResource ThemeBrush_8069E8}"
-                                    IsEnabled="False"/>
+                                    IsEnabled="False" Foreground="{DynamicResource AccentForegroundBrush}"/>
                             <TextBlock Text="Add or update the OTP secret for the selected XIVLauncher account. The secret is securely stored in Windows Credential Manager and does not modify XIVLauncher's login data."
                                        Foreground="{DynamicResource ThemeBrush_8994A6}"
                                        FontSize="11"
@@ -338,7 +370,7 @@
                     <Button x:Name="LoginSelectedAccountButton" Grid.Column="0" Content="Launch Game"
                             FontSize="20" FontWeight="SemiBold" Height="64" Margin="0,0,10,0"
                             Background="{DynamicResource ThemeBrush_7256D8}" BorderBrush="{DynamicResource ThemeBrush_8069E8}"
-                            Click="LoginSelectedAccountButton_Click" IsEnabled="False"/>
+                            Click="LoginSelectedAccountButton_Click" IsEnabled="False" Foreground="{DynamicResource AccentForegroundBrush}"/>
                     <ComboBox x:Name="LaunchModeComboBox" Grid.Column="1" Height="64"
                               Style="{StaticResource LaunchModeComboBoxStyle}"
                               SelectedValuePath="Tag"

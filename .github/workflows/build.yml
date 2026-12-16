@@ -145,6 +145,25 @@ jobs:
           if (-not $mainWindow.Contains('Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}"')) {
             throw "Main heading does not use a theme-aware readable foreground."
           }
+          if (-not $mainCode.Contains('Math.Clamp(AccountsLayoutGrid.ActualWidth * 0.48, 400, 540)')) {
+            throw "Account details panel is missing its responsive minimum width."
+          }
+          if (-not $mainWindow.Contains('ItemContainerStyle="{StaticResource AccountListBoxItemStyle}"')) {
+            throw "Account list theme-aware selection styling is missing."
+          }
+          foreach ($windowPath in @(
+            "src/FFXIVLauncherEnhancer/MainWindow.xaml",
+            "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml",
+            "src/FFXIVLauncherEnhancer/DalamudProfileManagementWindow.xaml",
+            "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml",
+            "src/FFXIVLauncherEnhancer/UpdateAvailableDialog.xaml",
+            "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml"
+          )) {
+            $window = Get-Content $windowPath -Raw
+            if ($window.Contains('Value="{DynamicResource ThemeBrush_FFFFFF}"')) {
+              throw "A fixed white foreground remains in $windowPath; use a theme-aware or accent foreground."
+            }
+          }
 
       - name: Verify selectable injector error dialog
         shell: pwsh

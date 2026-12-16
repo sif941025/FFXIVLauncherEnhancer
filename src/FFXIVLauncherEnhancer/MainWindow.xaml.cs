@@ -1558,10 +1558,17 @@ public partial class MainWindow : Window
     private TranslateTransform AccountDetailsTranslation =>
         (TranslateTransform)AccountDetailsPanel.RenderTransform;
 
+    private double GetAccountDetailsPanelWidth() =>
+        Math.Clamp(AccountsLayoutGrid.ActualWidth * 0.48, 400, 540);
+
     private void AccountsLayoutGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (AccountDetailsPanel.Visibility == Visibility.Visible)
-            AccountDetailsPanel.MaxWidth = Math.Max(0, e.NewSize.Width * 0.56);
+        if (AccountDetailsPanel.Visibility != Visibility.Visible)
+            return;
+
+        var panelWidth = GetAccountDetailsPanelWidth();
+        AccountDetailsPanel.Width = panelWidth;
+        AccountDetailsPanel.MaxWidth = panelWidth;
     }
 
     private void WarmUpAccountDetailsPanel()
@@ -1577,7 +1584,8 @@ public partial class MainWindow : Window
 
         panel.Visibility = Visibility.Visible;
         panel.Width = double.NaN;
-        panel.MaxWidth = Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
+        panel.Width = GetAccountDetailsPanelWidth();
+        panel.MaxWidth = panel.Width;
         panel.Opacity = 0;
         AccountDetailsTranslation.X = 0;
         AccountsLayoutGrid.UpdateLayout();
@@ -1602,7 +1610,8 @@ public partial class MainWindow : Window
         translation.BeginAnimation(TranslateTransform.XProperty, null);
         panel.Visibility = Visibility.Visible;
         panel.Width = double.NaN;
-        panel.MaxWidth = Math.Max(1, AccountsLayoutGrid.ActualWidth * 0.56);
+        panel.Width = GetAccountDetailsPanelWidth();
+        panel.MaxWidth = panel.Width;
         panel.Opacity = 0;
         translation.X = 26;
 

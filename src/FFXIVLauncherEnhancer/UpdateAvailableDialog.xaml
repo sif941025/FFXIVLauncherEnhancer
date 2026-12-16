@@ -103,7 +103,7 @@
                     Background="{DynamicResource ThemeBrush_5140A5}"
                     BorderBrush="{DynamicResource ThemeBrush_8069E8}"
                     FontWeight="SemiBold"
-                    Click="UpdateNowButton_Click"/>
+                    Click="UpdateNowButton_Click" Foreground="{DynamicResource AccentForegroundBrush}"/>
         </Grid>
     </Grid>
 </Window>
