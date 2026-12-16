@@ -58,6 +58,9 @@ failures += quickLinkFailures;
 var otpFailures = RunOtpValidationTests();
 failures += otpFailures;
 
+var otpMigrationFailures = RunOtpMigrationParserTests();
+failures += otpMigrationFailures;
+
 var backupFailures = RunAppDataBackupTests();
 failures += backupFailures;
 
@@ -321,6 +324,172 @@ static int RunOtpValidationTests()
     }
 }
 
+
+
+static int RunOtpMigrationParserTests()
+{
+    var failures = 0;
+    var keyBytes = System.Text.Encoding.ASCII.GetBytes("0123456789");
+    var migrationLink = BuildMigrationLink(
+        [BuildOtpParameters("user@example.com", "Example", keyBytes)],
+        batchSize: 1,
+        batchIndex: 0,
+        batchId: 77);
+
+    var batch = OtpMigrationParser.ParseMigrationUri(migrationLink);
+    var entry = batch.Entries.Single();
+    Check("Google Authenticator migration URI is decoded", batch.Entries.Count == 1);
+    Check("OTP secret bytes are converted to Base32",
+        entry.SecretBase32 == OtpMigrationParser.Base32Encode(keyBytes));
+    Check("SHA-1 six-digit TOTP entry is marked compatible", entry.IsSupported);
+    Check("issuer and account labels are preserved",
+        entry.Issuer == "Example" && entry.Name == "user@example.com");
+
+    var secondLink = BuildMigrationLink(
+        [BuildOtpParameters("second@example.com", "Example", keyBytes)],
+        batchSize: 1,
+        batchIndex: 0,
+        batchId: 78);
+    var independentEntries = OtpMigrationParser.CombineBatches([
+        OtpMigrationParser.ParseMigrationUri(migrationLink),
+        OtpMigrationParser.ParseMigrationUri(secondLink)
+    ]);
+    Check("multiple independent QR images can be combined", independentEntries.Count == 2);
+
+    var firstChunk = OtpMigrationParser.ParseMigrationUri(BuildMigrationLink(
+        [BuildOtpParameters("first@example.com", "Batch", keyBytes)],
+        batchSize: 2,
+        batchIndex: 0,
+        batchId: 900));
+    var secondChunk = OtpMigrationParser.ParseMigrationUri(BuildMigrationLink(
+        [BuildOtpParameters("second@example.com", "Batch", keyBytes)],
+        batchSize: 2,
+        batchIndex: 1,
+        batchId: 900));
+    var combined = OtpMigrationParser.CombineBatches([secondChunk, firstChunk]);
+    Check("multi-QR export segments are combined in batch order",
+        combined.Count == 2 && combined[0].Name == "first@example.com" && combined[1].Name == "second@example.com");
+
+    var incompleteRejected = false;
+    try { _ = OtpMigrationParser.CombineBatches([firstChunk]); }
+    catch (InvalidDataException ex) { incompleteRejected = ex.Message.Contains("incomplete", StringComparison.OrdinalIgnoreCase); }
+    Check("incomplete multi-QR exports are rejected", incompleteRejected);
+
+    var duplicateRejected = false;
+    try { _ = OtpMigrationParser.CombineBatches([firstChunk, firstChunk]); }
+    catch (InvalidDataException ex) { duplicateRejected = ex.Message.Contains("different", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("more than once", StringComparison.OrdinalIgnoreCase); }
+    Check("duplicate or mismatched QR segments are rejected", duplicateRejected);
+
+    var hotp = OtpMigrationParser.ParseMigrationUri(BuildMigrationLink(
+        [BuildOtpParameters("hotp", "Example", keyBytes, otpType: 1)],
+        batchSize: 1,
+        batchIndex: 0,
+        batchId: 10)).Entries.Single();
+    var sha256 = OtpMigrationParser.ParseMigrationUri(BuildMigrationLink(
+        [BuildOtpParameters("sha256", "Example", keyBytes, algorithm: 2)],
+        batchSize: 1,
+        batchIndex: 0,
+        batchId: 11)).Entries.Single();
+    var eightDigits = OtpMigrationParser.ParseMigrationUri(BuildMigrationLink(
+        [BuildOtpParameters("eight", "Example", keyBytes, digits: 2)],
+        batchSize: 1,
+        batchIndex: 0,
+        batchId: 12)).Entries.Single();
+    var longPeriod = OtpMigrationParser.ParseMigrationUri(BuildMigrationLink(
+        [BuildOtpParameters("period", "Example", keyBytes, period: 60)],
+        batchSize: 1,
+        batchIndex: 0,
+        batchId: 13)).Entries.Single();
+    Check("HOTP entries are identified as unsupported", !hotp.IsSupported && hotp.GetUnsupportedReason().Contains("HOTP"));
+    Check("non-SHA-1 algorithms are identified as unsupported", !sha256.IsSupported && sha256.GetUnsupportedReason().Contains("SHA-256"));
+    Check("eight-digit entries are identified as unsupported", !eightDigits.IsSupported && !eightDigits.IsSupported);
+    Check("non-30-second periods are identified as unsupported", !longPeriod.IsSupported && longPeriod.GetUnsupportedReason().Contains("60-second"));
+
+    var wrongSchemeRejected = false;
+    try { _ = OtpMigrationParser.ParseMigrationUri("otpauth://totp/example?secret=JBSWY3DPEHPK3PXP"); }
+    catch (InvalidDataException) { wrongSchemeRejected = true; }
+    Check("non-migration OTP QR links are rejected instead of misinterpreted", wrongSchemeRejected);
+
+    var corruptRejected = false;
+    try { _ = OtpMigrationParser.ParseMigrationUri("otpauth-migration://offline?data=%%%"); }
+    catch (InvalidDataException) { corruptRejected = true; }
+    Check("invalid migration Base64URL is rejected", corruptRejected);
+
+    Console.WriteLine();
+    Console.WriteLine((11 - failures) + "/11 Google Authenticator migration parser tests passed.");
+    return failures;
+
+    void Check(string name, bool passed)
+    {
+        Console.WriteLine((passed ? "PASS" : "FAIL") + "  " + name);
+        if (!passed)
+            failures++;
+    }
+
+    static string BuildMigrationLink(
+        IReadOnlyList<byte[]> otpParameters,
+        int batchSize,
+        int batchIndex,
+        int batchId)
+    {
+        using var payload = new MemoryStream();
+        foreach (var otp in otpParameters)
+            WriteBytesField(payload, 1, otp);
+        WriteVarintField(payload, 2, 1);
+        WriteVarintField(payload, 3, (ulong)batchSize);
+        WriteVarintField(payload, 4, (ulong)batchIndex);
+        WriteVarintField(payload, 5, (ulong)batchId);
+
+        var base64 = Convert.ToBase64String(payload.ToArray())
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
+        return "otpauth-migration://offline?data=" + base64;
+    }
+
+    static byte[] BuildOtpParameters(
+        string name,
+        string issuer,
+        byte[] secret,
+        int algorithm = 1,
+        int digits = 1,
+        int otpType = 2,
+        int period = 30)
+    {
+        using var otp = new MemoryStream();
+        WriteBytesField(otp, 1, secret);
+        WriteBytesField(otp, 2, System.Text.Encoding.UTF8.GetBytes(name));
+        WriteBytesField(otp, 3, System.Text.Encoding.UTF8.GetBytes(issuer));
+        WriteVarintField(otp, 4, (ulong)algorithm);
+        WriteVarintField(otp, 5, (ulong)digits);
+        WriteVarintField(otp, 6, (ulong)otpType);
+        WriteVarintField(otp, 8, (ulong)period);
+        return otp.ToArray();
+    }
+
+    static void WriteBytesField(Stream stream, int field, byte[] value)
+    {
+        WriteVarint(stream, ((ulong)field << 3) | 2);
+        WriteVarint(stream, (ulong)value.Length);
+        stream.Write(value);
+    }
+
+    static void WriteVarintField(Stream stream, int field, ulong value)
+    {
+        WriteVarint(stream, (ulong)field << 3);
+        WriteVarint(stream, value);
+    }
+
+    static void WriteVarint(Stream stream, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            stream.WriteByte((byte)(value | 0x80));
+            value >>= 7;
+        }
+        stream.WriteByte((byte)value);
+    }
+}
 
 static int RunAppDataBackupTests()
 {
