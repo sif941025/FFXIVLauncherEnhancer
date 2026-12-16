@@ -340,11 +340,8 @@ public partial class LauncherSettingsWindow : Window
         var preset = (QuickLinkPresetComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Custom";
         if (preset is "Custom" or "Program")
         {
-            if (preset == "Custom")
-            {
-                NewQuickLinkNameTextBox.Clear();
-                NewQuickLinkUrlTextBox.Clear();
-            }
+            NewQuickLinkNameTextBox.Clear();
+            NewQuickLinkUrlTextBox.Clear();
             return;
         }
 
@@ -389,15 +386,18 @@ public partial class LauncherSettingsWindow : Window
         {
             if (string.IsNullOrWhiteSpace(name) || !File.Exists(urlText))
             {
-                MessageBox.Show(this, "Choose an existing local program and enter a shortcut name.",
-                    "Unable to Add Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this,
+                    LocalizationService.Translate("Choose an existing local program and enter a shortcut name.", SelectedLanguage),
+                    LocalizationService.Translate("Unable to Add Shortcut", SelectedLanguage), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             if (_customLinks.Any(x => string.Equals(x.Url, urlText, StringComparison.OrdinalIgnoreCase) &&
                                       string.Equals(x.TargetType, "Program", StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "This local program has already been added.", "Unable to Add Shortcut",
+                MessageBox.Show(this,
+                    LocalizationService.Translate("This local program has already been added.", SelectedLanguage),
+                    LocalizationService.Translate("Unable to Add Shortcut", SelectedLanguage),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -441,7 +441,8 @@ public partial class LauncherSettingsWindow : Window
         {
             if (string.IsNullOrWhiteSpace(name))
             {
-                MessageBox.Show(this, "Enter a shortcut name.", "Unable to Add Shortcut",
+                MessageBox.Show(this, LocalizationService.Translate("Enter a shortcut name.", SelectedLanguage),
+                    LocalizationService.Translate("Unable to Add Shortcut", SelectedLanguage),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 NewQuickLinkNameTextBox.Focus();
                 return;
@@ -449,8 +450,8 @@ public partial class LauncherSettingsWindow : Window
 
             if (!TryNormalizeWebUrl(urlText, out var normalizedUrl))
             {
-                MessageBox.Show(this, "Enter a valid http:// or https:// URL.",
-                    "Unable to Add Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, LocalizationService.Translate("Enter a valid http:// or https:// URL.", SelectedLanguage),
+                    LocalizationService.Translate("Unable to Add Shortcut", SelectedLanguage), MessageBoxButton.OK, MessageBoxImage.Warning);
                 NewQuickLinkUrlTextBox.Focus();
                 return;
             }
@@ -468,7 +469,7 @@ public partial class LauncherSettingsWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Choose a local program",
+            Title = LocalizationService.Translate("Browse Program...", SelectedLanguage),
             Filter = "Programs and scripts|*.exe;*.bat;*.cmd;*.lnk|All files|*.*",
             CheckFileExists = true,
             Multiselect = false
@@ -586,8 +587,8 @@ public partial class LauncherSettingsWindow : Window
             if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36)
             {
                 MessageBox.Show(this,
-                    "A shortcut name must be 1–36 characters.",
-                    "Invalid Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    LocalizationService.Translate("A shortcut name must be 1–36 characters.", SelectedLanguage),
+                    LocalizationService.Translate("Invalid Shortcut", SelectedLanguage), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -595,20 +596,19 @@ public partial class LauncherSettingsWindow : Window
             {
                 if (string.IsNullOrWhiteSpace(link.Url) || !File.Exists(link.Url))
                 {
-                    MessageBox.Show(this, "Select an existing local program path.",
-                        "Invalid Local Program", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this, LocalizationService.Translate("Select an existing local program path.", SelectedLanguage),
+                        LocalizationService.Translate("Invalid Local Program", SelectedLanguage), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 link.Url = Path.GetFullPath(link.Url.Trim());
-                link.LaunchOnGameStart = link.LaunchOnGameStart;
             }
             else
             {
                 if (!TryNormalizeWebUrl(link.Url, out var normalizedUrl))
                 {
                     MessageBox.Show(this,
-                        "A website shortcut must use an http:// or https:// URL.",
-                        "Invalid Website Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        LocalizationService.Translate("Enter a valid http:// or https:// URL.", SelectedLanguage),
+                        LocalizationService.Translate("Invalid Website Shortcut", SelectedLanguage), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 link.Url = normalizedUrl;
