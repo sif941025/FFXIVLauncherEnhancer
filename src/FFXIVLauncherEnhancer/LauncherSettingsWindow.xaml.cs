@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
@@ -12,6 +13,15 @@ namespace FFXIVLauncherEnhancer;
 
 public partial class LauncherSettingsWindow : Window
 {
+    public static readonly DependencyProperty ShortcutDeleteUnlockedProperty =
+        DependencyProperty.Register(nameof(ShortcutDeleteUnlocked), typeof(bool), typeof(LauncherSettingsWindow), new PropertyMetadata(false));
+
+    public bool ShortcutDeleteUnlocked
+    {
+        get => (bool)GetValue(ShortcutDeleteUnlockedProperty);
+        private set => SetValue(ShortcutDeleteUnlockedProperty, value);
+    }
+
     private readonly LauncherLocator _launcherLocator = new();
     private readonly Func<Window, Task<LauncherCandidate?>>? _installLauncherAsync;
     private readonly Func<Window, Task>? _checkForUpdatesAsync;
@@ -51,6 +61,7 @@ public partial class LauncherSettingsWindow : Window
         WindowIconHelper.TryApply(this);
         SelectedLanguage = LocalizationService.Normalize(language);
         LanguageComboBox.SelectedValue = SelectedLanguage;
+        UpdateQuickLinkEntryMode();
 
         LauncherPathTextBox.Text = currentPath ?? string.Empty;
         CloseLauncherAfterGameExitCheckBox.IsChecked = closeLauncherAfterGameExit;
@@ -95,7 +106,10 @@ public partial class LauncherSettingsWindow : Window
         {
             LocalizationService.Apply(this, SelectedLanguage);
             if (focusQuickLinks)
+            {
+                SettingsCategoryTabs.SelectedItem = ShortcutsSettingsTab;
                 SettingsScrollViewer.ScrollToEnd();
+            }
         };
     }
 
@@ -113,6 +127,31 @@ public partial class LauncherSettingsWindow : Window
         SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
         LocalizationService.Apply(this, SelectedLanguage);
     }
+
+    private void LauncherSettingsWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var modifiers = Keyboard.Modifiers;
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+            modifiers |= ModifierKeys.Control;
+        if (e.Key is Key.LeftShift or Key.RightShift)
+            modifiers |= ModifierKeys.Shift;
+        ShortcutDeleteUnlocked = (modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+                                 (ModifierKeys.Control | ModifierKeys.Shift);
+    }
+
+    private void LauncherSettingsWindow_PreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        var modifiers = Keyboard.Modifiers;
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+            modifiers &= ~ModifierKeys.Control;
+        if (e.Key is Key.LeftShift or Key.RightShift)
+            modifiers &= ~ModifierKeys.Shift;
+        ShortcutDeleteUnlocked = (modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+                                 (ModifierKeys.Control | ModifierKeys.Shift);
+    }
+
+    private void LauncherSettingsWindow_Deactivated(object? sender, EventArgs e) =>
+        ShortcutDeleteUnlocked = false;
 
     private void BetaChannelCheckBox_Changed(object sender, RoutedEventArgs e)
     {
@@ -294,14 +333,20 @@ public partial class LauncherSettingsWindow : Window
 
     private void QuickLinkPresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (NewQuickLinkNameTextBox is null || NewQuickLinkUrlTextBox is null ||
-            QuickLinkPresetComboBox.SelectedItem is not ComboBoxItem selected)
+        if (NewQuickLinkNameTextBox is null || NewQuickLinkUrlTextBox is null || BrowseProgramButton is null)
             return;
 
-        var preset = selected.Tag?.ToString() ?? "Custom";
-        var isCustom = preset == "Custom";
-        NewQuickLinkNameTextBox.IsEnabled = isCustom;
-        NewQuickLinkUrlTextBox.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+        UpdateQuickLinkEntryMode();
+        var preset = (QuickLinkPresetComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Custom";
+        if (preset is "Custom" or "Program")
+        {
+            if (preset == "Custom")
+            {
+                NewQuickLinkNameTextBox.Clear();
+                NewQuickLinkUrlTextBox.Clear();
+            }
+            return;
+        }
 
         var recommendation = preset switch
         {
@@ -316,8 +361,22 @@ public partial class LauncherSettingsWindow : Window
             _ => (string.Empty, string.Empty)
         };
 
-        NewQuickLinkNameTextBox.Text = isCustom ? string.Empty : LocalizeShortcutName(recommendation.Item1);
+        NewQuickLinkNameTextBox.Text = LocalizeShortcutName(recommendation.Item1);
         NewQuickLinkUrlTextBox.Text = recommendation.Item2;
+    }
+
+    private void UpdateQuickLinkEntryMode()
+    {
+        if (BrowseProgramButton is null || QuickLinkPresetComboBox is null)
+            return;
+
+        var isProgram = string.Equals(
+            (QuickLinkPresetComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString(),
+            "Program",
+            StringComparison.Ordinal);
+        BrowseProgramButton.Visibility = isProgram ? Visibility.Visible : Visibility.Collapsed;
+        if (NewQuickLinkUrlTextBox is not null)
+            NewQuickLinkUrlTextBox.ToolTip = isProgram ? "Local program path" : "Custom Shortcut URL (https://...)";
     }
 
     private void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
@@ -326,7 +385,31 @@ public partial class LauncherSettingsWindow : Window
         var name = NewQuickLinkNameTextBox.Text.Trim();
         var urlText = NewQuickLinkUrlTextBox.Text.Trim();
 
-        if (preset != "Custom")
+        if (preset == "Program")
+        {
+            if (string.IsNullOrWhiteSpace(name) || !File.Exists(urlText))
+            {
+                MessageBox.Show(this, "Choose an existing local program and enter a shortcut name.",
+                    "Unable to Add Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (_customLinks.Any(x => string.Equals(x.Url, urlText, StringComparison.OrdinalIgnoreCase) &&
+                                      string.Equals(x.TargetType, "Program", StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(this, "This local program has already been added.", "Unable to Add Shortcut",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            _customLinks.Add(new QuickLinkSetting
+            {
+                Name = name,
+                Url = Path.GetFullPath(urlText),
+                TargetType = "Program"
+            });
+        }
+        else if (preset != "Custom")
         {
             var recommendation = preset switch
             {
@@ -381,13 +464,56 @@ public partial class LauncherSettingsWindow : Window
         NewQuickLinkNameTextBox.Focus();
     }
 
+    private void BrowseProgramButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose a local program",
+            Filter = "Programs and scripts|*.exe;*.bat;*.cmd;*.lnk|All files|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        NewQuickLinkUrlTextBox.Text = dialog.FileName;
+        if (string.IsNullOrWhiteSpace(NewQuickLinkNameTextBox.Text))
+            NewQuickLinkNameTextBox.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
+    }
+
+    private void ShortcutColorSwatchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button &&
+            button.DataContext is QuickLinkSetting link &&
+            button.Tag is string color)
+            link.Color = color;
+    }
+
     private void RemoveQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!ShortcutDeleteUnlocked)
+            return;
+
         if (sender is FrameworkElement element &&
             element.Tag is QuickLinkSetting link)
         {
             _customLinks.Remove(link);
         }
+    }
+
+    private static bool TryNormalizeShortcutColor(string? value, out string normalized)
+    {
+        normalized = string.Empty;
+        var candidate = value?.Trim() ?? string.Empty;
+        if (!candidate.StartsWith('#'))
+            candidate = "#" + candidate;
+
+        if (candidate.Length is not (7 or 9) || candidate.Skip(1).Any(c => !Uri.IsHexDigit(c)))
+            return false;
+
+        normalized = candidate.ToUpperInvariant();
+        return true;
     }
 
     private static bool TryNormalizeWebUrl(string value, out string normalized)
@@ -457,17 +583,50 @@ public partial class LauncherSettingsWindow : Window
 
         foreach (var link in _customLinks)
         {
-            if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
-                !TryNormalizeWebUrl(link.Url, out var normalizedUrl))
+            if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36)
             {
                 MessageBox.Show(this,
-                    "A custom website name must be 1–36 characters, and its URL must begin with http:// or https://.",
-                    "Invalid Custom Website", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "A shortcut name must be 1–36 characters.",
+                    "Invalid Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
+            if (string.Equals(link.TargetType, "Program", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(link.Url) || !File.Exists(link.Url))
+                {
+                    MessageBox.Show(this, "Select an existing local program path.",
+                        "Invalid Local Program", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                link.Url = Path.GetFullPath(link.Url.Trim());
+                link.LaunchOnGameStart = link.LaunchOnGameStart;
+            }
+            else
+            {
+                if (!TryNormalizeWebUrl(link.Url, out var normalizedUrl))
+                {
+                    MessageBox.Show(this,
+                        "A website shortcut must use an http:// or https:// URL.",
+                        "Invalid Website Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                link.Url = normalizedUrl;
+                link.TargetType = "Web";
+                link.LaunchOnGameStart = false;
+            }
+
+            if (!TryNormalizeShortcutColor(link.Color, out var normalizedColor))
+            {
+                MessageBox.Show(this,
+                    LocalizationService.Translate("Enter a valid hex color, such as #7256D8.", SelectedLanguage),
+                    LocalizationService.Translate("Invalid Shortcut Color", SelectedLanguage),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            link.Color = normalizedColor;
             link.Name = link.Name.Trim();
-            link.Url = normalizedUrl;
         }
 
         SelectedLauncherPath = path;
