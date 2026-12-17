@@ -11,6 +11,9 @@ The Beta font workflow uses the upstream TexTools `xivModdingFramework` for TTMP
 5. Choose **Install Font Mod** with the game client fully closed. TexTools parses the TTMP2 again and installs the filtered entries using its transaction engine.
 6. **Disable Font Mod** asks TexTools to disable the installed mod and return the affected resources to the original offsets recorded in its mod list.
 7. **Uninstall & Delete** asks TexTools to remove the mod-pack entry before deleting the local TTMP2 profile.
+8. **Restore Default Fonts** removes every font mod pack that Enhancer itself installed into the currently selected FFXIV installation. It only acts on install records whose profile ID, Enhancer-owned mod-pack name, and game path all match. Each pack is removed through TexTools `Modding.DeleteModPack`; the corresponding Enhancer install record is deleted only after that removal succeeds. Imported TTMP2 packages remain available for reuse.
+
+The bulk restore action does not remove unrelated TexTools or Penumbra mods. If the operation stops partway through, already-removed packs stay removed and unprocessed install records remain so the player can retry. A stale Enhancer record whose matching mod pack no longer exists is cleaned up without deleting any other pack.
 
 ## Transaction ownership
 
@@ -22,6 +25,18 @@ The following operations are performed by TexTools:
 - Uninstall using `Modding.DeleteModPack`.
 
 Enhancer does not write SqPack DAT or INDEX bytes itself. It initializes `XivCache` for the selected `game/sqpack/ffxiv` directory, enables the framework's write gate only for the operation, and refuses to proceed while an FFXIV game process is running.
+
+## Restore Default Fonts
+
+The batch restore action is scoped to the selected FFXIV installation. It enumerates Enhancer-owned font profiles and requires all of the following to match before acting:
+
+- The install record's profile ID matches the local TTMP2 profile ID.
+- The TexTools mod-pack name is exactly `FFXIV Launcher Enhancer Font <profile-id>`.
+- The recorded `game/sqpack/ffxiv` directory matches the selected installation.
+
+For each match, Enhancer asks TexTools to delete that one mod pack through its transaction engine, then removes only that profile's `texTools-font-install.json` sidecar. It does not delete the stored TTMP2 archive. Other TexTools/Penumbra mod packs and other FFXIV installations are not targeted.
+
+This operation restores the resource offsets recorded by TexTools before Enhancer installed each font pack. It is **not** a byte-for-byte restore of official game files. If the recorded base resource was already modified before the Enhancer font pack was installed, the action cannot recreate the official original; use XIVLauncher **Repair game files** or a verified clean source for that underlying resource. FFXIV must be completely closed before this operation.
 
 ## Cache and base-resource checks
 
