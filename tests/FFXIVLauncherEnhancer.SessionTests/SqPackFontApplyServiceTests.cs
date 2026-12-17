@@ -140,6 +140,8 @@ public static class SqPackFontApplyServiceTests
             catch (InvalidDataException) { badHashRejected = true; }
             Check("INDEX1 file-segment corruption is rejected before editing", badHashRejected);
 
+            var service = new SqPackFontApplyService(() => false);
+
             // The live FFXIV common/font index can contain optional FDT
             // resources whose SqPack Type 2 header has zero decompressed bytes
             // and zero blocks. TexTools reads these as empty resources; the
@@ -211,7 +213,6 @@ public static class SqPackFontApplyServiceTests
             var originalFiles = CaptureTargets(successfulFixture);
             var plan = CreatePlan();
             var payloads = CreatePayloads();
-            var service = new SqPackFontApplyService(() => false);
 
             var applied = service.Apply(
                 successfulFixture.GameDirectory,
