@@ -28,7 +28,7 @@ public static class SqPackFontApplyServiceTests
             var editor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
             Check("INDEX1 resolves an existing font resource",
                 editor.GetDataOffset("common/font/axis_12.fdt") == 256u);
-            editor.SetDataOffset("common/font/axis_12.fdt", 512u);
+            editor.SetDataOffset("common/font/axis_12.fdt", 512u, updatePrimaryEntry: false);
             var changedIndexPath = Path.Combine(indexFixture.Root, "changed.index");
             File.WriteAllBytes(changedIndexPath, editor.ToArray());
             var reloadedEditor = SqPackIndexEditor.Load(changedIndexPath, isIndex2: false);
@@ -42,7 +42,7 @@ public static class SqPackFontApplyServiceTests
             var synonymEditor = SqPackIndexEditor.Load(synonymIndexPath, isIndex2: true);
             Check("INDEX2 resolves the exact resource path through the synonym table",
                 synonymEditor.GetDataOffset("common/font/axis_12.fdt") == 512u);
-            synonymEditor.SetDataOffset("common/font/axis_12.fdt", 768u);
+            synonymEditor.SetDataOffset("common/font/axis_12.fdt", 768u, updatePrimaryEntry: false);
             var synonymUpdated = synonymEditor.ToArray();
             var synonymUpdatedPath = Path.Combine(indexFixture.Root, "synonym-updated.index2");
             File.WriteAllBytes(synonymUpdatedPath, synonymUpdated);
@@ -61,7 +61,7 @@ public static class SqPackFontApplyServiceTests
             catch (InvalidDataException) { badHashRejected = true; }
             Check("INDEX1 file-segment corruption is rejected before editing", badHashRejected);
 
-            var successfulFixture = CreateFixture(Path.Combine(root, "success"));
+            var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true);
             var originalFiles = CaptureTargets(successfulFixture);
             var plan = CreatePlan();
             var payloads = CreatePayloads();
@@ -84,10 +84,16 @@ public static class SqPackFontApplyServiceTests
             var liveIndex2 = SqPackIndexEditor.Load(successfulFixture.Index2, isIndex2: true);
             var fdtOffset = liveIndex1.GetDataOffset("common/font/axis_12.fdt");
             var texOffset = liveIndex1.GetDataOffset("common/font/font1.tex");
-            Check("INDEX1 and INDEX2 point both font resources to new DAT0 offsets",
+            Check("INDEX1 primary and INDEX2 synonym point the FDT resource to the same new DAT0 offset",
                 fdtOffset == liveIndex2.GetDataOffset("common/font/axis_12.fdt") &&
+                fdtOffset > 512);
+            Check("INDEX1 and INDEX2 primary entries point the non-synonym TEX resource to the same new DAT0 offset",
                 texOffset == liveIndex2.GetDataOffset("common/font/font1.tex") &&
-                fdtOffset > 256 && texOffset > fdtOffset);
+                texOffset > fdtOffset);
+
+            var liveIndex2Bytes = File.ReadAllBytes(successfulFixture.Index2);
+            Check("updating an INDEX2 synonym preserves its colliding primary hash entry",
+                BinaryPrimitives.ReadUInt32LittleEndian(liveIndex2Bytes.AsSpan(0x804, 4)) == 256u);
 
             var liveData = File.ReadAllBytes(successfulFixture.Data);
             var fdtByteOffset = checked((int)((fdtOffset & 0xFFFFFFF0u) * 8L));
@@ -120,7 +126,7 @@ public static class SqPackFontApplyServiceTests
             Check("all live SqPack writes are blocked while any FFXIV client is running",
                 runningRejected && FilesEqual(runningFixture, runningOriginal));
 
-            var rollbackFixture = CreateFixture(Path.Combine(root, "commit-rollback"));
+            var rollbackFixture = CreateFixture(Path.Combine(root, "commit-rollback"), includeIndex2FdtSynonym: true);
             var rollbackOriginal = CaptureTargets(rollbackFixture);
             var rollbackService = new SqPackFontApplyService(
                 () => false,
@@ -141,7 +147,7 @@ public static class SqPackFontApplyServiceTests
             Check("an interrupted commit automatically rolls DAT0 and INDEX1 back",
                 interrupted && FilesEqual(rollbackFixture, rollbackOriginal));
 
-            var restoreRollbackFixture = CreateFixture(Path.Combine(root, "restore-rollback"));
+            var restoreRollbackFixture = CreateFixture(Path.Combine(root, "restore-rollback"), includeIndex2FdtSynonym: true);
             var restoreRollbackOriginal = CaptureTargets(restoreRollbackFixture);
             var firstRestoreService = new SqPackFontApplyService(() => false);
             _ = firstRestoreService.Apply(
@@ -238,7 +244,7 @@ public static class SqPackFontApplyServiceTests
         }
     }
 
-    private static TestFixture CreateFixture(string root)
+    private static TestFixture CreateFixture(string root, bool includeIndex2FdtSynonym = false)
     {
         var game = Path.Combine(root, "game");
         var sqPack = Path.Combine(game, "sqpack", "ffxiv");
@@ -251,8 +257,8 @@ public static class SqPackFontApplyServiceTests
         var index1 = Path.Combine(sqPack, "000000.win32.index");
         var index2 = Path.Combine(sqPack, "000000.win32.index2");
         File.WriteAllBytes(data, BuildDat0());
-        File.WriteAllBytes(index1, BuildIndex1());
-        File.WriteAllBytes(index2, BuildIndex2());
+        File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 512u : 256u));
+        File.WriteAllBytes(index2, includeIndex2FdtSynonym ? BuildIndex2WithSynonym() : BuildIndex2());
 
         return new TestFixture(root, game, data, index1, index2);
     }
@@ -274,7 +280,7 @@ public static class SqPackFontApplyServiceTests
         return bytes;
     }
 
-    private static byte[] BuildIndex1()
+    private static byte[] BuildIndex1(uint fdtOffset = 256u)
     {
         const int fileSegmentOffset = 0x800;
         const int folderSegmentOffset = 0x820;
@@ -294,7 +300,7 @@ public static class SqPackFontApplyServiceTests
         // INDEX1 file entries store FileNameHash first, then FolderPathHash.
         WriteUInt32(bytes, fileSegmentOffset, fdtHash);
         WriteUInt32(bytes, fileSegmentOffset + 4, folderHash);
-        WriteUInt32(bytes, fileSegmentOffset + 8, 256);
+        WriteUInt32(bytes, fileSegmentOffset + 8, fdtOffset);
         WriteUInt32(bytes, fileSegmentOffset + 12, 0);
 
         WriteUInt32(bytes, fileSegmentOffset + 16, texHash);
@@ -341,8 +347,8 @@ public static class SqPackFontApplyServiceTests
     private static byte[] BuildIndex2WithSynonym()
     {
         const int fileSegmentOffset = 0x800;
-        const int fileSegmentSize = 8;
-        const int synonymSegmentOffset = 0x808;
+        const int fileSegmentSize = 16;
+        const int synonymSegmentOffset = fileSegmentOffset + fileSegmentSize;
         const int synonymSegmentSize = 256;
         var bytes = BuildIndexHeader(
             isIndex2: true,
@@ -352,11 +358,17 @@ public static class SqPackFontApplyServiceTests
             0,
             0);
 
-        var pathHash = SqPackIndexEditor.ComputePathHash("common/font/axis_12.fdt");
-        WriteUInt32(bytes, fileSegmentOffset, pathHash);
-        WriteUInt32(bytes, fileSegmentOffset + 4, 256);
+        var fdtHash = SqPackIndexEditor.ComputePathHash("common/font/axis_12.fdt");
+        var texHash = SqPackIndexEditor.ComputePathHash("common/font/font1.tex");
 
-        WriteUInt32(bytes, synonymSegmentOffset, pathHash);
+        // The primary FDT hash entry belongs to a colliding path at offset 256.
+        // The exact FDT path is represented by its INDEX2 synonym at offset 512.
+        WriteUInt32(bytes, fileSegmentOffset, fdtHash);
+        WriteUInt32(bytes, fileSegmentOffset + 4, 256);
+        WriteUInt32(bytes, fileSegmentOffset + 8, texHash);
+        WriteUInt32(bytes, fileSegmentOffset + 12, 256);
+
+        WriteUInt32(bytes, synonymSegmentOffset, fdtHash);
         WriteUInt32(bytes, synonymSegmentOffset + 4, 0);
         WriteUInt32(bytes, synonymSegmentOffset + 8, 512);
         WriteUInt32(bytes, synonymSegmentOffset + 12, 0);
