@@ -386,8 +386,18 @@ jobs:
           foreach ($required in @("TTMP.GetModpackList(", "TTMP.ImportModPackAsync(", "ModTransaction.BeginTransaction(", "ModTransaction.CommitTransaction(", "Modding.SetModpackState(", "Modding.DeleteModPack(", "EnsureNoGameClientProcesses(", "common/font/")) {
             if (-not $fontEngine.Contains($required)) { throw "TexTools font engine integration is missing: $required" }
           }
+          foreach ($required in @("EnsureFrameworkCacheSchema(", "FindUnsafeFontBaseResourcesAsync(", "Dat.IsOriginalDat(", "CREATE TABLE IF NOT EXISTS", "TexToolsCacheBackups")) {
+            if (-not $fontEngine.Contains($required)) { throw "TexTools cache validation or safe-base preflight is missing: $required" }
+          }
+          $appStartup = Get-Content "src/FFXIVLauncherEnhancer/App.xaml.cs" -Raw
+          if (-not $appStartup.Contains("Directory.SetCurrentDirectory(AppContext.BaseDirectory)")) {
+            throw "The single-file app must set its working directory so xivModdingFramework can find Resources/SQL."
+          }
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
           if (-not $project.Contains("xivModdingFramework.csproj")) { throw "The TexTools xivModdingFramework project reference is missing." }
+          foreach ($required in @("CopyTexToolsResourcesToBuildOutput", "CopyTexToolsResourcesToPublishOutput", "CreateCacheDB.sql", "item_sets.db")) {
+            if (-not $project.Contains($required)) { throw "TexTools runtime resource deployment is missing: $required" }
+          }
           $gitmodules = Get-Content ".gitmodules" -Raw
           if (-not $gitmodules.Contains("TexTools/xivModdingFramework")) { throw "The pinned TexTools framework submodule is missing." }
           foreach ($removed in @(
@@ -462,6 +472,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
           Remove-Item artifacts/beta-win-x64/*.pdb -ErrorAction SilentlyContinue
+
+      - name: Verify TexTools runtime cache resources
+        if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
+        shell: pwsh
+        run: |
+          $requiredFiles = @(
+            "artifacts/beta-win-x64/Resources/SQL/CreateCacheDB.sql",
+            "artifacts/beta-win-x64/Resources/SQL/CreateRootCacheDB.sql",
+            "artifacts/beta-win-x64/Resources/DB/item_sets.db"
+          )
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path $file)) { throw "Missing TexTools runtime resource in published Beta output: $file" }
+          }
 
       - name: Remove development symbols
         shell: pwsh
