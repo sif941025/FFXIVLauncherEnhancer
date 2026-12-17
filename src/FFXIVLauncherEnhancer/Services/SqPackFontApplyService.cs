@@ -687,7 +687,6 @@ public sealed class SqPackFontApplyService
         }
 
         SqPackDataFileWriter.UpdateHeader(stream, dataFileId);
-        SqPackDataFileWriter.Inspect(stagedDataPath, dataFileId);
         return result;
     }
 
