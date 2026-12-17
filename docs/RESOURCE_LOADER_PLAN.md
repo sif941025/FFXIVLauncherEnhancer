@@ -1,101 +1,49 @@
-# Resource Loader — SqPack backend plan
+# Resource Loader — SqPack font workflow
 
 ## Decision
 
-Use the pre-launch SqPack modification model (Scheme A). Do not use XivAlexander as the text/font resource provider. The game must read its normal SqPack files; no runtime DLL injection or Dalamud dependency is part of this design.
+Use pre-launch SqPack resource replacement (Scheme A). The application does not load XivAlexander or any runtime resource-hook DLL for fonts. FFXIV must read its normal SqPack resources.
 
-The implementation is staged. The first stage is read-only TTMP2 inspection. Actual game-file writes stay disabled until backup, rollback, process guards, and current-game compatibility checks are implemented and tested.
+## Current implementation
 
-## Findings from the user's TTMP2 sample
+- The Fonts window is now a SqPack font package manager.
+- Font Generator exports .ttmp2; the manager stores the original archive under %APPDATA%/FFXIVLauncherEnhancer/FontProfiles.
+- Each staged package is inspected without extraction and stored with SHA-256 integrity metadata.
+- TTMP2 Simple and Wizard manifests are supported, including the older TTMP2 1.3s simple schema.
+- The manager requires explicit Wizard option selection when generating a plan. Single-selection groups are enforced.
+- The plan contains only FDT and font-related TEX entries, and preserves their target path, DAT identity, MPD offset/size, and IsDefault flag.
+- Duplicate selected target paths and unsupported DAT identifiers are rejected.
+- The old .ttmp archive importer and loose .mpl importer have been removed. This does not remove TTMP2 1.3s; that remains a TTMP2 package format.
 
-The previously supplied `Untitled.ttmp2` was inspected directly:
+## Safety boundary
 
-- ZIP container with `TTMPL.mpl` and `TTMPD.mpd`.
-- `TTMPVersion` is `1.3s` (legacy simple package format).
-- 86 manifest entries: 54 `.fdt` and 32 `.tex`.
-- All 86 entries have `IsDefault = true`.
-- All inspected payload ranges fit inside the MPD entry; no duplicate internal paths were found.
+The current implementation stages packages and builds a validated apply plan only. It does not modify .dat, .index, or .index2 files. There is deliberately no live Apply button in this build.
 
-The `IsDefault` flag must not be treated as “empty” or “skip”. The upstream framework's data model documents default entries as valid copies of original game assets retained for compatibility. The inspector therefore preserves the flag and validates every resource's offset/size.
+A production write backend must implement all of the following before it can be exposed:
 
-These checks validate the archive structure and manifest ranges only. They do not prove that the FDT/TEX payload bytes are valid for the current game build.
+1. Validate the selected FFXIV game directory and current ffxivgame.ver / repository layout.
+2. Detect every running FFXIV client for the target installation. If process enumeration or module/path inspection is inconclusive, reject writes.
+3. Map each package DatFile and internal path to the exact Windows SqPack repository and index pair.
+4. Validate every FDT/TEX payload signature and binary header, not just the archive offset/size.
+5. Create a pre-write backup of every affected .dat, .index, and .index2 file, including metadata, size, and SHA-256.
+6. Apply changes as a transaction, flush and verify all writes, rebuild/validate index headers and checksums, then write a durable commit journal.
+7. Support rollback after any failed write, unexpected shutdown, or interrupted process.
+8. Test backup restoration and interrupted-transaction recovery against disposable FFXIV SqPack fixtures and a copied game installation.
 
-## Architecture
+## Writer dependency and licensing
 
-### 1. Main WPF application
+The most complete existing TTMP2 + transactional SqPack implementation found is TexTools xivModdingFramework 3.1.1.7. It is GPL-3.0 and targets netstandard2.0, but has a substantial dependency tree and directly writes live DAT/index files through its transaction system. It must not be silently linked into this currently unlicensed repository: doing so would introduce GPL-3.0 licensing obligations for the distributed application. Running it in a separate worker process does not automatically remove those obligations.
 
-The main Enhancer process owns the UI, selected game installation, current process guard, settings, and user confirmation. It must not reference the GPL SqPack framework directly.
+The alternative is to implement and test a narrow independent FDT/TEX SqPack writer. No third-party GPL implementation has been copied into this project. Do not enable live writes until one of those approaches is selected and its licensing, rollback, and compatibility requirements are resolved.
 
-### 2. Read-only TTMP2 inspector
+## Validation completed
 
-- Open TTMP2 as a ZIP archive without extracting its entries to disk.
-- Locate exactly one MPL manifest and one MPD payload entry.
-- Support simple packages and wizard packages, including legacy versions such as `1.3s`.
-- Preserve group/option hierarchy and all manifest resource metadata.
-- Validate internal resource paths, MPD offsets, payload sizes, duplicate paths, and supported extensions.
-- Identify FDT font-description files and TEX font textures.
-- Do not write to the game directory.
-
-### 3. SqPack backend / worker
-
-The TexTools `xivModdingFramework` is the most complete existing candidate located for TTMP2 import and transactional SqPack writes. It targets `netstandard2.0`, can be referenced by modern .NET projects, and its current upstream project is version 3.1.1.7. It is licensed GPL-3.0 and has a substantial dependency set.
-
-Do not add this framework as a direct dependency of the Enhancer WPF executable. Evaluate a separately built worker process with a narrow JSON-over-stdin/stdout protocol. A process boundary is an architectural isolation mechanism, not a legal guarantee that distribution obligations disappear. Before packaging/distributing the worker with Enhancer, confirm the intended license and provide the GPL notices and corresponding source required for the worker.
-
-The worker protocol should initially expose only:
-- `inspect`: read archive metadata and list resources.
-- `validate`: verify selected font resource payload ranges and binary headers.
-- `backup`: create and verify an external recovery snapshot.
-- `apply`: remain disabled until explicit acceptance tests pass.
-- `restore`: restore a previously verified snapshot transactionally.
-
-### 4. Backup and rollback
-
-Before a SqPack mutation:
-- Confirm no FFXIV process from the target installation is running.
-- Snapshot the affected index/index2 and DAT files outside the game folder.
-- Record game version, installation identity, original file sizes, SHA-256 hashes, backup file paths, selected package hash, and transaction ID in a manifest.
-- Verify every backup hash before enabling the write operation.
-- Write to a temporary transaction area first; commit only after preflight checks succeed.
-- Preserve a recovery journal so interrupted operations can be detected on next launch.
-- Do not automatically restore a backup across a game update unless its game version and original file hashes still match.
-
-Rollback must be tested using both normal completion and forced interruption scenarios. No production write button is enabled until those tests pass.
-
-### 5. Game process safety
-
-SqPack changes are installation-wide, not per-process:
-- Every game instance using the same installation will see the same modified resources.
-- Different simultaneous text packs per game instance are not supported by this approach.
-- Any resource apply/restore operation is blocked while any process using the target installation is running, including instances not launched by Enhancer.
-- If process identity/path inspection is denied or uncertain, fail closed and block writes.
-- Do not modify index or DAT files while the game is running.
-
-### 6. Scope of first usable release
-
-First target only FDT/TEX font resources from TTMP2. Do not import arbitrary models, materials, metadata, or other assets. Do not install every option in a wizard package implicitly; require explicit option selection and show duplicate-path precedence before applying.
-
-## Acceptance criteria
-
-- [ ] Inspect the supplied legacy `1.3s` package through the application UI and preserve its 86 manifest entries.
-- [ ] Parse simple and wizard packages.
-- [ ] Reject unsafe internal paths and invalid/overflowing MPD ranges.
-- [ ] Validate FDT and TEX payload signatures/headers before writing.
-- [ ] Show the exact selected files/options and target game installation.
-- [ ] Block all writes when any matching game process is active or process state is unknown.
-- [ ] Create and SHA-256 verify backups of every file that may be changed.
-- [ ] Restore exactly the original index/DAT state after a test apply.
-- [ ] Recover safely after an interrupted write.
-- [ ] Demonstrate game startup with no XivAlexander resource hook enabled.
-- [ ] Keep production write/apply disabled until all preceding safety criteria pass.
-
-## Current status
-
-- [x] Create isolated feature branch `feature/sqpack-resource-loader`.
-- [x] Confirm candidate framework and its GPL-3.0 licensing.
-- [x] Inspect the user's TTMP2 container and MPL/MPD layout.
-- [x] Commit the read-only TTMP2 inspector and automated tests.
-- [x] Add a read-only Font Resource Manager window for package inspection.
-- [ ] Resolve the worker licensing/distribution approach.
-- [ ] Implement backup/recovery worker.
-- [ ] Implement guarded SqPack apply/restore and game validation.
+- [x] TTMP2 package inspection for Simple and Wizard layouts.
+- [x] MPD range and internal path validation.
+- [x] FDT/TEX identification and IsDefault preservation.
+- [x] SqPack font package staging with SHA-256 verification.
+- [x] Explicit Wizard option selection and single-selection enforcement.
+- [x] Duplicate target-path and DAT-identifier checks.
+- [ ] Live SqPack write / backup / restore transaction.
+- [ ] Interrupted-write recovery.
+- [ ] Test against a copied FFXIV installation with XivAlexander absent.
