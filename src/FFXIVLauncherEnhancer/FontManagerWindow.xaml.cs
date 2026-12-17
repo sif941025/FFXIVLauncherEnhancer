@@ -125,7 +125,7 @@ public partial class FontManagerWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = LocalizationService.Translate("Import Font Pack", _language),
-            Filter = "TexTools Mod Packs (*.ttmp2;*.ttmpl)|*.ttmp2;*.ttmpl|All files (*.*)|*.*",
+            Filter = "TexTools Mod Packs (*.ttmp2)|*.ttmp2|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = false
         };
