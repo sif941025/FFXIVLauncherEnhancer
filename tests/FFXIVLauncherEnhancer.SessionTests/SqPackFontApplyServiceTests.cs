@@ -74,6 +74,23 @@ public static class SqPackFontApplyServiceTests
 
             Check("a verified font apply transaction reaches Committed",
                 applied.Status == "Committed" && applied.ResourceCount == 2);
+
+            var alternateUnitFixture = CreateFixture(
+                Path.Combine(root, "alternate-8-byte-size-unit"),
+                dataSizeUnitBytes: 8);
+            var alternateApplied = service.Apply(
+                alternateUnitFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+            var alternateDatHeader = File.ReadAllBytes(alternateUnitFixture.Data);
+            var alternateDeclaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(
+                alternateDatHeader.AsSpan(1024 + 0x0C, 4));
+            Check("DAT0 files using 8-byte data-size units are accepted and preserved",
+                alternateApplied.Status == "Committed" &&
+                alternateDeclaredUnits == (alternateDatHeader.Length - 2048) / 8);
+            var alternateRestored = service.RestoreLatest(alternateUnitFixture.GameDirectory);
+            Check("Restore Original also works after applying an 8-byte-unit DAT0",
+                alternateRestored.Status == "Restored");
             Check("the transaction stores a verified backup for all three SqPack files",
                 Directory.Exists(applied.BackupDirectory) &&
                 File.Exists(Path.Combine(applied.BackupDirectory, "000000.win32.dat0.bak")) &&
@@ -182,6 +199,29 @@ public static class SqPackFontApplyServiceTests
             Check("a retried restore completes successfully",
                 retry.Status == "Restored" && FilesEqual(restoreRollbackFixture, restoreRollbackOriginal));
 
+            var invalidDatSizeFixture = CreateFixture(Path.Combine(root, "invalid-dat-size"));
+            var invalidDatBytes = File.ReadAllBytes(invalidDatSizeFixture.Data);
+            WriteUInt32(invalidDatBytes, 1024 + 0x0C, 1u);
+            WriteHeaderDigest(invalidDatBytes, 1024);
+            File.WriteAllBytes(invalidDatSizeFixture.Data, invalidDatBytes);
+            var invalidDatSnapshot = CaptureTargets(invalidDatSizeFixture);
+            var invalidDatSizeRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    invalidDatSizeFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("expected at 128-byte units", StringComparison.Ordinal) &&
+                ex.Message.Contains("expected at 8-byte units", StringComparison.Ordinal))
+            {
+                invalidDatSizeRejected = true;
+            }
+            Check("unrecognized DAT0 size values are rejected with both expected interpretations",
+                invalidDatSizeRejected && FilesEqual(invalidDatSizeFixture, invalidDatSnapshot));
+
             var invalidPlanFixture = CreateFixture(Path.Combine(root, "invalid-plan"));
             var beforeInvalidPlan = CaptureTargets(invalidPlanFixture);
             var invalidPlanRejected = false;
@@ -244,7 +284,10 @@ public static class SqPackFontApplyServiceTests
         }
     }
 
-    private static TestFixture CreateFixture(string root, bool includeIndex2FdtSynonym = false)
+    private static TestFixture CreateFixture(
+        string root,
+        bool includeIndex2FdtSynonym = false,
+        int dataSizeUnitBytes = 128)
     {
         var game = Path.Combine(root, "game");
         var sqPack = Path.Combine(game, "sqpack", "ffxiv");
@@ -256,15 +299,18 @@ public static class SqPackFontApplyServiceTests
         var data = Path.Combine(sqPack, "000000.win32.dat0");
         var index1 = Path.Combine(sqPack, "000000.win32.index");
         var index2 = Path.Combine(sqPack, "000000.win32.index2");
-        File.WriteAllBytes(data, BuildDat0());
+        File.WriteAllBytes(data, BuildDat0(dataSizeUnitBytes));
         File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 384u : 256u));
         File.WriteAllBytes(index2, includeIndex2FdtSynonym ? BuildIndex2WithSynonym() : BuildIndex2());
 
         return new TestFixture(root, game, data, index1, index2);
     }
 
-    private static byte[] BuildDat0()
+    private static byte[] BuildDat0(int dataSizeUnitBytes = 128)
     {
+        if (dataSizeUnitBytes is not (128 or 8))
+            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
+
         var bytes = new byte[4096];
         "SqPack"u8.CopyTo(bytes);
         WriteUInt32(bytes, 0x0C, 1024);
@@ -274,7 +320,7 @@ public static class SqPackFontApplyServiceTests
             bytes[i] = (byte)(i % 251);
 
         WriteUInt32(bytes, 1024, 1024);
-        WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / 128));
+        WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / dataSizeUnitBytes));
         WriteUInt32(bytes, 1024 + 0x10, 1);
         WriteHeaderDigest(bytes, 1024);
         return bytes;

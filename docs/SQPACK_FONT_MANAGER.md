@@ -21,7 +21,7 @@ The first writer is intentionally constrained to the Windows International clien
 - All selected resources must target 000000.win32.dat0 (TTMP2 DatFile value 000000).
 - The writer does not create new INDEX/INDEX2 resource entries, write other DAT numbers, or apply general game mods.
 
-FDT Type 2 and TEX Type 4 blocks are copied from the TTMP2 MPD without re-encoding. DAT0 is extended at SqPack alignment boundaries. The writer updates the DAT0 header size/digests, the existing INDEX and INDEX2 offsets, and the relevant SHA-1 segment/header digests. Exact-path synonym-table entries are handled separately from primary hash entries.
+FDT Type 2 and TEX Type 4 blocks are copied from the TTMP2 MPD without re-encoding. DAT0 is extended at SqPack alignment boundaries. The writer detects the original DAT0 data-size field granularity (128-byte or 8-byte units), requires an exact match to the physical file length, and preserves that granularity when updating the header. It does not repair or rewrite an inconsistent source header. The writer updates the DAT0 header size/digests, the existing INDEX and INDEX2 offsets, and the relevant SHA-1 segment/header digests. Exact-path synonym-table entries are handled separately from primary hash entries.
 
 ## Transaction and recovery
 
