@@ -174,10 +174,10 @@
                                        FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
                                        TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
-                        <Button Grid.Column="1" Content="Preview SqPack Plan"
+                        <Button x:Name="PreviewPlanButton" Grid.Column="1" Content="Preview SqPack Plan"
                                 Style="{StaticResource AccentButton}"
                                 Click="PreviewApplyPlanButton_Click" Margin="8,0"/>
-                        <Button Grid.Column="2" Content="Delete"
+                        <Button x:Name="DeleteProfileButton" Grid.Column="2" Content="Delete"
                                 Style="{StaticResource DangerButton}"
                                 Click="DeleteProfileButton_Click" Margin="8,0,0,0"/>
                     </Grid>
@@ -197,7 +197,7 @@
                                      VerticalContentAlignment="Center" Padding="8,4"
                                      TextChanged="GameFolderTextBox_TextChanged"
                                      ToolTip="Folder containing ffxiv_dx11.exe or its parent installation folder"/>
-                            <Button Grid.Column="2" Content="Browse" Click="BrowseGameFolderButton_Click"
+                            <Button x:Name="BrowseGameFolderButton" Grid.Column="2" Content="Browse" Click="BrowseGameFolderButton_Click"
                                     Margin="8,0,0,0" Padding="10,5"/>
                         </Grid>
                     </Border>
