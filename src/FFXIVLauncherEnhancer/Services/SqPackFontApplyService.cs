@@ -1075,30 +1075,32 @@ public sealed class SqPackFontApplyService
         }
 
         // The DAT header also stores a SHA-1 digest for the complete data area
-        // beginning at 0x800. Checking it independently distinguishes a stale
-        // or damaged DAT body from a size-field interpretation problem.
+        // beginning at 0x800. Keep the result until the size-field checks finish
+        // so one report can describe both problems when they occur together.
         var storedDataHash = header.AsSpan(0x20, 20);
         var dataHashStatus = "not present (all zeroes)";
+        string? dataHashFailure = null;
         if (storedDataHash.IndexOfAnyExcept((byte)0) >= 0)
         {
             stream.Position = SqPackDataStart;
             var actualDataHash = SHA1.HashData(stream);
             if (!CryptographicOperations.FixedTimeEquals(actualDataHash, storedDataHash))
             {
-                throw new InvalidDataException(
+                dataHashStatus = "mismatch";
+                dataHashFailure =
                     "The original DAT0 data SHA-1 digest does not match the bytes from offset 0x800 to EOF. " +
                     $"Stored SHA-1: {Convert.ToHexString(storedDataHash)}; " +
                     $"calculated SHA-1: {Convert.ToHexString(actualDataHash)}; " +
-                    $"data bytes: {info.Length - SqPackDataStart}. " +
-                    "The file was not modified. Verify the game files with the official launcher.");
+                    $"data bytes: {info.Length - SqPackDataStart}.";
             }
-
-            dataHashStatus = "verified";
+            else
+            {
+                dataHashStatus = "verified";
+            }
         }
 
-        // SqPack documentation and legacy tooling describe this field using
-        // different granularities. Accept only exact matches and preserve the
-        // unit already present in the source DAT0 when rebuilding its header.
+        // SqPack tooling documents this field with differing granularities.
+        // Accept only exact matches and preserve the source unit when staging.
         var declaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
         var dataBytes = info.Length - SqPackDataStart;
         var matches128ByteUnits =
@@ -1108,11 +1110,13 @@ public sealed class SqPackFontApplyService
             dataBytes % AlternateSqPackDataSizeUnitBytes == 0 &&
             (ulong)declaredUnits == (ulong)(dataBytes / AlternateSqPackDataSizeUnitBytes);
 
-        if (matches128ByteUnits)
-            return SqPackAlignment;
+        if (matches128ByteUnits || matches8ByteUnits)
+        {
+            if (dataHashFailure is not null)
+                throw new InvalidDataException(dataHashFailure + " The file was not modified. Verify the game files with the official launcher.");
 
-        if (matches8ByteUnits)
-            return AlternateSqPackDataSizeUnitBytes;
+            return matches128ByteUnits ? SqPackAlignment : AlternateSqPackDataSizeUnitBytes;
+        }
 
         var expected128 = dataBytes % SqPackAlignment == 0
             ? (dataBytes / SqPackAlignment).ToString(System.Globalization.CultureInfo.InvariantCulture)
@@ -1130,6 +1134,7 @@ public sealed class SqPackFontApplyService
             $"expected at 128-byte units: {expected128}; expected at 8-byte units: {expected8}. " +
             $"Data SHA-1: {dataHashStatus}; header[0x08]: {dataHeaderField08}; " +
             $"DAT number field[0x10]: {dataHeaderDatNumber}; max-file-size field[0x18]: {dataHeaderMaxFileSize}. " +
+            (dataHashFailure is null ? "" : dataHashFailure + " ") +
             "The file was not modified. Verify the game files with the official launcher if neither value matches.");
     }
 
