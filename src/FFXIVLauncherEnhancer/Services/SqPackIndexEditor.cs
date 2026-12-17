@@ -18,6 +18,7 @@ public sealed class SqPackIndexEditor
     private const int FileSegmentOffsetField = IndexHeaderOffset + 0x08;
     private const int FileSegmentSizeField = IndexHeaderOffset + 0x0C;
     private const int FileSegmentHashOffset = IndexHeaderOffset + 0x10;
+    private const int DataFileCountField = IndexHeaderOffset + 0x50;
     private const int SynonymSegmentOffsetField = IndexHeaderOffset + 0x54;
     private const int SynonymSegmentSizeField = IndexHeaderOffset + 0x58;
     private const int SynonymSegmentHashOffset = IndexHeaderOffset + 0x5C;
@@ -153,6 +154,23 @@ public sealed class SqPackIndexEditor
     {
         var raw = GetDataOffset(internalPath);
         return checked((long)(raw & 0xFFFFFFF0u) * 8L);
+    }
+
+    /// <summary>
+    /// Returns the count of data files declared by this index header.
+    /// This is the highest DAT ID plus one, not the number of files currently present on disk.
+    /// </summary>
+    public uint GetDataFileCount() => ReadUInt32(DataFileCountField);
+
+    /// <summary>
+    /// Updates the data-file count in this index and refreshes its header digest.
+    /// </summary>
+    public void SetDataFileCount(uint count)
+    {
+        if (count is < 1 or > 8)
+            throw new ArgumentOutOfRangeException(nameof(count), "SqPack data-file count must be between 1 and 8.");
+        WriteUInt32(DataFileCountField, count);
+        RefreshHeaderDigest();
     }
 
     public bool HasSynonymEntry(string internalPath)
