@@ -2,41 +2,36 @@
 
 ## Decision
 
-Use pre-launch SqPack resource replacement (Scheme A). The application does not load XivAlexander or any runtime resource-hook DLL for fonts. FFXIV must read its normal SqPack resources.
+Use pre-launch SqPack resource replacement (Scheme A). The font workflow does not load XivAlexander or any runtime resource-hook DLL. FFXIV reads the normal SqPack repositories.
 
 ## Current implementation
 
-- The Fonts window is now a SqPack font package manager.
-- Font Generator exports .ttmp2; the manager stores the original archive under %APPDATA%/FFXIVLauncherEnhancer/FontProfiles.
-- Each staged package is inspected without extraction and stored with SHA-256 integrity metadata.
-- TTMP2 Simple and Wizard manifests are supported, including the older TTMP2 1.3s simple schema.
-- The manager requires explicit Wizard option selection when generating a plan. Single-selection groups are enforced.
-- The plan contains only FDT and font-related TEX entries, and preserves their target path, DAT identity, MPD offset/size, and IsDefault flag.
-- Duplicate selected target paths and unsupported DAT identifiers are rejected.
-- The old .ttmp archive importer and loose .mpl importer have been removed. This does not remove TTMP2 1.3s; that remains a TTMP2 package format.
+- The Fonts window imports TTMP2 packages and retains the original archive under %APPDATA%/FFXIVLauncherEnhancer/FontProfiles with SHA-256 integrity metadata.
+- TTMP2 Simple and Wizard manifests are supported, including the 1.3s simple schema.
+- Wizard plans require explicit option selection and enforce single-selection groups.
+- The apply plan retains FDT/TEX target paths, DAT identity, MPD offset/size, and IsDefault.
+- MPD payloads are extracted only after rechecking the original package hash and comparing the apply plan against the freshly inspected manifest.
+- The SqPack writer copies existing Type 2 FDT and Type 4 TEX blocks without re-encoding them.
+- INDEX1 and INDEX2 offset editing includes exact-path synonym table entries, and refreshes affected segment/header SHA-1 digests.
+- The first writer is restricted to existing common/font FDT/TEX resources already indexed in the Windows International client's 000000.win32.dat0 repository. It does not create new index entries or write other DAT numbers.
+- Apply/Restore UI is enabled in Beta builds only. Stable release remains unchanged.
 
-## Safety boundary
+## Write transaction and safety controls
 
-The current implementation stages packages and builds a validated apply plan only. It does not modify .dat, .index, or .index2 files. There is deliberately no live Apply button in this build.
+1. Resolve the selected game directory and verify ffxivgame.ver.
+2. Reject missing, reparse-point, malformed, or unsupported SqPack targets.
+3. Detect running ffxiv_dx11 / ffxiv client processes; if process enumeration is inconclusive, reject writes.
+4. Acquire a per-installation mutex to prevent overlapping writers.
+5. Back up DAT0, INDEX, and INDEX2 and verify their sizes and SHA-256 hashes.
+6. Stage an extended DAT0 and the updated INDEX/INDEX2 files beside the originals.
+7. Verify the Type 2/Type 4 payload structures, all staged offsets, and byte-for-byte payload contents.
+8. Journal each atomic live-file replacement and verify live-file hashes and resource pointers.
+9. Roll back replaced files from the verified snapshot after a caught commit error.
+10. Restore Original validates the FFXIV version and all backup hashes before replacing files. It also snapshots the pre-restore state, journals progress, and can return to that state after an interrupted restore.
 
-A production write backend must implement all of the following before it can be exposed:
+The transaction journal and backups are stored under sqpack/ffxiv/.ffxiv-launcher-enhancer-backups/<transaction-id>/. A backup from a different FFXIV version is deliberately refused.
 
-1. Validate the selected FFXIV game directory and current ffxivgame.ver / repository layout.
-2. Detect every running FFXIV client for the target installation. If process enumeration or module/path inspection is inconclusive, reject writes.
-3. Map each package DatFile and internal path to the exact Windows SqPack repository and index pair.
-4. Validate every FDT/TEX payload signature and binary header, not just the archive offset/size.
-5. Create a pre-write backup of every affected .dat, .index, and .index2 file, including metadata, size, and SHA-256.
-6. Apply changes as a transaction, flush and verify all writes, rebuild/validate index headers and checksums, then write a durable commit journal.
-7. Support rollback after any failed write, unexpected shutdown, or interrupted process.
-8. Test backup restoration and interrupted-transaction recovery against disposable FFXIV SqPack fixtures and a copied game installation.
-
-## Writer dependency and licensing
-
-The most complete existing TTMP2 + transactional SqPack implementation found is TexTools xivModdingFramework 3.1.1.7. It is GPL-3.0 and targets netstandard2.0, but has a substantial dependency tree and directly writes live DAT/index files through its transaction system. It must not be silently linked into this currently unlicensed repository: doing so would introduce GPL-3.0 licensing obligations for the distributed application. Running it in a separate worker process does not automatically remove those obligations.
-
-The alternative is to implement and test a narrow independent FDT/TEX SqPack writer. No third-party GPL implementation has been copied into this project. Do not enable live writes until one of those approaches is selected and its licensing, rollback, and compatibility requirements are resolved.
-
-## Validation completed
+## Remaining release gate
 
 - [x] TTMP2 package inspection for Simple and Wizard layouts.
 - [x] MPD range and internal path validation.
@@ -44,6 +39,16 @@ The alternative is to implement and test a narrow independent FDT/TEX SqPack wri
 - [x] SqPack font package staging with SHA-256 verification.
 - [x] Explicit Wizard option selection and single-selection enforcement.
 - [x] Duplicate target-path and DAT-identifier checks.
-- [ ] Live SqPack write / backup / restore transaction.
-- [ ] Interrupted-write recovery.
-- [ ] Test against a copied FFXIV installation with XivAlexander absent.
+- [x] Existing INDEX1 / INDEX2 offset updates and exact-path synonym support.
+- [x] DAT0 append, header digest, and selected-payload read-back verification.
+- [x] SHA-256 backups, transaction journal, rollback, Restore Original, and synthetic interruption tests.
+- [x] Running FFXIV process guard and per-installation writer mutex.
+- [ ] Integration test against a complete copied FFXIV Windows International installation.
+- [ ] Verify the exact supported font resource set and INDEX synonym distribution on a current game installation.
+- [ ] Verify a real Apply → launch FFXIV → Restore cycle on a disposable game copy before enabling the feature in Stable.
+
+Until the copied-install integration gate passes, this remains an experimental Beta feature and is restricted to existing common/font resources in 000000.win32.dat0.
+
+## Writer dependency and licensing
+
+The most complete existing TTMP2 + transactional SqPack implementation found is TexTools xivModdingFramework 3.1.1.7. It is GPL-3.0 and targets netstandard2.0, but has a substantial dependency tree and directly writes live DAT/index files through its transaction system. It is not linked into this currently unlicensed repository; doing so would introduce GPL-3.0 licensing obligations for the distributed application. No third-party GPL implementation has been copied into this project.
