@@ -1,0 +1,1263 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace FFXIVLauncherEnhancer.Services;
+
+public sealed record SqPackFontWriteProgress(double Percent, string Stage, string Message);
+
+public sealed record SqPackFontTransactionResult(
+    string TransactionId,
+    string GameDirectory,
+    string BackupDirectory,
+    string GameVersion,
+    int ResourceCount,
+    long AppendedBytes,
+    string Status);
+
+/// <summary>
+/// Applies pre-encoded FDT/TEX SqPack blocks to the International client's
+/// common/font repository. Every write is staged, backed up, verified and
+/// journaled before the live INDEX/DAT files are replaced.
+/// </summary>
+public sealed class SqPackFontApplyService
+{
+    private const string DataFileBase = "000000";
+    private const string DataFileName = DataFileBase + ".win32.dat0";
+    private const string Index1FileName = DataFileBase + ".win32.index";
+    private const string Index2FileName = DataFileBase + ".win32.index2";
+    private const string BackupFolderName = ".ffxiv-launcher-enhancer-backups";
+    private const long SqPackDataStart = 2048;
+    private const int SqPackAlignment = 128;
+    private const long MaximumSingleResourceBytes = 256L * 1024 * 1024;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
+
+    private readonly Func<bool> _isGameRunning;
+    private readonly Action<string>? _checkpoint;
+
+    public SqPackFontApplyService(
+        Func<bool>? isGameRunning = null,
+        Action<string>? checkpoint = null)
+    {
+        _isGameRunning = isGameRunning ?? IsAnyGameClientRunning;
+        _checkpoint = checkpoint;
+    }
+
+    public Task<SqPackFontTransactionResult> ApplyAsync(
+        string gamePath,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads,
+        IProgress<SqPackFontWriteProgress>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(
+            () => Apply(gamePath, plan, payloads, progress, cancellationToken),
+            cancellationToken);
+
+    public Task<SqPackFontTransactionResult> RestoreLatestAsync(
+        string gamePath,
+        IProgress<SqPackFontWriteProgress>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(
+            () => RestoreLatest(gamePath, progress, cancellationToken),
+            cancellationToken);
+
+    public SqPackFontTransactionResult Apply(
+        string gamePath,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads,
+        IProgress<SqPackFontWriteProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(payloads);
+        ValidatePlanAndPayloads(plan, payloads);
+
+        var gameDirectory = ResolveGameDirectory(gamePath);
+        var version = ReadGameVersion(gameDirectory);
+        var sqPackDirectory = Path.Combine(gameDirectory, "sqpack", "ffxiv");
+        ValidateSqPackDirectory(sqPackDirectory);
+        EnsureNoGameClient();
+
+        using var mutex = AcquireWriterMutex(sqPackDirectory);
+        EnsureNoGameClient();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var targets = GetTargetFiles(sqPackDirectory);
+        ValidateTargetFiles(targets);
+
+        var index1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
+        var index2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
+        var originalOffsets = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in plan.Resources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var index1Offset = index1.GetDataOffset(entry.FullPath);
+            var index2Offset = index2.GetDataOffset(entry.FullPath);
+            if (index1Offset == 0 || index2Offset == 0)
+                throw new InvalidDataException(
+                    $"The target font resource '{entry.FullPath}' has no existing DAT0 entry.");
+            if (index1Offset != index2Offset)
+                throw new InvalidDataException(
+                    $"INDEX and INDEX2 disagree about the current location of '{entry.FullPath}'.");
+            if ((index1Offset & 0x0F) != 0)
+                throw new InvalidDataException(
+                    $"The current resource '{entry.FullPath}' is not stored in DAT0.");
+            originalOffsets.Add(entry.FullPath, index1Offset);
+        }
+
+        var dataLength = new FileInfo(targets.Data).Length;
+        if (dataLength < SqPackDataStart || dataLength % SqPackAlignment != 0)
+            throw new InvalidDataException("The original SqPack DAT0 file is not correctly aligned.");
+
+        var appendedBytesEstimate = EstimateAppendedBytes(plan, payloads, dataLength);
+        EnsureFreeSpace(sqPackDirectory, targets, appendedBytesEstimate);
+
+        var transactionId = Guid.NewGuid().ToString("N");
+        var backupDirectory = Path.Combine(sqPackDirectory, BackupFolderName, transactionId);
+        Directory.CreateDirectory(backupDirectory);
+
+        var manifest = CreateManifest(
+            transactionId,
+            gameDirectory,
+            version,
+            plan,
+            backupDirectory,
+            targets);
+
+        var stagingPaths = CreateStagingPaths(targets, transactionId);
+        var replaced = new List<string>();
+
+        try
+        {
+            Report(progress, 0.02, "Backup", "Creating and verifying backups of DAT0, INDEX and INDEX2.");
+            CreateVerifiedBackups(manifest, targets);
+            manifest.Status = "Prepared";
+            SaveManifest(manifest);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureNoGameClient();
+
+            Report(progress, 0.12, "Stage DAT0", "Appending validated font resource blocks to a staging DAT0 file.");
+            var newOffsets = StageDataFile(
+                targets.Data,
+                stagingPaths.Data,
+                plan,
+                payloads,
+                cancellationToken,
+                progress);
+            manifest.Status = "DataStaged";
+            SaveManifest(manifest);
+
+            Report(progress, 0.58, "Stage INDEX", "Updating existing resource pointers and SHA-1 digests.");
+            var stagedIndex1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
+            var stagedIndex2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
+            foreach (var entry in plan.Resources)
+            {
+                var rawOffset = newOffsets[entry.FullPath];
+                stagedIndex1.SetDataOffset(entry.FullPath, rawOffset);
+                stagedIndex2.SetDataOffset(entry.FullPath, rawOffset);
+            }
+
+            WriteDurableFile(stagingPaths.Index1, stagedIndex1.ToArray());
+            WriteDurableFile(stagingPaths.Index2, stagedIndex2.ToArray());
+
+            manifest.Status = "Staged";
+            foreach (var file in manifest.Files)
+                file.StagedSha256 = ComputeSha256(stagingPaths.ForName(file.Name));
+            SaveManifest(manifest);
+
+            Report(progress, 0.72, "Verify staging", "Reading back every changed index pointer and DAT block.");
+            VerifyStagedFiles(
+                stagingPaths,
+                targets,
+                plan,
+                payloads,
+                newOffsets,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureNoGameClient();
+            manifest.Status = "Applying";
+            SaveManifest(manifest);
+
+            Report(progress, 0.82, "Commit DAT0", "Replacing the DAT0 file with the verified staging copy.");
+            ReplaceFileAtomically(stagingPaths.Data, targets.Data);
+            replaced.Add(targets.Data);
+            manifest.Status = "DataCommitted";
+            SaveManifest(manifest);
+            _checkpoint?.Invoke("DataCommitted");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureNoGameClient();
+
+            Report(progress, 0.89, "Commit INDEX", "Replacing INDEX and INDEX2 with their verified staging copies.");
+            ReplaceFileAtomically(stagingPaths.Index1, targets.Index1);
+            replaced.Add(targets.Index1);
+            manifest.Status = "Index1Committed";
+            SaveManifest(manifest);
+            _checkpoint?.Invoke("Index1Committed");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureNoGameClient();
+
+            ReplaceFileAtomically(stagingPaths.Index2, targets.Index2);
+            replaced.Add(targets.Index2);
+            manifest.Status = "Index2Committed";
+            SaveManifest(manifest);
+            _checkpoint?.Invoke("Index2Committed");
+
+            Report(progress, 0.96, "Verify live files", "Verifying the live SqPack files against their staged SHA-256 values.");
+            VerifyLiveHashes(manifest);
+            VerifyLiveResourceOffsets(targets, plan, newOffsets, new FileInfo(targets.Data).Length);
+
+            manifest.Status = "Committed";
+            manifest.CompletedAtUtc = DateTimeOffset.UtcNow;
+            SaveManifest(manifest);
+
+            CleanupStaging(stagingPaths);
+            Report(progress, 1.0, "Complete", "Font resources were applied. Restart FFXIV to load the updated resources.");
+
+            return new SqPackFontTransactionResult(
+                transactionId,
+                gameDirectory,
+                backupDirectory,
+                version,
+                plan.Resources.Count,
+                new FileInfo(targets.Data).Length - dataLength,
+                manifest.Status);
+        }
+        catch (Exception applyError)
+        {
+            if (replaced.Count > 0)
+            {
+                try
+                {
+                    manifest.Status = "RollingBack";
+                    manifest.LastError = applyError.ToString();
+                    SaveManifest(manifest);
+                    RollbackReplacedFiles(manifest, replaced, progress);
+                    manifest.Status = "RolledBack";
+                    manifest.CompletedAtUtc = DateTimeOffset.UtcNow;
+                    SaveManifest(manifest);
+                }
+                catch (Exception rollbackError)
+                {
+                    manifest.Status = "RollbackFailed";
+                    manifest.LastError = applyError + Environment.NewLine + rollbackError;
+                    SaveManifestBestEffort(manifest);
+                    throw new AggregateException(
+                        "SqPack writing failed and automatic rollback also failed. Keep the backup folder and do not launch FFXIV until recovery is completed.",
+                        applyError,
+                        rollbackError);
+                }
+            }
+            else
+            {
+                manifest.Status = "StagingFailed";
+                manifest.LastError = applyError.ToString();
+                SaveManifestBestEffort(manifest);
+            }
+
+            CleanupStaging(stagingPaths);
+            throw;
+        }
+    }
+
+    public SqPackFontTransactionResult RestoreLatest(
+        string gamePath,
+        IProgress<SqPackFontWriteProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var gameDirectory = ResolveGameDirectory(gamePath);
+        var currentVersion = ReadGameVersion(gameDirectory);
+        var sqPackDirectory = Path.Combine(gameDirectory, "sqpack", "ffxiv");
+        ValidateSqPackDirectory(sqPackDirectory);
+        EnsureNoGameClient();
+
+        using var mutex = AcquireWriterMutex(sqPackDirectory);
+        EnsureNoGameClient();
+
+        var backupRoot = Path.Combine(sqPackDirectory, BackupFolderName);
+        if (!Directory.Exists(backupRoot))
+            throw new DirectoryNotFoundException("No SqPack font backup exists for this game installation.");
+
+        var manifests = Directory.EnumerateFiles(backupRoot, "transaction.json", SearchOption.AllDirectories)
+            .Select(TryReadManifest)
+            .Where(x => x is not null)
+            .Cast<SqPackFontTransactionManifest>()
+            .Where(x => string.Equals(x.GameDirectory, gameDirectory, StringComparison.OrdinalIgnoreCase))
+            .Where(x => x.Status is "Committed" or "RollbackFailed" or "Applying" or "DataCommitted" or "Index1Committed" or "Index2Committed")
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .ToArray();
+
+        var manifest = manifests.FirstOrDefault()
+            ?? throw new InvalidOperationException("There is no committed or recoverable SqPack font transaction to restore.");
+
+        if (!string.Equals(manifest.GameVersion, currentVersion, StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                $"The backup belongs to FFXIV version {manifest.GameVersion}, but this installation is now {currentVersion}. Restore was blocked to protect the updated game files.");
+
+        ValidateManifestPaths(manifest, sqPackDirectory);
+        VerifyBackups(manifest);
+
+        var targets = GetTargetFiles(sqPackDirectory);
+        EnsureNoGameClient();
+
+        var rollbackFiles = new List<SqPackManifestFile>();
+        foreach (var file in manifest.Files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var target = file.TargetPath;
+            var currentCopy = Path.Combine(manifest.BackupDirectory, file.Name + ".pre-restore");
+            File.Copy(target, currentCopy, overwrite: true);
+            rollbackFiles.Add(new SqPackManifestFile
+            {
+                Name = file.Name + ".pre-restore",
+                TargetPath = target,
+                BackupPath = currentCopy,
+                OriginalSha256 = ComputeSha256(target),
+                OriginalLength = new FileInfo(target).Length,
+                StagedSha256 = file.OriginalSha256
+            });
+        }
+
+        var restored = new List<string>();
+        try
+        {
+            manifest.Status = "Restoring";
+            SaveManifest(manifest);
+            Report(progress, 0.1, "Restore", "Restoring original DAT0, INDEX and INDEX2 files.");
+
+            foreach (var file in manifest.Files.OrderBy(x => RestoreOrder(x.Name)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                EnsureNoGameClient();
+                var stagedRestore = file.TargetPath + "." + manifest.TransactionId + ".restore";
+                File.Copy(file.BackupPath, stagedRestore, overwrite: true);
+                ReplaceFileAtomically(stagedRestore, file.TargetPath);
+                restored.Add(file.TargetPath);
+                manifest.Status = "RestoreProgress";
+                SaveManifest(manifest);
+                Report(progress,
+                    0.1 + (0.75 * restored.Count / manifest.Files.Count),
+                    "Restore",
+                    "Restored " + file.Name);
+                _checkpoint?.Invoke("Restored:" + file.Name);
+            }
+
+            foreach (var file in manifest.Files)
+            {
+                if (!string.Equals(ComputeSha256(file.TargetPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Restored file hash does not match the verified backup: {file.Name}");
+            }
+
+            manifest.Status = "Restored";
+            manifest.RestoredAtUtc = DateTimeOffset.UtcNow;
+            SaveManifest(manifest);
+            Report(progress, 1.0, "Complete", "Original SqPack font resources have been restored. Restart FFXIV.");
+            return new SqPackFontTransactionResult(
+                manifest.TransactionId,
+                gameDirectory,
+                manifest.BackupDirectory,
+                manifest.GameVersion,
+                manifest.Files.Count,
+                0,
+                manifest.Status);
+        }
+        catch (Exception restoreError)
+        {
+            if (restored.Count > 0)
+            {
+                try
+                {
+                    foreach (var rollback in rollbackFiles.Where(x => restored.Contains(x.TargetPath, StringComparer.OrdinalIgnoreCase)))
+                    {
+                        var temp = rollback.TargetPath + "." + manifest.TransactionId + ".rollback";
+                        File.Copy(rollback.BackupPath, temp, overwrite: true);
+                        ReplaceFileAtomically(temp, rollback.TargetPath);
+                    }
+
+                    manifest.Status = "RestoreRolledBack";
+                    manifest.LastError = restoreError.ToString();
+                    SaveManifest(manifest);
+                }
+                catch (Exception rollbackError)
+                {
+                    manifest.Status = "RestoreRollbackFailed";
+                    manifest.LastError = restoreError + Environment.NewLine + rollbackError;
+                    SaveManifestBestEffort(manifest);
+                    throw new AggregateException(
+                        "Font restore failed and could not return all files to their previous state. Keep the transaction folder and do not launch FFXIV.",
+                        restoreError,
+                        rollbackError);
+                }
+            }
+            else
+            {
+                manifest.Status = "RestoreFailed";
+                manifest.LastError = restoreError.ToString();
+                SaveManifestBestEffort(manifest);
+            }
+
+            throw;
+        }
+        finally
+        {
+            foreach (var rollback in rollbackFiles)
+                TryDeleteFile(rollback.BackupPath);
+        }
+    }
+
+    public string? GetLatestBackupDirectory(string gamePath)
+    {
+        var gameDirectory = ResolveGameDirectory(gamePath);
+        var sqPackDirectory = Path.Combine(gameDirectory, "sqpack", "ffxiv");
+        var backupRoot = Path.Combine(sqPackDirectory, BackupFolderName);
+        if (!Directory.Exists(backupRoot))
+            return null;
+
+        return Directory.EnumerateFiles(backupRoot, "transaction.json", SearchOption.AllDirectories)
+            .Select(TryReadManifest)
+            .Where(x => x is not null &&
+                        string.Equals(x.GameDirectory, gameDirectory, StringComparison.OrdinalIgnoreCase) &&
+                        x.Status is "Committed" or "RollbackFailed" or "Applying" or "DataCommitted" or "Index1Committed" or "Index2Committed")
+            .OrderByDescending(x => x!.CreatedAtUtc)
+            .FirstOrDefault()?.BackupDirectory;
+    }
+
+    private static SqPackFontTransactionResult Apply(
+        string gamePath,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads,
+        IProgress<SqPackFontWriteProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException();
+    }
+
+    private SqPackFontTransactionManifest CreateManifest(
+        string transactionId,
+        string gameDirectory,
+        string gameVersion,
+        SqPackFontApplyPlan plan,
+        string backupDirectory,
+        TargetFiles targets)
+    {
+        var files = new[]
+        {
+            CreateManifestFile(DataFileName, targets.Data, backupDirectory),
+            CreateManifestFile(Index1FileName, targets.Index1, backupDirectory),
+            CreateManifestFile(Index2FileName, targets.Index2, backupDirectory)
+        };
+
+        return new SqPackFontTransactionManifest
+        {
+            TransactionId = transactionId,
+            GameDirectory = gameDirectory,
+            GameVersion = gameVersion,
+            ProfileName = plan.ProfileName,
+            PackageSha256 = plan.PackageSha256,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            Status = "CreatingBackup",
+            BackupDirectory = backupDirectory,
+            Files = files
+        };
+    }
+
+    private static SqPackManifestFile CreateManifestFile(string name, string target, string backupDirectory) =>
+        new()
+        {
+            Name = name,
+            TargetPath = target,
+            BackupPath = Path.Combine(backupDirectory, name + ".bak")
+        };
+
+    private static void CreateVerifiedBackups(SqPackFontTransactionManifest manifest, TargetFiles targets)
+    {
+        foreach (var file in manifest.Files)
+        {
+            if (!File.Exists(file.TargetPath))
+                throw new FileNotFoundException("A required SqPack file is missing.", file.TargetPath);
+
+            File.Copy(file.TargetPath, file.BackupPath, overwrite: false);
+            file.OriginalLength = new FileInfo(file.TargetPath).Length;
+            file.OriginalSha256 = ComputeSha256(file.TargetPath);
+            var backupHash = ComputeSha256(file.BackupPath);
+            if (!string.Equals(file.OriginalSha256, backupHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Backup verification failed for {file.Name}.");
+
+            if (new FileInfo(file.BackupPath).Length != file.OriginalLength)
+                throw new InvalidDataException($"Backup size verification failed for {file.Name}.");
+        }
+    }
+
+    private Dictionary<string, uint> StageDataFile(
+        string originalDataPath,
+        string stagedDataPath,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads,
+        CancellationToken cancellationToken,
+        IProgress<SqPackFontWriteProgress>? progress)
+    {
+        File.Copy(originalDataPath, stagedDataPath, overwrite: false);
+        var result = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+        var contentOffsets = new Dictionary<string, (byte[] Data, uint Offset)>(StringComparer.Ordinal);
+
+        using var stream = new FileStream(
+            stagedDataPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None,
+            bufferSize: 1024 * 1024, FileOptions.SequentialScan);
+
+        stream.Position = stream.Length;
+        var total = plan.Resources.Count;
+        for (var index = 0; index < total; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var entry = plan.Resources[index];
+            var payload = payloads[entry.FullPath];
+            var payloadHash = Convert.ToHexString(SHA256.HashData(payload));
+            if (contentOffsets.TryGetValue(payloadHash, out var existing))
+            {
+                if (!payload.AsSpan().SequenceEqual(existing.Data))
+                    throw new InvalidDataException("A SHA-256 collision was detected between font resources.");
+                result.Add(entry.FullPath, existing.Offset);
+                continue;
+            }
+
+            var padding = (SqPackAlignment - (stream.Position % SqPackAlignment)) % SqPackAlignment;
+            if (padding > 0)
+                stream.Write(new byte[padding]);
+
+            var start = stream.Position;
+            if (start % 8 != 0)
+                throw new InvalidDataException("The appended SqPack resource is not 8-byte aligned.");
+
+            var rawOffset64 = checked((ulong)start / 8UL);
+            if (rawOffset64 > 0x0FFFFFFFUL)
+                throw new InvalidDataException("The font DAT0 file has reached the maximum addressable SqPack offset.");
+
+            var rawOffset = checked((uint)rawOffset64);
+            stream.Write(payload);
+
+            if (payload.Length % SqPackAlignment != 0)
+            {
+                var trailingPadding = SqPackAlignment - (payload.Length % SqPackAlignment);
+                stream.Write(new byte[trailingPadding]);
+            }
+
+            contentOffsets.Add(payloadHash, (payload, rawOffset));
+            result.Add(entry.FullPath, rawOffset);
+            Report(progress,
+                0.12 + (0.36 * (index + 1) / total),
+                "Stage DAT0",
+                $"Prepared {index + 1}/{total}: {Path.GetFileName(entry.FullPath)}");
+        }
+
+        stream.Flush(flushToDisk: true);
+        UpdateDatHeader(stream);
+        stream.Flush(flushToDisk: true);
+        return result;
+    }
+
+    private static void UpdateDatHeader(FileStream stream)
+    {
+        if (stream.Length < SqPackDataStart || (stream.Length - SqPackDataStart) % SqPackAlignment != 0)
+            throw new InvalidDataException("The staged DAT0 length is not a valid SqPack alignment.");
+
+        var header = new byte[1024];
+        stream.Position = 1024;
+        stream.ReadExactly(header);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0, 4)) != 1024)
+            throw new InvalidDataException("The DAT0 data header size is invalid.");
+
+        var dataSizeUnits = checked((uint)((stream.Length - SqPackDataStart) / SqPackAlignment));
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x0C, 4), dataSizeUnits);
+
+        stream.Position = SqPackDataStart;
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        var buffer = new byte[1024 * 1024];
+        long remaining = stream.Length - SqPackDataStart;
+        while (remaining > 0)
+        {
+            var read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+            if (read <= 0)
+                throw new EndOfStreamException("Unable to calculate the staged DAT0 data digest.");
+            sha.AppendData(buffer, 0, read);
+            remaining -= read;
+        }
+
+        var dataDigest = sha.GetHashAndReset();
+        header.AsSpan(0x20, 64).Clear();
+        dataDigest.CopyTo(header.AsSpan(0x20, dataDigest.Length));
+
+        var headerDigest = SHA1.HashData(header.AsSpan(0, 960));
+        header.AsSpan(960, 64).Clear();
+        headerDigest.CopyTo(header.AsSpan(960, headerDigest.Length));
+
+        stream.Position = 1024;
+        stream.Write(header);
+    }
+
+    private static void VerifyStagedFiles(
+        StagingPaths staged,
+        TargetFiles targets,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads,
+        IReadOnlyDictionary<string, uint> newOffsets,
+        CancellationToken cancellationToken)
+    {
+        var index1 = SqPackIndexEditor.Load(staged.Index1, isIndex2: false);
+        var index2 = SqPackIndexEditor.Load(staged.Index2, isIndex2: true);
+        var dataLength = new FileInfo(staged.Data).Length;
+
+        using var data = new FileStream(staged.Data, FileMode.Open, FileAccess.Read, FileShare.Read);
+        foreach (var entry in plan.Resources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var index1Offset = index1.GetDataOffset(entry.FullPath);
+            var index2Offset = index2.GetDataOffset(entry.FullPath);
+            var expected = newOffsets[entry.FullPath];
+
+            if (index1Offset != expected || index2Offset != expected)
+                throw new InvalidDataException($"The staged indexes do not point to the new resource '{entry.FullPath}'.");
+            if ((index1Offset & 0x0F) != 0)
+                throw new InvalidDataException("The staged resource points to a DAT file other than DAT0.");
+
+            var dataOffset = checked((long)(index1Offset & 0xFFFFFFF0u) * 8L);
+            var payload = payloads[entry.FullPath];
+            if (dataOffset < SqPackDataStart || dataOffset > dataLength - payload.Length)
+                throw new InvalidDataException($"The staged resource offset is outside DAT0: {entry.FullPath}.");
+
+            data.Position = dataOffset;
+            var actual = new byte[payload.Length];
+            data.ReadExactly(actual);
+            if (!actual.AsSpan().SequenceEqual(payload))
+                throw new InvalidDataException($"The staged DAT0 resource did not match its TTMP2 payload: {entry.FullPath}.");
+        }
+
+        UpdateDatHeaderCheck(staged.Data);
+    }
+
+    private static void UpdateDatHeaderCheck(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < SqPackDataStart)
+            throw new InvalidDataException("The staged DAT0 file is truncated.");
+
+        var header = new byte[1024];
+        stream.Position = 1024;
+        stream.ReadExactly(header);
+        var fileUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
+        if ((long)fileUnits * SqPackAlignment != stream.Length - SqPackDataStart)
+            throw new InvalidDataException("The staged DAT0 size header does not match the file length.");
+
+        var headerDigest = SHA1.HashData(header.AsSpan(0, 960));
+        if (!CryptographicOperations.FixedTimeEquals(headerDigest, header.AsSpan(960, 20)))
+            throw new InvalidDataException("The staged DAT0 header SHA-1 verification failed.");
+    }
+
+    private static void VerifyLiveHashes(SqPackFontTransactionManifest manifest)
+    {
+        foreach (var file in manifest.Files)
+        {
+            if (!string.Equals(ComputeSha256(file.TargetPath), file.StagedSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"The live SqPack file failed SHA-256 verification: {file.Name}");
+        }
+    }
+
+    private static void VerifyLiveResourceOffsets(
+        TargetFiles targets,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, uint> offsets,
+        long dataLength)
+    {
+        var index1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
+        var index2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
+
+        foreach (var entry in plan.Resources)
+        {
+            var expected = offsets[entry.FullPath];
+            var offset1 = index1.GetDataOffset(entry.FullPath);
+            var offset2 = index2.GetDataOffset(entry.FullPath);
+            var byteOffset = checked((long)(expected & 0xFFFFFFF0u) * 8L);
+
+            if (offset1 != expected || offset2 != expected ||
+                byteOffset < SqPackDataStart || byteOffset >= dataLength)
+            {
+                throw new InvalidDataException($"The live SqPack indexes do not resolve '{entry.FullPath}' to the new DAT0 data.");
+            }
+        }
+    }
+
+    private static void RollbackReplacedFiles(
+        SqPackFontTransactionManifest manifest,
+        IReadOnlyCollection<string> replaced,
+        IProgress<SqPackFontWriteProgress>? progress)
+    {
+        foreach (var file in manifest.Files.Where(x => replaced.Contains(x.TargetPath, StringComparer.OrdinalIgnoreCase)))
+        {
+            if (!File.Exists(file.BackupPath) ||
+                !string.Equals(ComputeSha256(file.BackupPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"Cannot rollback because the verified backup is missing or corrupted: {file.Name}");
+            }
+
+            var rollbackPath = file.TargetPath + "." + manifest.TransactionId + ".rollback";
+            File.Copy(file.BackupPath, rollbackPath, overwrite: true);
+            ReplaceFileAtomically(rollbackPath, file.TargetPath);
+            Report(progress, 0.95, "Rollback", "Restored original " + file.Name);
+        }
+
+        foreach (var file in manifest.Files)
+        {
+            if (!string.Equals(ComputeSha256(file.TargetPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Rollback verification failed for {file.Name}.");
+        }
+    }
+
+    private static void ValidatePlanAndPayloads(
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads)
+    {
+        if (string.IsNullOrWhiteSpace(plan.ProfileId) ||
+            string.IsNullOrWhiteSpace(plan.ProfileName) ||
+            !Regex.IsMatch(plan.PackageSha256, "^[0-9A-Fa-f]{64}$"))
+        {
+            throw new InvalidDataException("The TTMP2 font apply plan metadata is invalid.");
+        }
+
+        if (plan.Resources.Count == 0 || plan.Resources.Count > 512)
+            throw new InvalidDataException("The font apply plan contains an unsupported number of resources.");
+
+        if (payloads.Count != plan.Resources.Count)
+            throw new InvalidDataException("The font payload set does not match the selected apply plan.");
+
+        var duplicatePaths = plan.Resources
+            .GroupBy(x => x.FullPath, StringComparer.OrdinalIgnoreCase)
+            .Where(x => x.Count() != 1)
+            .Select(x => x.Key)
+            .ToArray();
+        if (duplicatePaths.Length > 0)
+            throw new InvalidDataException("The apply plan contains duplicate resource targets.");
+
+        foreach (var entry in plan.Resources)
+        {
+            var path = NormalizeFontPath(entry.FullPath);
+            if (!string.Equals(path, entry.FullPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"The resource path is not canonical: {entry.FullPath}.");
+
+            var datBase = ParseDatFileBase(entry.DatFile);
+            if (!datBase.Equals(DataFileBase, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    $"This first SqPack font writer supports only common/font resources stored in {DataFileBase}.win32.dat0. The package requests {entry.DatFile}.");
+
+            if (!payloads.TryGetValue(entry.FullPath, out var payload) || payload is null)
+                throw new InvalidDataException($"The payload for '{entry.FullPath}' is missing.");
+            if (payload.Length <= 0 || payload.LongLength > MaximumSingleResourceBytes ||
+                payload.LongLength != entry.ModSize)
+            {
+                throw new InvalidDataException($"The TTMP2 payload size is invalid for '{entry.FullPath}'.");
+            }
+
+            ValidateSqPackResourceBlock(entry.FullPath, payload);
+        }
+    }
+
+    private static string NormalizeFontPath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var normalized = path.Replace('\\', '/').Trim('/');
+        if (normalized.Contains("..", StringComparison.Ordinal) ||
+            normalized.StartsWith("/", StringComparison.Ordinal) ||
+            !normalized.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException($"Only safe common/font resources can be applied: '{path}'.");
+        }
+
+        var extension = Path.GetExtension(normalized);
+        if (!extension.Equals(".fdt", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".tex", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException($"The font writer only accepts FDT and TEX resources: '{path}'.");
+        }
+
+        return normalized.ToLowerInvariant();
+    }
+
+    private static string ParseDatFileBase(string datFile)
+    {
+        if (string.IsNullOrWhiteSpace(datFile))
+            throw new InvalidDataException("The TTMP2 resource has no DAT identity.");
+
+        var value = datFile.Trim();
+        var match = Regex.Match(
+            value,
+            "^(?<base>[0-9A-Fa-f]{6})(?:\\.win32\\.dat(?<number>[0-7]))?$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!match.Success)
+            throw new InvalidDataException($"The TTMP2 DAT identifier is invalid: '{datFile}'.");
+
+        if (match.Groups["number"].Success && match.Groups["number"].Value != "0")
+            throw new InvalidDataException("This SqPack font writer only supports DAT0 resources.");
+
+        return match.Groups["base"].Value.ToLowerInvariant();
+    }
+
+    private static void ValidateSqPackResourceBlock(string path, byte[] payload)
+    {
+        if (payload.Length < 128 || payload.Length % SqPackAlignment != 0)
+            throw new InvalidDataException($"The SqPack payload for '{path}' is not 128-byte aligned.");
+
+        var headerLength = ReadUInt32(payload, 0);
+        var contentType = ReadUInt32(payload, 4);
+        var uncompressedSize = ReadUInt32(payload, 8);
+        if (headerLength < 24 || headerLength > payload.Length || headerLength % SqPackAlignment != 0 ||
+            uncompressedSize == 0)
+        {
+            throw new InvalidDataException($"The SqPack payload header is invalid for '{path}'.");
+        }
+
+        if (path.EndsWith(".fdt", StringComparison.OrdinalIgnoreCase))
+        {
+            if (contentType != 2)
+                throw new InvalidDataException($"The FDT payload is not a SqPack Type 2 block: '{path}'.");
+
+            var blockCount = ReadUInt32(payload, 20);
+            if (blockCount == 0 || blockCount > 100_000 || 24L + blockCount * 8L > headerLength)
+                throw new InvalidDataException($"The FDT block table is invalid: '{path}'.");
+
+            long decompressedTotal = 0;
+            for (var i = 0; i < blockCount; i++)
+            {
+                var entry = checked(24 + (int)i * 8);
+                var relativeOffset = ReadUInt32(payload, entry);
+                var compressedSize = ReadUInt16(payload, entry + 4);
+                var blockSize = ReadUInt16(payload, entry + 6);
+                if (compressedSize == 0 || blockSize == 0 ||
+                    (long)headerLength + relativeOffset + compressedSize > payload.Length)
+                {
+                    throw new InvalidDataException($"An FDT compressed block is outside the payload: '{path}'.");
+                }
+                decompressedTotal += blockSize;
+            }
+
+            if (decompressedTotal < uncompressedSize)
+                throw new InvalidDataException($"The FDT block sizes do not cover the declared file size: '{path}'.");
+            return;
+        }
+
+        if (contentType != 4)
+            throw new InvalidDataException($"The TEX payload is not a SqPack Type 4 block: '{path}'.");
+
+        var mipCount = ReadUInt32(payload, 20);
+        if (mipCount == 0 || mipCount > 32 || 24L + mipCount * 20L > headerLength)
+            throw new InvalidDataException($"The TEX mipmap table is invalid: '{path}'.");
+
+        var mipInfosOffset = 24;
+        var sizeTableOffset = checked(24 + (int)mipCount * 20);
+        var totalParts = 0L;
+        var mipRecords = new List<(uint Offset, uint CompressedSize, uint UncompressedSize, uint FirstPart, uint PartCount)>();
+
+        for (var i = 0; i < mipCount; i++)
+        {
+            var offset = checked(mipInfosOffset + (int)i * 20);
+            var record = (
+                Offset: ReadUInt32(payload, offset),
+                CompressedSize: ReadUInt32(payload, offset + 4),
+                UncompressedSize: ReadUInt32(payload, offset + 8),
+                FirstPart: ReadUInt32(payload, offset + 12),
+                PartCount: ReadUInt32(payload, offset + 16));
+            if (record.Offset < 80 || record.CompressedSize == 0 ||
+                record.UncompressedSize == 0 || record.PartCount == 0)
+            {
+                throw new InvalidDataException($"A TEX mipmap descriptor is invalid: '{path}'.");
+            }
+
+            totalParts += record.PartCount;
+            if (totalParts > 100_000)
+                throw new InvalidDataException($"The TEX block table is unreasonably large: '{path}'.");
+            mipRecords.Add(record);
+        }
+
+        if ((long)sizeTableOffset + totalParts * 2 > headerLength)
+            throw new InvalidDataException($"The TEX compressed-size table exceeds its header: '{path}'.");
+
+        foreach (var mip in mipRecords)
+        {
+            if ((long)mip.FirstPart + mip.PartCount > totalParts ||
+                (long)headerLength + mip.Offset + mip.CompressedSize > payload.Length)
+            {
+                throw new InvalidDataException($"A TEX mipmap data range is outside its payload: '{path}'.");
+            }
+
+            long compressedTotal = 0;
+            for (var i = 0; i < mip.PartCount; i++)
+                compressedTotal += ReadUInt16(payload, checked(sizeTableOffset + ((int)mip.FirstPart + (int)i) * 2));
+
+            if (compressedTotal != mip.CompressedSize)
+                throw new InvalidDataException($"The TEX mipmap block lengths do not match the declared size: '{path}'.");
+        }
+    }
+
+    private static long EstimateAppendedBytes(
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads,
+        long dataLength)
+    {
+        var uniqueHashes = new HashSet<string>(StringComparer.Ordinal);
+        long estimate = 0;
+        foreach (var entry in plan.Resources)
+        {
+            var payload = payloads[entry.FullPath];
+            var hash = Convert.ToHexString(SHA256.HashData(payload));
+            if (!uniqueHashes.Add(hash))
+                continue;
+
+            var nextAligned = Align(dataLength + estimate, SqPackAlignment);
+            estimate = checked(nextAligned - dataLength + payload.Length);
+            estimate = Align(estimate, SqPackAlignment);
+        }
+
+        return estimate;
+    }
+
+    private static void EnsureFreeSpace(string sqPackDirectory, TargetFiles targets, long appendedBytes)
+    {
+        var originalBytes = new FileInfo(targets.Data).Length +
+                            new FileInfo(targets.Index1).Length +
+                            new FileInfo(targets.Index2).Length;
+        var required = checked(originalBytes * 2 + appendedBytes + 128L * 1024 * 1024);
+        var driveRoot = Path.GetPathRoot(sqPackDirectory)
+            ?? throw new InvalidOperationException("Unable to determine the FFXIV installation volume.");
+        var freeSpace = new DriveInfo(driveRoot).AvailableFreeSpace;
+
+        if (freeSpace < required)
+            throw new IOException(
+                $"There is not enough free space for a verified backup and staged SqPack transaction. Required approximately {required / (1024 * 1024)} MB, available {freeSpace / (1024 * 1024)} MB.");
+    }
+
+    private static void ValidateSqPackDirectory(string path)
+    {
+        if (!Directory.Exists(path))
+            throw new DirectoryNotFoundException(
+                "The selected FFXIV installation does not contain game/sqpack/ffxiv.");
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException("The FFXIV SqPack directory cannot be a symbolic link or reparse point.");
+    }
+
+    private static TargetFiles GetTargetFiles(string sqPackDirectory) =>
+        new(
+            Path.Combine(sqPackDirectory, DataFileName),
+            Path.Combine(sqPackDirectory, Index1FileName),
+            Path.Combine(sqPackDirectory, Index2FileName));
+
+    private static void ValidateTargetFiles(TargetFiles targets)
+    {
+        foreach (var path in new[] { targets.Data, targets.Index1, targets.Index2 })
+        {
+            if (!File.Exists(path))
+                throw new FileNotFoundException("A required FFXIV SqPack file is missing.", path);
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("SqPack files cannot be symbolic links or reparse points.");
+        }
+    }
+
+    private static void EnsureNoGameClient()
+    {
+        if (_unused) { }
+    }
+
+    private static bool _unused => false;
+
+    private static bool IsAnyGameClientRunning()
+    {
+        try
+        {
+            foreach (var name in new[] { "ffxiv_dx11", "ffxiv" })
+            {
+                var processes = Process.GetProcessesByName(name);
+                try
+                {
+                    if (processes.Length > 0)
+                        return true;
+                }
+                finally
+                {
+                    foreach (var process in processes)
+                        process.Dispose();
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                "Unable to verify whether FFXIV is running. SqPack writes are blocked for safety.", ex);
+        }
+    }
+
+    private void EnsureNoGameClientInstance()
+    {
+        try
+        {
+            if (_isGameRunning())
+                throw new InvalidOperationException("Close every FFXIV client before applying or restoring font resources.");
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                "Unable to verify the FFXIV process state. SqPack writes are blocked for safety.", ex);
+        }
+    }
+
+    private static string ResolveGameDirectory(string gamePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(gamePath);
+        var fullPath = Path.GetFullPath(gamePath.Trim().Trim('"'));
+
+        if (File.Exists(Path.Combine(fullPath, "ffxiv_dx11.exe")))
+            return fullPath;
+
+        var nestedGame = Path.Combine(fullPath, "game");
+        if (File.Exists(Path.Combine(nestedGame, "ffxiv_dx11.exe")))
+            return nestedGame;
+
+        throw new DirectoryNotFoundException(
+            "Select the FFXIV game folder or its parent installation folder. The folder must contain ffxiv_dx11.exe.");
+    }
+
+    private static string ReadGameVersion(string gameDirectory)
+    {
+        var path = Path.Combine(gameDirectory, "ffxivgame.ver");
+        if (!File.Exists(path))
+            throw new FileNotFoundException("The FFXIV game version file is missing.", path);
+
+        var value = File.ReadAllText(path).Trim();
+        if (value.Length is < 4 or > 128 || value.Any(char.IsControl))
+            throw new InvalidDataException("The FFXIV game version file is malformed.");
+        return value;
+    }
+
+    private static Mutex AcquireWriterMutex(string sqPackDirectory)
+    {
+        var nameHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+            Path.GetFullPath(sqPackDirectory).ToLowerInvariant())))[..24];
+        var mutex = new Mutex(initiallyOwned: false, "Local\\FFXIVLauncherEnhancer.SqPack." + nameHash);
+        try
+        {
+            if (!mutex.WaitOne(TimeSpan.Zero))
+            {
+                mutex.Dispose();
+                throw new InvalidOperationException("Another SqPack transaction is already running for this FFXIV installation.");
+            }
+            return mutex;
+        }
+        catch (AbandonedMutexException)
+        {
+            mutex.Dispose();
+            throw new InvalidOperationException(
+                "A previous SqPack transaction ended unexpectedly. Do not apply more fonts until the backup journal has been reviewed.");
+        }
+    }
+
+    private static StagingPaths CreateStagingPaths(TargetFiles targets, string id) =>
+        new(
+            targets.Data + "." + id + ".stage",
+            targets.Index1 + "." + id + ".stage",
+            targets.Index2 + "." + id + ".stage");
+
+    private static void ReplaceFileAtomically(string stagedPath, string targetPath)
+    {
+        if (!File.Exists(stagedPath) || !File.Exists(targetPath))
+            throw new FileNotFoundException("A staged or destination SqPack file is missing.", !File.Exists(stagedPath) ? stagedPath : targetPath);
+
+        File.Replace(stagedPath, targetPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
+    }
+
+    private static void WriteDurableFile(string path, byte[] bytes)
+    {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        stream.Write(bytes);
+        stream.Flush(flushToDisk: true);
+    }
+
+    private static void CreateStagedIndexFile(string path, SqPackIndexEditor editor) =>
+        WriteDurableFile(path, editor.ToArray());
+
+    private static void SaveManifest(SqPackFontTransactionManifest manifest)
+    {
+        var path = Path.Combine(manifest.BackupDirectory, "transaction.json");
+        var temporary = path + ".tmp";
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, JsonOptions);
+        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(bytes);
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    private static void SaveManifestBestEffort(SqPackFontTransactionManifest manifest)
+    {
+        try { SaveManifest(manifest); }
+        catch { /* Preserve the original transaction failure. */ }
+    }
+
+    private static SqPackFontTransactionManifest? TryReadManifest(string path)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<SqPackFontTransactionManifest>(
+                File.ReadAllText(path), JsonOptions);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void ValidateManifestPaths(
+        SqPackFontTransactionManifest manifest,
+        string sqPackDirectory)
+    {
+        var root = Path.GetFullPath(sqPackDirectory) + Path.DirectorySeparatorChar;
+        var backupRoot = Path.GetFullPath(Path.Combine(sqPackDirectory, BackupFolderName)) + Path.DirectorySeparatorChar;
+
+        if (!Path.GetFullPath(manifest.BackupDirectory).StartsWith(backupRoot, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The SqPack backup journal points outside the managed backup directory.");
+
+        var allowedNames = new HashSet<string>(
+            [DataFileName, Index1FileName, Index2FileName],
+            StringComparer.OrdinalIgnoreCase);
+        foreach (var file in manifest.Files)
+        {
+            if (!allowedNames.Contains(file.Name) ||
+                !Path.GetFullPath(file.TargetPath).StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetFullPath(file.BackupPath).StartsWith(backupRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("The SqPack backup journal contains an unsafe file path.");
+            }
+        }
+    }
+
+    private static void VerifyBackups(SqPackFontTransactionManifest manifest)
+    {
+        if (manifest.Files.Count != 3)
+            throw new InvalidDataException("The SqPack backup journal does not contain all three required files.");
+
+        foreach (var file in manifest.Files)
+        {
+            if (!File.Exists(file.BackupPath) ||
+                new FileInfo(file.BackupPath).Length != file.OriginalLength ||
+                !string.Equals(ComputeSha256(file.BackupPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"The backup for {file.Name} is missing, incomplete or corrupted.");
+            }
+        }
+    }
+
+    private static void VerifyLiveHashes(SqPackFontTransactionManifest manifest)
+    {
+        foreach (var file in manifest.Files)
+        {
+            if (!string.Equals(ComputeSha256(file.TargetPath), file.StagedSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"The live SqPack file failed SHA-256 verification: {file.Name}");
+        }
+    }
+
+    private static string ComputeSha256(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    private static long Align(long value, int alignment)
+    {
+        var remainder = value % alignment;
+        return remainder == 0 ? value : checked(value + alignment - remainder);
+    }
+
+    private static uint ReadUInt32(byte[] data, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
+
+    private static ushort ReadUInt16(byte[] data, int offset) =>
+        BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+
+    private static int RestoreOrder(string name) =>
+        name.Equals(DataFileName, StringComparison.OrdinalIgnoreCase) ? 0 :
+        name.Equals(Index1FileName, StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+
+    private static void CleanupStaging(StagingPaths paths)
+    {
+        TryDeleteFile(paths.Data);
+        TryDeleteFile(paths.Index1);
+        TryDeleteFile(paths.Index2);
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch { /* Best effort cleanup. */ }
+    }
+
+    private static void Report(
+        IProgress<SqPackFontWriteProgress>? progress,
+        double percent,
+        string stage,
+        string message) =>
+        progress?.Report(new SqPackFontWriteProgress(
+            Math.Clamp(percent, 0, 1), stage, message));
+
+    private sealed record TargetFiles(string Data, string Index1, string Index2);
+
+    private sealed record StagingPaths(string Data, string Index1, string Index2)
+    {
+        public string ForName(string name) => name.Equals(DataFileName, StringComparison.OrdinalIgnoreCase)
+            ? Data
+            : name.Equals(Index1FileName, StringComparison.OrdinalIgnoreCase) ? Index1
+            : name.Equals(Index2FileName, StringComparison.OrdinalIgnoreCase) ? Index2
+            : throw new InvalidDataException("Unknown staged SqPack filename.");
+    }
+}
+
+public sealed class SqPackFontTransactionManifest
+{
+    public string TransactionId { get; set; } = "";
+    public string GameDirectory { get; set; } = "";
+    public string GameVersion { get; set; } = "";
+    public string ProfileName { get; set; } = "";
+    public string PackageSha256 { get; set; } = "";
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
+    public DateTimeOffset? RestoredAtUtc { get; set; }
+    public string Status { get; set; } = "";
+    public string BackupDirectory { get; set; } = "";
+    public string? LastError { get; set; }
+    public List<SqPackManifestFile> Files { get; set; } = [];
+}
+
+public sealed class SqPackManifestFile
+{
+    public string Name { get; set; } = "";
+    public string TargetPath { get; set; } = "";
+    public string BackupPath { get; set; } = "";
+    public long OriginalLength { get; set; }
+    public string OriginalSha256 { get; set; } = "";
+    public string StagedSha256 { get; set; } = "";
+}
