@@ -117,10 +117,11 @@ internal static class SqPackDataFileWriter
             null,
             "DAT header");
 
-        var storedDataDigest = dataHeader.AsSpan(0x20, 20);
-        var hasDataDigest = storedDataDigest.IndexOfAnyExcept((byte)0) >= 0;
+        var dataDigestField = dataHeader.AsSpan(0x20, 64);
+        var hasDataDigest = dataDigestField.IndexOfAnyExcept((byte)0) >= 0;
         if (hasDataDigest)
         {
+            var storedDataDigest = dataDigestField[..20];
             stream.Position = DataStart;
             var calculatedDataDigest = SHA1.HashData(stream);
             if (!CryptographicOperations.FixedTimeEquals(storedDataDigest, calculatedDataDigest))
