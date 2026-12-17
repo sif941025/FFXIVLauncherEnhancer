@@ -557,21 +557,40 @@ public sealed class SqPackFontApplyService
     private Dictionary<string, uint> StageDataFile(
         string originalDataPath,
         string stagedDataPath,
+        byte dataFileId,
+        bool originalExists,
         SqPackFontApplyPlan plan,
         IReadOnlyDictionary<string, byte[]> payloads,
         CancellationToken cancellationToken,
-        IProgress<SqPackFontWriteProgress>? progress,
-        int dataSizeUnitBytes)
+        IProgress<SqPackFontWriteProgress>? progress)
     {
-        if (dataSizeUnitBytes != SqPackAlignment)
-            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
-        File.Copy(originalDataPath, stagedDataPath, overwrite: false);
+        if (dataFileId >= SqPackDataFileWriter.MaximumDataFileCount)
+            throw new ArgumentOutOfRangeException(nameof(dataFileId));
+
+        if (originalExists)
+        {
+            if (!SqPackDataFileWriter.TryInspectWritable(originalDataPath, dataFileId, out _))
+                throw new InvalidDataException(
+                    $"DAT{dataFileId} is not a verified writable modded DAT. Original game DAT files are never extended.");
+            File.Copy(originalDataPath, stagedDataPath, overwrite: false);
+        }
+        else
+        {
+            if (File.Exists(originalDataPath))
+                throw new IOException($"DAT{dataFileId} appeared after target selection. Re-scan the SqPack repository and retry.");
+            SqPackDataFileWriter.CreateNew(stagedDataPath, dataFileId);
+        }
+
         var result = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
         var contentOffsets = new Dictionary<string, (byte[] Data, uint Offset)>(StringComparer.Ordinal);
 
         using var stream = new FileStream(
-            stagedDataPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None,
-            bufferSize: 1024 * 1024, FileOptions.SequentialScan);
+            stagedDataPath,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            bufferSize: 1024 * 1024,
+            FileOptions.SequentialScan);
 
         stream.Position = stream.Length;
         var total = plan.Resources.Count;
@@ -589,82 +608,40 @@ public sealed class SqPackFontApplyService
                 continue;
             }
 
-            var padding = (SqPackAlignment - (stream.Position % SqPackAlignment)) % SqPackAlignment;
-            if (padding > 0)
-                stream.Write(new byte[checked((int)padding)]);
+            var alignedStart = Align(stream.Position, SqPackDataFileWriter.DataAlignment);
+            if (alignedStart != stream.Position)
+                stream.Write(new byte[checked((int)(alignedStart - stream.Position))]);
 
             var start = stream.Position;
-            if (start % 8 != 0)
-                throw new InvalidDataException("The appended SqPack resource is not 8-byte aligned.");
+            if (start < SqPackDataFileWriter.DataStart || start % SqPackDataFileWriter.DataAlignment != 0)
+                throw new InvalidDataException("The appended SqPack resource is not correctly aligned.");
 
             var rawOffset64 = checked((ulong)start / 8UL);
-            if (rawOffset64 > 0x0FFFFFFFUL)
-                throw new InvalidDataException("The font DAT0 file has reached the maximum addressable SqPack offset.");
+            if (rawOffset64 > 0x0FFFFFF0UL)
+                throw new InvalidDataException($"DAT{dataFileId} has reached the maximum addressable SqPack resource offset.");
 
             var rawOffset = checked((uint)rawOffset64);
             stream.Write(payload);
 
-            if (payload.Length % SqPackAlignment != 0)
-            {
-                var trailingPadding = SqPackAlignment - (payload.Length % SqPackAlignment);
-                stream.Write(new byte[trailingPadding]);
-            }
+            var paddedEnd = Align(stream.Position, SqPackDataFileWriter.DataAlignment);
+            if (paddedEnd != stream.Position)
+                stream.Write(new byte[checked((int)(paddedEnd - stream.Position))]);
+
+            if (stream.Length > SqPackDataFileWriter.MaximumDataFileLength)
+                throw new IOException($"DAT{dataFileId} would exceed the supported 2,000,000,000-byte data-file limit.");
 
             contentOffsets.Add(payloadHash, (payload, rawOffset));
             result.Add(entry.FullPath, rawOffset);
-            Report(progress,
+            Report(
+                progress,
                 0.12 + (0.36 * (index + 1) / total),
-                "Stage DAT0",
-                $"Prepared {index + 1}/{total}: {Path.GetFileName(entry.FullPath)}");
+                "Stage DAT",
+                $"Prepared {index + 1}/{total} in DAT{dataFileId}: {Path.GetFileName(entry.FullPath)}");
         }
 
-        stream.Flush(flushToDisk: true);
-        UpdateDatHeader(stream, dataSizeUnitBytes);
-        stream.Flush(flushToDisk: true);
+        SqPackDataFileWriter.UpdateHeader(stream, dataFileId);
+        SqPackDataFileWriter.Inspect(stagedDataPath, dataFileId);
         return result;
-    }
-
-    private static void UpdateDatHeader(FileStream stream, int dataSizeUnitBytes)
-    {
-        if (dataSizeUnitBytes != SqPackAlignment)
-            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
-        if (stream.Length < SqPackDataStart || (stream.Length - SqPackDataStart) % SqPackAlignment != 0)
-            throw new InvalidDataException("The staged DAT0 length is not a valid SqPack alignment.");
-        if ((stream.Length - SqPackDataStart) % dataSizeUnitBytes != 0)
-            throw new InvalidDataException("The staged DAT0 length cannot be represented using the detected data-size unit.");
-
-        var header = new byte[1024];
-        stream.Position = 1024;
-        stream.ReadExactly(header);
-        if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0, 4)) != 1024)
-            throw new InvalidDataException("The DAT0 data header size is invalid.");
-
-        var dataSizeUnits = checked((uint)((stream.Length - SqPackDataStart) / dataSizeUnitBytes));
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x0C, 4), dataSizeUnits);
-
-        stream.Position = SqPackDataStart;
-        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        var buffer = new byte[1024 * 1024];
-        long remaining = stream.Length - SqPackDataStart;
-        while (remaining > 0)
-        {
-            var read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
-            if (read <= 0)
-                throw new EndOfStreamException("Unable to calculate the staged DAT0 data digest.");
-            sha.AppendData(buffer, 0, read);
-            remaining -= read;
-        }
-
-        var dataDigest = sha.GetHashAndReset();
-        header.AsSpan(0x20, 64).Clear();
-        dataDigest.CopyTo(header.AsSpan(0x20, dataDigest.Length));
-
-        var headerDigest = SHA1.HashData(header.AsSpan(0, 960));
-        header.AsSpan(960, 64).Clear();
-        headerDigest.CopyTo(header.AsSpan(960, headerDigest.Length));
-
-        stream.Position = 1024;
-        stream.Write(header);
     }
 
     private static void VerifyStagedFiles(
@@ -673,62 +650,86 @@ public sealed class SqPackFontApplyService
         SqPackFontApplyPlan plan,
         IReadOnlyDictionary<string, byte[]> payloads,
         IReadOnlyDictionary<string, uint> newOffsets,
-        int dataSizeUnitBytes,
+        byte dataFileId,
         CancellationToken cancellationToken)
     {
         var index1 = SqPackIndexEditor.Load(staged.Index1, isIndex2: false);
         var index2 = SqPackIndexEditor.Load(staged.Index2, isIndex2: true);
-        var dataLength = new FileInfo(staged.Data).Length;
+        if (index1.GetDataFileCount() != targets.DataFileCount ||
+            index2.GetDataFileCount() != targets.DataFileCount)
+            throw new InvalidDataException("The staged INDEX/INDEX2 DAT file count does not match the repository.");
+
+        var info = SqPackDataFileWriter.Inspect(staged.Data, dataFileId);
+        if (info.DataFileId != dataFileId)
+            throw new InvalidDataException("The staged DAT file identity changed unexpectedly.");
 
         using var data = new FileStream(staged.Data, FileMode.Open, FileAccess.Read, FileShare.Read);
         foreach (var entry in plan.Resources)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var index1Offset = index1.GetDataOffset(entry.FullPath);
-            var index2Offset = index2.GetDataOffset(entry.FullPath);
-            var expected = newOffsets[entry.FullPath];
+            var actual1 = index1.GetDataOffset(entry.FullPath);
+            var actual2 = index2.GetDataOffset(entry.FullPath);
+            var expectedOffset = newOffsets[entry.FullPath];
+            var expectedPacked = expectedOffset | ((uint)dataFileId << 1);
 
-            if (index1Offset != expected || index2Offset != expected)
-                throw new InvalidDataException($"The staged indexes do not point to the new resource '{entry.FullPath}'.");
-            if ((index1Offset & 0x0F) != 0)
-                throw new InvalidDataException("The staged resource points to a DAT file other than DAT0.");
+            if (actual1 != expectedPacked || actual2 != expectedPacked ||
+                index1.GetDataFileId(entry.FullPath) != dataFileId ||
+                index2.GetDataFileId(entry.FullPath) != dataFileId)
+                throw new InvalidDataException(
+                    $"The staged indexes do not resolve '{entry.FullPath}' to DAT{dataFileId}.");
 
-            var dataOffset = checked((long)(index1Offset & 0xFFFFFFF0u) * 8L);
+            var dataOffset = index1.GetDataByteOffset(entry.FullPath);
             var payload = payloads[entry.FullPath];
-            if (dataOffset < SqPackDataStart || dataOffset > dataLength - payload.Length)
-                throw new InvalidDataException($"The staged resource offset is outside DAT0: {entry.FullPath}.");
+            if (dataOffset < SqPackDataFileWriter.DataStart ||
+                dataOffset > info.Length - payload.Length)
+                throw new InvalidDataException(
+                    $"The staged resource offset is outside DAT{dataFileId}: {entry.FullPath}.");
 
             data.Position = dataOffset;
             var actual = new byte[payload.Length];
             data.ReadExactly(actual);
             if (!actual.AsSpan().SequenceEqual(payload))
-                throw new InvalidDataException($"The staged DAT0 resource did not match its TTMP2 payload: {entry.FullPath}.");
+                throw new InvalidDataException(
+                    $"The staged DAT{dataFileId} resource did not match its TTMP2 payload: {entry.FullPath}.");
         }
-
-        UpdateDatHeaderCheck(staged.Data, dataSizeUnitBytes);
     }
 
-    private static void UpdateDatHeaderCheck(string path, int dataSizeUnitBytes)
+    private static void VerifyLiveHashes(SqPackFontTransactionManifest manifest)
     {
-        if (dataSizeUnitBytes != SqPackAlignment)
-            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
+        foreach (var file in manifest.Files)
+        {
+            if (!string.Equals(ComputeSha256(file.TargetPath), file.StagedSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"The live SqPack file failed SHA-256 verification: {file.Name}");
+        }
+    }
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length < SqPackDataStart)
-            throw new InvalidDataException("The staged DAT0 file is truncated.");
+    private static void VerifyLiveResourceOffsets(
+        TargetFiles targets,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, uint> offsets,
+        byte dataFileId,
+        long dataLength)
+    {
+        var index1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
+        var index2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
 
-        var header = new byte[1024];
-        stream.Position = 1024;
-        stream.ReadExactly(header);
-        var fileUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
-        var dataBytes = stream.Length - SqPackDataStart;
-        if (dataBytes % dataSizeUnitBytes != 0 ||
-            (ulong)fileUnits != (ulong)(dataBytes / dataSizeUnitBytes))
-            throw new InvalidDataException("The staged DAT0 size header does not match the detected file-size unit.");
+        foreach (var entry in plan.Resources)
+        {
+            var expectedPacked = offsets[entry.FullPath] | ((uint)dataFileId << 1);
+            var offset1 = index1.GetDataOffset(entry.FullPath);
+            var offset2 = index2.GetDataOffset(entry.FullPath);
+            var byteOffset = index1.GetDataByteOffset(entry.FullPath);
 
-        var headerDigest = SHA1.HashData(header.AsSpan(0, 960));
-        if (!CryptographicOperations.FixedTimeEquals(headerDigest, header.AsSpan(960, 20)))
-            throw new InvalidDataException("The staged DAT0 header SHA-1 verification failed.");
+            if (offset1 != expectedPacked || offset2 != expectedPacked ||
+                index1.GetDataFileId(entry.FullPath) != dataFileId ||
+                index2.GetDataFileId(entry.FullPath) != dataFileId ||
+                byteOffset < SqPackDataFileWriter.DataStart ||
+                byteOffset >= dataLength)
+            {
+                throw new InvalidDataException(
+                    $"The live SqPack indexes do not resolve '{entry.FullPath}' to DAT{dataFileId}.");
+            }
+        }
     }
 
     private static void VerifyLiveHashes(SqPackFontTransactionManifest manifest)
