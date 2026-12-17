@@ -779,39 +779,6 @@ public sealed class SqPackFontApplyService
         }
     }
 
-    private static void VerifyLiveHashes(SqPackFontTransactionManifest manifest)
-    {
-        foreach (var file in manifest.Files)
-        {
-            if (!string.Equals(ComputeSha256(file.TargetPath), file.StagedSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"The live SqPack file failed SHA-256 verification: {file.Name}");
-        }
-    }
-
-    private static void VerifyLiveResourceOffsets(
-        TargetFiles targets,
-        SqPackFontApplyPlan plan,
-        IReadOnlyDictionary<string, uint> offsets,
-        long dataLength)
-    {
-        var index1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
-        var index2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
-
-        foreach (var entry in plan.Resources)
-        {
-            var expected = offsets[entry.FullPath];
-            var offset1 = index1.GetDataOffset(entry.FullPath);
-            var offset2 = index2.GetDataOffset(entry.FullPath);
-            var byteOffset = checked((long)(expected & 0xFFFFFFF0u) * 8L);
-
-            if (offset1 != expected || offset2 != expected ||
-                byteOffset < SqPackDataStart || byteOffset >= dataLength)
-            {
-                throw new InvalidDataException($"The live SqPack indexes do not resolve '{entry.FullPath}' to the new DAT0 data.");
-            }
-        }
-    }
-
     private static void RollbackReplacedFiles(
         SqPackFontTransactionManifest manifest,
         IReadOnlyCollection<string> replaced,
