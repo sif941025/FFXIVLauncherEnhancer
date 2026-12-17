@@ -340,6 +340,7 @@ public sealed class SqPackFontApplyService
         }
 
         var restored = new List<string>();
+        var preservePreRestoreSnapshots = true;
         try
         {
             manifest.Status = "Restoring";
@@ -372,6 +373,7 @@ public sealed class SqPackFontApplyService
             manifest.Status = "Restored";
             manifest.RestoredAtUtc = DateTimeOffset.UtcNow;
             SaveManifest(manifest);
+            preservePreRestoreSnapshots = false;
             Report(progress, 1.0, "Complete", "Original SqPack font resources have been restored. Restart FFXIV.");
             return new SqPackFontTransactionResult(
                 manifest.TransactionId,
@@ -400,6 +402,7 @@ public sealed class SqPackFontApplyService
                     manifest.Status = "RestoreRolledBack";
                     manifest.LastError = restoreError.ToString();
                     SaveManifest(manifest);
+                    preservePreRestoreSnapshots = false;
                 }
                 catch (Exception rollbackError)
                 {
@@ -417,14 +420,18 @@ public sealed class SqPackFontApplyService
                 manifest.Status = "RestoreFailed";
                 manifest.LastError = restoreError.ToString();
                 SaveManifestBestEffort(manifest);
+                preservePreRestoreSnapshots = false;
             }
 
             throw;
         }
         finally
         {
-            foreach (var rollback in rollbackFiles)
-                TryDeleteFile(rollback.BackupPath);
+            if (!preservePreRestoreSnapshots)
+            {
+                foreach (var rollback in rollbackFiles)
+                    TryDeleteFile(rollback.BackupPath);
+            }
         }
     }
 
@@ -836,22 +843,38 @@ public sealed class SqPackFontApplyService
                 throw new InvalidDataException($"The FDT block table is invalid: '{path}'.");
 
             long decompressedTotal = 0;
+            var seenOffsets = new HashSet<uint>();
             for (var i = 0; i < blockCount; i++)
             {
-                var entry = checked(24 + (int)i * 8);
-                var relativeOffset = ReadUInt32(payload, entry);
-                var compressedSize = ReadUInt16(payload, entry + 4);
-                var blockSize = ReadUInt16(payload, entry + 6);
-                if (compressedSize == 0 || blockSize == 0 ||
-                    (long)headerLength + relativeOffset + compressedSize > payload.Length)
+                var tableEntry = checked(24 + (int)i * 8);
+                var relativeOffset = ReadUInt32(payload, tableEntry);
+                if (!seenOffsets.Add(relativeOffset))
+                    throw new InvalidDataException($"The FDT block table contains duplicate offsets: '{path}'.");
+
+                var blockOffset64 = (long)headerLength + relativeOffset;
+                if (blockOffset64 < headerLength || blockOffset64 > payload.Length - 16)
+                    throw new InvalidDataException($"An FDT block header is outside the payload: '{path}'.");
+
+                var blockOffset = checked((int)blockOffset64);
+                var blockHeaderSize = ReadUInt32(payload, blockOffset);
+                var compressedSize = ReadUInt32(payload, blockOffset + 8);
+                var blockSize = ReadUInt32(payload, blockOffset + 12);
+
+                if (blockHeaderSize < 16 || blockHeaderSize % 8 != 0 ||
+                    compressedSize == 0 || blockSize == 0)
                 {
-                    throw new InvalidDataException($"An FDT compressed block is outside the payload: '{path}'.");
+                    throw new InvalidDataException($"An FDT compressed block header is invalid: '{path}'.");
                 }
+
+                var storedSize = compressedSize == 32000 ? blockSize : compressedSize;
+                if (blockOffset64 + blockHeaderSize + storedSize > payload.LongLength)
+                    throw new InvalidDataException($"An FDT compressed block is outside the payload: '{path}'.");
+
                 decompressedTotal += blockSize;
             }
 
-            if (decompressedTotal < uncompressedSize)
-                throw new InvalidDataException($"The FDT block sizes do not cover the declared file size: '{path}'.");
+            if (decompressedTotal != uncompressedSize)
+                throw new InvalidDataException($"The FDT block sizes do not match the declared file size: '{path}'.");
             return;
         }
 
