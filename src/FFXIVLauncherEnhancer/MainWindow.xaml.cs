@@ -392,6 +392,15 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    private void ModsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new TexToolsModManagerWindow(_settings.Language)
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+    }
+
     private void Ttmp2InspectorButton_Click(object sender, RoutedEventArgs e)
     {
         var window = new ResourceManagerWindow { Owner = this };

@@ -27,7 +27,7 @@ public sealed class TexToolsFontModService
     private const string StateFileName = "texTools-font-install.json";
     private const string ModPackNamePrefix = "FFXIV Launcher Enhancer Font";
     private const string SourceApplication = "FFXIV Launcher Enhancer";
-    private static readonly SemaphoreSlim OperationGate = new(1, 1);
+    internal static readonly SemaphoreSlim OperationGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -1039,7 +1039,7 @@ public sealed class TexToolsFontModService
         }
     }
 
-    private static async Task EnsureFrameworkInitializedAsync(
+    internal static async Task EnsureFrameworkInitializedAsync(
         string sqPackDirectory,
         CancellationToken cancellationToken)
     {
@@ -1129,7 +1129,7 @@ public sealed class TexToolsFontModService
         return modList.GetModPack(modPackName) is not null;
     }
 
-    private static string ResolveSqPackDirectory(string gameFolderPath)
+    internal static string ResolveSqPackDirectory(string gameFolderPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameFolderPath);
         var selected = Path.GetFullPath(gameFolderPath.Trim());
@@ -1167,7 +1167,7 @@ public sealed class TexToolsFontModService
         return Path.GetFullPath(candidate);
     }
 
-    private static void EnsureNoGameClientProcesses()
+    internal static void EnsureNoGameClientProcesses()
     {
         foreach (var processName in new[] { "ffxiv_dx11", "ffxiv" })
         {
