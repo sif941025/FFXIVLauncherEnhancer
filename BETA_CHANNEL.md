@@ -28,7 +28,7 @@ Stable currently uses `v1.0.4`. The next major development line uses Beta prerel
 
 ## SqPack Font Manager Beta test
 
-The Fonts window now stages TTMP2 font packages and previews the exact FDT/TEX resources that would be applied to SqPack. XivAlexander is not part of this workflow.
+The Fonts window now stages TTMP2 font packages and previews the exact FDT/TEX resources that would be applied to SqPack. No external runtime-hook DLL is required by this workflow.
 
 1. Open **Fonts** in Enhancer.
 2. Use **Download Font Generator** to install the official FontChanger generator (the download is checked against its published SHA-256).
