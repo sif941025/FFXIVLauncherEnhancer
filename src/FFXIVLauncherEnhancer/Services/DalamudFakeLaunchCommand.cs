@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace FFXIVLauncherEnhancer.Services;
 
@@ -18,7 +19,8 @@ public static class DalamudFakeLaunchCommand
         string logDirectory,
         string clientLanguage,
         int delayInitializeMs,
-        bool loadPlugins)
+        bool loadPlugins,
+        string logName = "FakeLaunch")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameExecutablePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(injectorWorkingDirectory);
@@ -28,6 +30,12 @@ public static class DalamudFakeLaunchCommand
         ArgumentException.ThrowIfNullOrWhiteSpace(tempDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(logDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(clientLanguage);
+        if (string.IsNullOrWhiteSpace(logName) ||
+            logName.Length > 64 ||
+            !Regex.IsMatch(logName, "^[A-Za-z0-9._-]+$", RegexOptions.CultureInvariant))
+        {
+            throw new ArgumentException("The Fake Launch log name contains unsupported characters.", nameof(logName));
+        }
 
         var normalizedGamePath = Path.GetFullPath(gameExecutablePath);
         if (!Path.GetFileName(normalizedGamePath).Equals("ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase))
@@ -49,7 +57,7 @@ public static class DalamudFakeLaunchCommand
             $"--dalamud-client-language={clientLanguage}",
             $"--dalamud-delay-initialize={Math.Clamp(delayInitializeMs, 0, 30000)}",
             $"--logpath={Path.GetFullPath(logDirectory)}",
-            "--logname=FakeLaunch"
+            $"--logname={logName}"
         };
 
         if (!loadPlugins)
