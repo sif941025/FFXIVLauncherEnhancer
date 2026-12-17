@@ -267,8 +267,9 @@ public static class SqPackFontApplyServiceTests
         var folderHash = SqPackIndexEditor.ComputePathHash("common/font");
         var fileHash = SqPackIndexEditor.ComputePathHash("axis_12.fdt");
 
-        WriteUInt32(bytes, fileSegmentOffset, folderHash);
-        WriteUInt32(bytes, fileSegmentOffset + 4, fileHash);
+        // INDEX1 file entries store FileNameHash first, then FolderPathHash.
+        WriteUInt32(bytes, fileSegmentOffset, fileHash);
+        WriteUInt32(bytes, fileSegmentOffset + 4, folderHash);
         WriteUInt32(bytes, fileSegmentOffset + 8, 256);
         WriteUInt32(bytes, fileSegmentOffset + 12, 0);
 
