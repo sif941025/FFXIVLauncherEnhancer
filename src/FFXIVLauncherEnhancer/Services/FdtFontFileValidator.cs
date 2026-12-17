@@ -52,11 +52,10 @@ internal static class FdtFontFileValidator
             Fail(resourcePath, $"font texture dimensions are invalid ({textureWidth} x {textureHeight})");
         }
 
-        if (declaredKerningCount > kerningHeaderCount)
-        {
-            Fail(resourcePath,
-                $"font header declares {declaredKerningCount} kerning entries, but the kerning table contains only {kerningHeaderCount}");
-        }
+        // Dalamud's FDT reader uses the smaller of these two independently
+        // stored counts when reading kerning records. Mirror that behavior so
+        // valid packages with inconsistent redundant counts are not rejected.
+        var effectiveKerningCount = Math.Min(declaredKerningCount, kerningHeaderCount);
 
         var glyphBytes = checked((long)glyphCount * FontTableEntrySize);
         var fontTableEnd = checked((long)fontHeaderOffset + FontTableHeaderSize + glyphBytes);
@@ -64,7 +63,7 @@ internal static class FdtFontFileValidator
             Fail(resourcePath,
                 $"glyph table extends beyond the FDT payload (count {glyphCount}, payload size {data.Length})");
 
-        var kerningBytes = checked((long)declaredKerningCount * KerningTableEntrySize);
+        var kerningBytes = checked((long)effectiveKerningCount * KerningTableEntrySize);
         var kerningTableEnd = checked((long)kerningHeaderOffset + KerningTableHeaderSize + kerningBytes);
         if (kerningTableEnd > data.Length)
             Fail(resourcePath,
