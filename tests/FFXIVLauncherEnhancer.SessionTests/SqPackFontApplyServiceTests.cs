@@ -491,18 +491,25 @@ public static class SqPackFontApplyServiceTests
         var bytes = new byte[256];
         WriteUInt32(bytes, 0, 128);
         WriteUInt32(bytes, 4, 2);
-        WriteUInt32(bytes, 8, 4);
-        WriteUInt32(bytes, 20, 1);
+        WriteUInt32(bytes, 8, 32000);
+        WriteUInt32(bytes, 20, 2);
 
         // Type 2 file block table stores the relative offset to each block.
         WriteUInt32(bytes, 24, 0);
+        WriteUInt32(bytes, 32, 32);
 
-        // Each block contains a 16-byte header followed by its payload.
+        // Each Type 2 data block has a 16-byte header followed by compressed data.
         WriteUInt32(bytes, 128, 16);
         WriteUInt32(bytes, 132, 0);
         WriteUInt32(bytes, 136, 4);
-        WriteUInt32(bytes, 140, 4);
-        Encoding.ASCII.GetBytes("FDT!").CopyTo(bytes, 144);
+        WriteUInt32(bytes, 140, 16000);
+        Encoding.ASCII.GetBytes("FDT1").CopyTo(bytes, 144);
+
+        WriteUInt32(bytes, 160, 16);
+        WriteUInt32(bytes, 164, 0);
+        WriteUInt32(bytes, 168, 4);
+        WriteUInt32(bytes, 172, 16000);
+        Encoding.ASCII.GetBytes("FDT2").CopyTo(bytes, 176);
         return bytes;
     }
 
