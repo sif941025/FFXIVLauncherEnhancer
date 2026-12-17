@@ -58,6 +58,14 @@ jobs:
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
+      - name: Verify application requests administrator privileges
+        shell: pwsh
+        run: |
+          $manifest = Get-Content "src/FFXIVLauncherEnhancer/app.manifest" -Raw
+          if ($manifest -notmatch '<requestedExecutionLevel\\s+level="requireAdministrator"\\s+uiAccess="false"\\s*/>') {
+            throw "The application manifest must request administrator privileges at launch."
+          }
+
       - name: Run account-session safety tests
         shell: pwsh
         run: |
