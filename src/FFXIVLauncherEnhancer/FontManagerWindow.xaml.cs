@@ -173,7 +173,7 @@ public partial class FontManagerWindow : Window
         MessageBox.Show(this, message,
             LocalizationService.Translate("TTMP2 Import Results", _language),
             MessageBoxButton.OK,
-            errors.Length == files.Length ? MessageBoxImage.Warning : MessageBoxImage.Information);
+            errors.Count == files.Length ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
     private void PreviewApplyPlanButton_Click(object sender, RoutedEventArgs e)
