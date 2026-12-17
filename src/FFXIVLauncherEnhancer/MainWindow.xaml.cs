@@ -392,6 +392,12 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    private void Ttmp2InspectorButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new ResourceManagerWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private async void BetaUpdateButton_Click(object sender, RoutedEventArgs e)
     {
         if (!AppBuildChannel.IsBeta)
