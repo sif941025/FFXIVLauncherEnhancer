@@ -17,6 +17,7 @@ public sealed class SqPackFontPackageService
     private const string MetadataFileName = "profile.json";
     private const string PackageFileName = "package.ttmp2";
     private const long MaximumPackageBytes = 512L * 1024 * 1024;
+    private const long MaximumMpdBytes = 512L * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -269,6 +270,15 @@ public sealed class SqPackFontPackageService
 
         var inspection = _inspector.Inspect(packagePath);
         ValidateFontPackage(inspection);
+
+        var expectedPlan = BuildApplyPlan(profileId, plan.SelectedOptionKeys);
+        if (!string.Equals(expectedPlan.PackageSha256, plan.PackageSha256, StringComparison.OrdinalIgnoreCase) ||
+            !expectedPlan.Resources.SequenceEqual(plan.Resources))
+        {
+            throw new InvalidDataException(
+                "The SqPack apply plan no longer matches the currently validated TTMP2 package and selected options. Preview the plan again.");
+        }
+
         var manifestResources = inspection.Resources
             .Where(x => x.IsFontRelated && x.IsSafeCandidate)
             .ToDictionary(x => x.FullPath, StringComparer.OrdinalIgnoreCase);
@@ -281,7 +291,7 @@ public sealed class SqPackFontPackageService
             throw new InvalidDataException("The TTMP2 package must contain exactly one TTMPD.mpd data entry.");
 
         var mpdEntry = dataEntries[0];
-        if (mpdEntry.Length <= 0 || mpdEntry.Length > 1024L * 1024 * 1024 || mpdEntry.Length > int.MaxValue)
+        if (mpdEntry.Length <= 0 || mpdEntry.Length > MaximumMpdBytes || mpdEntry.Length > int.MaxValue)
             throw new InvalidDataException("The TTMP2 MPD data entry exceeds the supported size.");
 
         var mpd = new byte[(int)mpdEntry.Length];
