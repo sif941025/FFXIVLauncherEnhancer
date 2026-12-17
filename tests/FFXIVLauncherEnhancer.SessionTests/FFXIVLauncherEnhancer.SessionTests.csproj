@@ -10,10 +10,12 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/QuickLinkSetting.cs" Link="Models/QuickLinkSetting.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/DalamudProfile.cs" Link="Models/DalamudProfile.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/AppSettings.cs" Link="Models/AppSettings.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Models/Ttmp2InspectionResult.cs" Link="Models/Ttmp2InspectionResult.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/AppDataBackupService.cs" Link="Services/AppDataBackupService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/TotpGenerator.cs" Link="Services/TotpGenerator.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/OtpMigrationParser.cs" Link="Services/OtpMigrationParser.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs" Link="Services/GameSessionTracker.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/Ttmp2Inspector.cs" Link="Services/Ttmp2Inspector.cs" />
   </ItemGroup>
 </Project>

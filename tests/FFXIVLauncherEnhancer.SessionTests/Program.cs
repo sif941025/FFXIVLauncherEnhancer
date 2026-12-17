@@ -64,6 +64,9 @@ failures += otpMigrationFailures;
 var backupFailures = RunAppDataBackupTests();
 failures += backupFailures;
 
+var ttmp2Failures = Ttmp2InspectorTests.Run();
+failures += ttmp2Failures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
