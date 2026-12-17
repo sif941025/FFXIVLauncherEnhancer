@@ -70,6 +70,9 @@ failures += sqPackFontPackageFailures;
 var sqPackFontApplyFailures = SqPackFontApplyServiceTests.Run();
 failures += sqPackFontApplyFailures;
 
+var injectionDiagnosticsFailures = DalamudInjectionDiagnosticsTests.Run();
+failures += injectionDiagnosticsFailures;
+
 var fakeLaunchFailures = RunFakeLaunchCommandTests();
 failures += fakeLaunchFailures;
 
