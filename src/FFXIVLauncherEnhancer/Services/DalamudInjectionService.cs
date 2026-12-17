@@ -41,6 +41,13 @@ public sealed class DalamudInjectionService
         var workingDirectory = Path.GetDirectoryName(install.InjectorPath)
             ?? throw new DirectoryNotFoundException("Unable to locate the Dalamud Injector working directory.");
 
+        var logName = DalamudInjectionDiagnostics.CreateLogName(
+            session.GameProcessId, DateTime.UtcNow);
+        var injectorLogPath = Path.Combine(
+            profilePaths.LogsDirectory, $"dalamud.injector-{logName}.log");
+        var bootLogPath = Path.Combine(
+            profilePaths.LogsDirectory, $"dalamud.boot-{logName}.log");
+
         var startInfo = new ProcessStartInfo
         {
             FileName = install.InjectorPath,
@@ -51,28 +58,28 @@ public sealed class DalamudInjectionService
             RedirectStandardError = true
         };
 
-        startInfo.ArgumentList.Add("inject");
-        startInfo.ArgumentList.Add(session.GameProcessId.ToString());
-        startInfo.ArgumentList.Add($"--dalamud-working-directory={workingDirectory}");
-        startInfo.ArgumentList.Add($"--dalamud-configuration-path={profilePaths.ConfigurationPath}");
-        startInfo.ArgumentList.Add($"--dalamud-plugin-directory={profilePaths.PluginDirectory}");
-        startInfo.ArgumentList.Add($"--dalamud-asset-directory={install.AssetDirectory}");
-        startInfo.ArgumentList.Add($"--dalamud-client-language={install.ClientLanguage}");
-        startInfo.ArgumentList.Add($"--dalamud-delay-initialize={install.InjectionDelayMs}");
-        startInfo.ArgumentList.Add($"--dalamud-temp-directory={profilePaths.TempDirectory}");
-        startInfo.ArgumentList.Add($"--logpath={profilePaths.LogsDirectory}");
-        startInfo.ArgumentList.Add("--fix-acl");
-        startInfo.ArgumentList.Add("--se-debug-privilege");
-
-        if (noPlugins)
-            startInfo.ArgumentList.Add("--no-plugin");
+        foreach (var argument in DalamudInjectionDiagnostics.BuildArguments(
+                     session.GameProcessId,
+                     workingDirectory,
+                     profilePaths.ConfigurationPath,
+                     profilePaths.PluginDirectory,
+                     install.AssetDirectory,
+                     install.ClientLanguage,
+                     install.InjectionDelayMs,
+                     profilePaths.TempDirectory,
+                     profilePaths.LogsDirectory,
+                     logName,
+                     noPlugins))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         startInfo.Environment["DALAMUD_RUNTIME"] = install.RuntimeDirectory;
         startInfo.Environment["DOTNET_ROOT"] = install.RuntimeDirectory;
 
-        progress?.Report(noPlugins
-            ? $"Launching Dalamud with the \"{session.AccountName}\" profile (without loading plugins)..."
-            : $"Launching Dalamud with the \"{session.AccountName}\" isolated profile...");
+        progress?.Report(
+            $"Injecting Dalamud into FFXIV PID {session.GameProcessId} using profile \"{session.AccountName}\". " +
+            $"Verbose logs: {profilePaths.LogsDirectory}");
 
         using var injector = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Windows could not start the official Dalamud.Injector.exe.");
@@ -80,14 +87,16 @@ public sealed class DalamudInjectionService
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(75));
 
-        var stdoutTask = injector.StandardOutput.ReadToEndAsync(timeout.Token);
-        var stderrTask = injector.StandardError.ReadToEndAsync(timeout.Token);
+        // Drain both redirected pipes immediately so the Injector cannot block
+        // when its verbose console output fills an OS pipe buffer.
+        var stdoutTask = injector.StandardOutput.ReadToEndAsync();
+        var stderrTask = injector.StandardError.ReadToEndAsync();
 
         try
         {
             await injector.WaitForExitAsync(timeout.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             try
             {
@@ -96,28 +105,95 @@ public sealed class DalamudInjectionService
             }
             catch
             {
-                // Preserve the timeout message below.
+                // Preserve the timeout/cancellation diagnostics below.
             }
 
-            throw new TimeoutException("Dalamud Injector did not complete within 75 seconds. Check the profile's logs folder.");
+            try
+            {
+                await injector.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch
+            {
+                // The timeout report still includes the log paths and available output.
+            }
+
+            var timeoutStdout = await TryReadInjectorOutputAsync(stdoutTask);
+            var timeoutStderr = await TryReadInjectorOutputAsync(stderrTask);
+            var timeoutInjectorLog = DalamudInjectionDiagnostics.ReadLogTail(injectorLogPath);
+            var timeoutBootLog = DalamudInjectionDiagnostics.ReadLogTail(bootLogPath);
+            var timeoutExitCode = injector.HasExited ? injector.ExitCode : -1;
+            var timeoutDetails = DalamudInjectionDiagnostics.BuildFailureDetails(
+                timeoutExitCode,
+                profilePaths.LogsDirectory,
+                injectorLogPath,
+                bootLogPath,
+                timeoutStdout,
+                timeoutStderr,
+                timeoutInjectorLog,
+                timeoutBootLog);
+
+            if (cancellationToken.IsCancellationRequested)
+                throw new OperationCanceledException(
+                    "Dalamud injection was cancelled. " + timeoutDetails,
+                    cancellationToken);
+
+            throw new TimeoutException(
+                "Dalamud Injector did not complete within 75 seconds." +
+                Environment.NewLine + timeoutDetails);
         }
 
         var stdout = await stdoutTask;
         var stderr = await stderrTask;
+        var injectorLog = DalamudInjectionDiagnostics.ReadLogTail(injectorLogPath);
+        var bootLog = DalamudInjectionDiagnostics.ReadLogTail(bootLogPath);
 
-        if (injector.ExitCode != 0)
+        if (!DalamudInjectionDiagnostics.IsSuccessful(
+                injector.ExitCode, stdout, stderr, injectorLog, bootLog))
         {
-            var details = string.Join(
-                Environment.NewLine,
-                new[] { stderr.Trim(), stdout.Trim() }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var details = DalamudInjectionDiagnostics.BuildFailureDetails(
+                injector.ExitCode,
+                profilePaths.LogsDirectory,
+                injectorLogPath,
+                bootLogPath,
+                stdout,
+                stderr,
+                injectorLog,
+                bootLog);
 
+            throw new InvalidOperationException(details);
+        }
+
+        if (!GameSessionTracker.IsGameSessionRunning(session))
+        {
             throw new InvalidOperationException(
-                $"Official Dalamud Injector exit code: {injector.ExitCode}.{Environment.NewLine}{details}");
+                "The official Injector reported successful Dalamud boot initialization, but the target FFXIV process exited immediately afterwards." +
+                Environment.NewLine +
+                DalamudInjectionDiagnostics.BuildFailureDetails(
+                    injector.ExitCode,
+                    profilePaths.LogsDirectory,
+                    injectorLogPath,
+                    bootLogPath,
+                    stdout,
+                    stderr,
+                    injectorLog,
+                    bootLog));
         }
 
         progress?.Report(noPlugins
-            ? "Dalamud started. No plugins were loaded for this session."
-            : "The Dalamud plugin profile assigned to this account was loaded successfully.");
+            ? "Dalamud boot initialization completed. No plugins were loaded for this session."
+            : "Dalamud boot initialization completed and the isolated profile was applied.");
+    }
+
+    private static async Task<string> TryReadInjectorOutputAsync(Task<string> outputTask)
+    {
+        try
+        {
+            return await outputTask.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (Exception ex)
+        {
+            return $"(output collection failed: {ex.GetType().Name}: {ex.Message})";
+        }
     }
 
     /// <summary>

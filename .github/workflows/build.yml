@@ -365,6 +365,9 @@ jobs:
           foreach ($required in @('x:Name="ProfilesListBox"', 'x:Name="FontOptionsItemsControl"', 'x:Name="PlannedResourcesDataGrid"', 'x:Name="GameFolderTextBox"', 'x:Name="ApplyFontButton"', 'x:Name="RestoreOriginalFontsButton"', 'Apply to SqPack', 'Restore Original')) {
             if (-not $fontXaml.Contains($required)) { throw "SqPack font package manager UI is missing: $required" }
           }
+          foreach ($required in @('SqPackDataGridColumnHeaderStyle', 'SqPackDataGridRowStyle', 'SqPackDataGridCellStyle', 'SqPackDataGridTextStyle', 'ColumnHeaderStyle=', 'CellStyle=')) {
+            if (-not $fontXaml.Contains($required)) { throw "SqPack font DataGrid dark-theme styling is missing: $required" }
+          }
           $fontCode = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml.cs" -Raw
           foreach ($required in @("SqPackFontPackageService", "SqPackFontApplyService", "ProfilesListBox_SelectionChanged", "PreviewApplyPlanButton_Click", "ApplyFontButton_Click", "RestoreOriginalFontsButton_Click", "ReadResourcePayloads(", "ApplyAsync(", "RestoreLatestAsync(", "BuildApplyPlan(")) {
             if (-not $fontCode.Contains($required)) { throw "SqPack font apply/restore behavior is missing: $required" }
@@ -383,6 +386,19 @@ jobs:
           }
           if ($fontService.Contains("XivAlexander") -or $fontCode.Contains("XivAlexander") -or $applyService.Contains("XivAlexander")) {
             throw "The SqPack font workflow must not depend on XivAlexander."
+          }
+
+          $injectionService = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionService.cs" -Raw
+          foreach ($required in @("DalamudInjectionDiagnostics.BuildArguments(", "DalamudInjectionDiagnostics.IsSuccessful(", "dalamud.injector-", "dalamud.boot-", "TryReadInjectorOutputAsync(")) {
+            if (-not $injectionService.Contains($required)) { throw "Dalamud boot-aware injection diagnostics are missing: $required" }
+          }
+          $injectionDiagnostics = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionDiagnostics.cs" -Raw
+          foreach ($required in @('"Dalamud.Boot::Initialize returned"', '"Operation failed."', '"Done"', '--logname=', '"--fix-acl"', '"--se-debug-privilege"')) {
+            if (-not $injectionDiagnostics.Contains($required)) { throw "Official Injector result verification is missing: $required" }
+          }
+          $mainWindowCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          foreach ($required in @("injectionFailures.Add(", "Dalamud injection failed for PID(s):")) {
+            if (-not $mainWindowCode.Contains($required)) { throw "Failed injection status reporting is missing: $required" }
           }
 
           $fakeLaunch = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionService.cs" -Raw

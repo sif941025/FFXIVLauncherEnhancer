@@ -1354,6 +1354,7 @@ public partial class MainWindow : Window
             if (tracked.Count > 0)
             {
                 var autoStartFailures = LaunchProgramsWithGameStart(account);
+                var injectionFailures = new List<int>();
                 var pids = string.Join(", ", tracked.Select(x => x.GameProcessId));
 
                 if (!string.IsNullOrWhiteSpace(dalamudProfileId) &&
@@ -1378,6 +1379,7 @@ public partial class MainWindow : Window
                         }
                         catch (Exception injectionError)
                         {
+                            injectionFailures.Add(session.GameProcessId);
                             var profileName = profile?.Name ?? dalamudProfileId;
                             var message =
                                 "The game started, but the isolated Dalamud profile \"" + profileName +
@@ -1410,9 +1412,23 @@ public partial class MainWindow : Window
                     StatusTextBlock.Text =
                         "Tracked " + account.UserName + "'s FFXIV game process (PIDs: " + pids +
                         "; Plugin profile: " + profileLabel + "; Mode: " + launchMode.ToDisplayName() + ".";
+
+                    if (injectionFailures.Count > 0)
+                    {
+                        StatusTextBlock.Text +=
+                            Environment.NewLine +
+                            "Dalamud injection failed for PID(s): " +
+                            string.Join(", ", injectionFailures) +
+                            ". The game remains open; see the error details and profile logs folder.";
+                    }
+
                     if (autoStartFailures.Count > 0)
-                        StatusTextBlock.Text = string.Join(Environment.NewLine, autoStartFailures.Select(name =>
-                            LocalizationService.FormatProgramLaunchFailure(name, _settings.Language)));
+                    {
+                        StatusTextBlock.Text += Environment.NewLine + string.Join(
+                            Environment.NewLine,
+                            autoStartFailures.Select(name =>
+                                LocalizationService.FormatProgramLaunchFailure(name, _settings.Language)));
+                    }
                 }
             }
             else if (_selectedAccount?.Id == account.Id)
