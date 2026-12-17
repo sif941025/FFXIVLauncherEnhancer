@@ -48,9 +48,8 @@ public sealed class StandaloneFontModService
             throw new FileNotFoundException("The selected font mod pack was not found.", sourcePath);
 
         var extension = Path.GetExtension(sourcePath);
-        if (!extension.Equals(".ttmp2", StringComparison.OrdinalIgnoreCase) &&
-            !extension.Equals(".ttmpl", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Choose a .ttmp2 or .ttmpl TexTools mod pack.");
+        if (!extension.Equals(".ttmp2", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a .ttmp2 font pack exported by the official FontChanger generator.");
 
         var archiveInfo = new FileInfo(sourcePath);
         if (archiveInfo.Length <= 0 || archiveInfo.Length > MaximumArchiveBytes)
