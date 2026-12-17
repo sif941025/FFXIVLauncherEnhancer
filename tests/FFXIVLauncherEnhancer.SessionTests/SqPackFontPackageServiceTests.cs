@@ -87,7 +87,7 @@ public static class SqPackFontPackageServiceTests
                 simplePlan.Resources.Any(x =>
                     x.FullPath.EndsWith(".fdt", StringComparison.OrdinalIgnoreCase) &&
                     x.ModOffset == 0 && x.ModSize == 4 &&
-                    x.DatFile.Equals("040000.win32.dat0", StringComparison.OrdinalIgnoreCase)));
+                    x.DatFile.Equals("000000", StringComparison.OrdinalIgnoreCase)));
 
             var wizardImported = service.ImportPackage(wizardPackage, "Wizard Font");
             var wizardInspection = service.InspectProfile(wizardImported.Id);
@@ -217,7 +217,7 @@ public static class SqPackFontPackageServiceTests
               "FullPath": "common/font/sample.fdt",
               "ModOffset": 0,
               "ModSize": 4,
-              "DatFile": "040000.win32.dat0",
+              "DatFile": "000000",
               "IsDefault": true
             },
             {
@@ -226,7 +226,7 @@ public static class SqPackFontPackageServiceTests
               "FullPath": "common/font/sample.tex",
               "ModOffset": 4,
               "ModSize": 4,
-              "DatFile": "040000.win32.dat0",
+              "DatFile": "000000",
               "IsDefault": false
             },
             {
@@ -235,7 +235,7 @@ public static class SqPackFontPackageServiceTests
               "FullPath": "chara/human/c0101/obj/body/b0001/model.mdl",
               "ModOffset": 8,
               "ModSize": 4,
-              "DatFile": "040000.win32.dat0",
+              "DatFile": "000000",
               "IsDefault": false
             }
           ]
@@ -270,7 +270,7 @@ public static class SqPackFontPackageServiceTests
                           "FullPath": "common/font/option-a.fdt",
                           "ModOffset": 0,
                           "ModSize": 4,
-                          "DatFile": "040000.win32.dat0",
+                          "DatFile": "000000",
                           "IsDefault": false
                         }
                       ]
@@ -285,7 +285,7 @@ public static class SqPackFontPackageServiceTests
                           "FullPath": "common/font/option-b.fdt",
                           "ModOffset": 4,
                           "ModSize": 4,
-                          "DatFile": "040000.win32.dat0",
+                          "DatFile": "000000",
                           "IsDefault": false
                         }
                       ]
@@ -312,7 +312,7 @@ public static class SqPackFontPackageServiceTests
               "FullPath": "../escape.fdt",
               "ModOffset": 0,
               "ModSize": 4,
-              "DatFile": "040000.win32.dat0",
+              "DatFile": "000000",
               "IsDefault": false
             }
           ]
