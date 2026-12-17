@@ -75,22 +75,6 @@ public static class SqPackFontApplyServiceTests
             Check("a verified font apply transaction reaches Committed",
                 applied.Status == "Committed" && applied.ResourceCount == 2);
 
-            var alternateUnitFixture = CreateFixture(
-                Path.Combine(root, "alternate-8-byte-size-unit"),
-                dataSizeUnitBytes: 8);
-            var alternateApplied = service.Apply(
-                alternateUnitFixture.GameDirectory,
-                CreatePlan(),
-                CreatePayloads());
-            var alternateDatHeader = File.ReadAllBytes(alternateUnitFixture.Data);
-            var alternateDeclaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(
-                alternateDatHeader.AsSpan(1024 + 0x0C, 4));
-            Check("DAT0 files using 8-byte data-size units are accepted and preserved",
-                alternateApplied.Status == "Committed" &&
-                alternateDeclaredUnits == (alternateDatHeader.Length - 2048) / 8);
-            var alternateRestored = service.RestoreLatest(alternateUnitFixture.GameDirectory);
-            Check("Restore Original also works after applying an 8-byte-unit DAT0",
-                alternateRestored.Status == "Restored");
             Check("the transaction stores a verified backup for all three SqPack files",
                 Directory.Exists(applied.BackupDirectory) &&
                 File.Exists(Path.Combine(applied.BackupDirectory, "000000.win32.dat0.bak")) &&
@@ -199,6 +183,76 @@ public static class SqPackFontApplyServiceTests
             Check("a retried restore completes successfully",
                 retry.Status == "Restored" && FilesEqual(restoreRollbackFixture, restoreRollbackOriginal));
 
+            var invalidDatDigestFixture = CreateFixture(Path.Combine(root, "invalid-dat-digest"));
+            var invalidDatDigestBytes = File.ReadAllBytes(invalidDatDigestFixture.Data);
+            invalidDatDigestBytes[2048 + 17] ^= 0x5A;
+            File.WriteAllBytes(invalidDatDigestFixture.Data, invalidDatDigestBytes);
+            var invalidDatDigestSnapshot = CaptureTargets(invalidDatDigestFixture);
+            var invalidDatDigestRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    invalidDatDigestFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
+            {
+                invalidDatDigestRejected = true;
+            }
+            Check("DAT0 data-area SHA-1 mismatch is rejected before any live write",
+                invalidDatDigestRejected && FilesEqual(invalidDatDigestFixture, invalidDatDigestSnapshot));
+
+            var trailingDatFixture = CreateFixture(Path.Combine(root, "trailing-dat-bytes"));
+            var trailingDatBytes = File.ReadAllBytes(trailingDatFixture.Data);
+            var trailingData = Enumerable.Repeat((byte)0xA5, 256).ToArray();
+            var trailingDatExpanded = trailingDatBytes.Concat(trailingData).ToArray();
+            File.WriteAllBytes(trailingDatFixture.Data, trailingDatExpanded);
+            var trailingDatSnapshot = CaptureTargets(trailingDatFixture);
+            var trailingDatRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    trailingDatFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("trailing bytes beyond the declared DAT0 data region", StringComparison.Ordinal) &&
+                ex.Message.Contains("Data SHA-1: mismatch", StringComparison.Ordinal))
+            {
+                trailingDatRejected = true;
+            }
+            Check("DAT0 trailing data with a stale header is rejected before any live write",
+                trailingDatRejected && FilesEqual(trailingDatFixture, trailingDatSnapshot));
+
+            var eightByteUnitFixture = CreateFixture(Path.Combine(root, "unsupported-8-byte-unit"));
+            var eightByteUnitBytes = File.ReadAllBytes(eightByteUnitFixture.Data);
+            WriteUInt32(
+                eightByteUnitBytes,
+                1024 + 0x0C,
+                (uint)((eightByteUnitBytes.Length - 2048) / 8));
+            WriteHeaderDigest(eightByteUnitBytes, 1024);
+            File.WriteAllBytes(eightByteUnitFixture.Data, eightByteUnitBytes);
+            var eightByteUnitSnapshot = CaptureTargets(eightByteUnitFixture);
+            var eightByteUnitRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    eightByteUnitFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("128-byte units", StringComparison.Ordinal) &&
+                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal))
+            {
+                eightByteUnitRejected = true;
+            }
+            Check("DAT0 size fields using the legacy 8-byte interpretation are rejected",
+                eightByteUnitRejected && FilesEqual(eightByteUnitFixture, eightByteUnitSnapshot));
+
             var invalidDatSizeFixture = CreateFixture(Path.Combine(root, "invalid-dat-size"));
             var invalidDatBytes = File.ReadAllBytes(invalidDatSizeFixture.Data);
             WriteUInt32(invalidDatBytes, 1024 + 0x0C, 1u);
@@ -214,13 +268,40 @@ public static class SqPackFontApplyServiceTests
                     CreatePayloads());
             }
             catch (InvalidDataException ex) when (
-                ex.Message.Contains("expected at 128-byte units", StringComparison.Ordinal) &&
-                ex.Message.Contains("expected at 8-byte units", StringComparison.Ordinal))
+                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
+                ex.Message.Contains("Data SHA-1: verified", StringComparison.Ordinal) &&
+                ex.Message.Contains("header[0x08]", StringComparison.Ordinal))
             {
                 invalidDatSizeRejected = true;
             }
-            Check("unrecognized DAT0 size values are rejected with both expected interpretations",
+            Check("unrecognized DAT0 size values are rejected using the 128-byte field definition",
                 invalidDatSizeRejected && FilesEqual(invalidDatSizeFixture, invalidDatSnapshot));
+
+            var invalidDatCombinedFixture = CreateFixture(
+                Path.Combine(root, "invalid-dat-size-and-digest"));
+            var invalidDatCombinedBytes = File.ReadAllBytes(invalidDatCombinedFixture.Data);
+            WriteUInt32(invalidDatCombinedBytes, 1024 + 0x0C, 1u);
+            invalidDatCombinedBytes[2048 + 17] ^= 0x5A;
+            WriteHeaderDigest(invalidDatCombinedBytes, 1024);
+            File.WriteAllBytes(invalidDatCombinedFixture.Data, invalidDatCombinedBytes);
+            var invalidDatCombinedSnapshot = CaptureTargets(invalidDatCombinedFixture);
+            var invalidDatCombinedRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    invalidDatCombinedFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
+                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
+            {
+                invalidDatCombinedRejected = true;
+            }
+            Check("DAT0 size and data-digest failures are reported together without modifying files",
+                invalidDatCombinedRejected &&
+                FilesEqual(invalidDatCombinedFixture, invalidDatCombinedSnapshot));
 
             var invalidPlanFixture = CreateFixture(Path.Combine(root, "invalid-plan"));
             var beforeInvalidPlan = CaptureTargets(invalidPlanFixture);
@@ -286,8 +367,7 @@ public static class SqPackFontApplyServiceTests
 
     private static TestFixture CreateFixture(
         string root,
-        bool includeIndex2FdtSynonym = false,
-        int dataSizeUnitBytes = 128)
+        bool includeIndex2FdtSynonym = false)
     {
         var game = Path.Combine(root, "game");
         var sqPack = Path.Combine(game, "sqpack", "ffxiv");
@@ -299,18 +379,15 @@ public static class SqPackFontApplyServiceTests
         var data = Path.Combine(sqPack, "000000.win32.dat0");
         var index1 = Path.Combine(sqPack, "000000.win32.index");
         var index2 = Path.Combine(sqPack, "000000.win32.index2");
-        File.WriteAllBytes(data, BuildDat0(dataSizeUnitBytes));
+        File.WriteAllBytes(data, BuildDat0());
         File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 384u : 256u));
         File.WriteAllBytes(index2, includeIndex2FdtSynonym ? BuildIndex2WithSynonym() : BuildIndex2());
 
         return new TestFixture(root, game, data, index1, index2);
     }
 
-    private static byte[] BuildDat0(int dataSizeUnitBytes = 128)
+    private static byte[] BuildDat0()
     {
-        if (dataSizeUnitBytes is not (128 or 8))
-            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
-
         var bytes = new byte[4096];
         "SqPack"u8.CopyTo(bytes);
         WriteUInt32(bytes, 0x0C, 1024);
@@ -320,8 +397,9 @@ public static class SqPackFontApplyServiceTests
             bytes[i] = (byte)(i % 251);
 
         WriteUInt32(bytes, 1024, 1024);
-        WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / dataSizeUnitBytes));
+        WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / 128));
         WriteUInt32(bytes, 1024 + 0x10, 1);
+        WriteDigest(bytes, 1024 + 0x20, SHA1.HashData(bytes.AsSpan(2048)));
         WriteHeaderDigest(bytes, 1024);
         return bytes;
     }

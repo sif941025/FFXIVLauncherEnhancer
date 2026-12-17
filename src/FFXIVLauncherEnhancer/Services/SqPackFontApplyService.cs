@@ -32,7 +32,6 @@ public sealed class SqPackFontApplyService
     private const string BackupFolderName = ".ffxiv-launcher-enhancer-backups";
     private const long SqPackDataStart = 2048;
     private const int SqPackAlignment = 128;
-    private const int AlternateSqPackDataSizeUnitBytes = 8;
     private const long MaximumSingleResourceBytes = 256L * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -547,7 +546,7 @@ public sealed class SqPackFontApplyService
         IProgress<SqPackFontWriteProgress>? progress,
         int dataSizeUnitBytes)
     {
-        if (dataSizeUnitBytes is not (SqPackAlignment or AlternateSqPackDataSizeUnitBytes))
+        if (dataSizeUnitBytes != SqPackAlignment)
             throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
         File.Copy(originalDataPath, stagedDataPath, overwrite: false);
         var result = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
@@ -610,7 +609,7 @@ public sealed class SqPackFontApplyService
 
     private static void UpdateDatHeader(FileStream stream, int dataSizeUnitBytes)
     {
-        if (dataSizeUnitBytes is not (SqPackAlignment or AlternateSqPackDataSizeUnitBytes))
+        if (dataSizeUnitBytes != SqPackAlignment)
             throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
         if (stream.Length < SqPackDataStart || (stream.Length - SqPackDataStart) % SqPackAlignment != 0)
             throw new InvalidDataException("The staged DAT0 length is not a valid SqPack alignment.");
@@ -694,7 +693,7 @@ public sealed class SqPackFontApplyService
 
     private static void UpdateDatHeaderCheck(string path, int dataSizeUnitBytes)
     {
-        if (dataSizeUnitBytes is not (SqPackAlignment or AlternateSqPackDataSizeUnitBytes))
+        if (dataSizeUnitBytes != SqPackAlignment)
             throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -1074,36 +1073,87 @@ public sealed class SqPackFontApplyService
                 throw new InvalidDataException("The original DAT0 header SHA-1 digest is invalid.");
         }
 
-        // SqPack documentation and legacy tooling describe this field using
-        // different granularities. Accept only exact matches and preserve the
-        // unit already present in the source DAT0 when rebuilding its header.
         var declaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
-        var dataBytes = info.Length - SqPackDataStart;
-        var matches128ByteUnits =
-            dataBytes % SqPackAlignment == 0 &&
-            (ulong)declaredUnits == (ulong)(dataBytes / SqPackAlignment);
-        var matches8ByteUnits =
-            dataBytes % AlternateSqPackDataSizeUnitBytes == 0 &&
-            (ulong)declaredUnits == (ulong)(dataBytes / AlternateSqPackDataSizeUnitBytes);
+        var declaredDataBytes = checked((long)declaredUnits * SqPackAlignment);
+        var physicalDataBytes = info.Length - SqPackDataStart;
+        var sizeMatches = declaredDataBytes == physicalDataBytes;
+        var trailingBytes = physicalDataBytes - declaredDataBytes;
 
-        if (matches128ByteUnits)
+        // Current SqPack writers encode this field in 128-byte units. A larger
+        // physical DAT0 is not automatically safe to normalize: it may contain
+        // stale/unindexed resources left by a prior mod or interrupted write.
+        // Keep those bytes untouched and refuse Apply until the mismatch is
+        // understood or the game files are repaired.
+        var storedDataHash = header.AsSpan(0x20, 20);
+        var dataHashStatus = "not present (all zeroes)";
+        string? dataHashFailure = null;
+        string? declaredRegionHash = null;
+        if (storedDataHash.IndexOfAnyExcept((byte)0) >= 0)
+        {
+            stream.Position = SqPackDataStart;
+            var actualDataHash = SHA1.HashData(stream);
+            dataHashStatus = CryptographicOperations.FixedTimeEquals(actualDataHash, storedDataHash)
+                ? "verified"
+                : "mismatch";
+
+            if (dataHashStatus == "mismatch")
+            {
+                dataHashFailure =
+                    "The original DAT0 data SHA-1 digest does not match the physical data area from offset 0x800 to EOF. " +
+                    $"Stored SHA-1: {Convert.ToHexString(storedDataHash)}; " +
+                    $"calculated SHA-1: {Convert.ToHexString(actualDataHash)}; " +
+                    $"physical data bytes: {physicalDataBytes}.";
+            }
+
+            if (declaredDataBytes >= 0 && declaredDataBytes <= physicalDataBytes)
+            {
+                stream.Position = SqPackDataStart;
+                using var prefixHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+                var buffer = new byte[1024 * 1024];
+                var remaining = declaredDataBytes;
+                while (remaining > 0)
+                {
+                    var read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                    if (read <= 0)
+                        throw new EndOfStreamException("Unable to calculate the declared DAT0 data-area SHA-1.");
+                    prefixHash.AppendData(buffer, 0, read);
+                    remaining -= read;
+                }
+
+                var declaredDigest = prefixHash.GetHashAndReset();
+                declaredRegionHash =
+                    $"{Convert.ToHexString(declaredDigest)} " +
+                    (CryptographicOperations.FixedTimeEquals(declaredDigest, storedDataHash)
+                        ? "(matches the declared 128-byte region)"
+                        : "(does not match the declared 128-byte region)");
+            }
+        }
+
+        if (sizeMatches && dataHashFailure is null)
             return SqPackAlignment;
 
-        if (matches8ByteUnits)
-            return AlternateSqPackDataSizeUnitBytes;
-
-        var expected128 = dataBytes % SqPackAlignment == 0
-            ? (dataBytes / SqPackAlignment).ToString(System.Globalization.CultureInfo.InvariantCulture)
+        var expected128 = physicalDataBytes % SqPackAlignment == 0
+            ? (physicalDataBytes / SqPackAlignment).ToString(System.Globalization.CultureInfo.InvariantCulture)
             : "not representable";
-        var expected8 = dataBytes % AlternateSqPackDataSizeUnitBytes == 0
-            ? (dataBytes / AlternateSqPackDataSizeUnitBytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : "not representable";
+        var dataHeaderField08 = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x08, 4));
+        var dataHeaderDatNumber = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x10, 4));
+        var dataHeaderMaxFileSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x18, 4));
+        var lengthDetails = trailingBytes > 0
+            ? $"The physical file has {trailingBytes} trailing bytes beyond the declared DAT0 data region."
+            : $"The declared DAT0 data region exceeds the physical file by {Math.Abs(trailingBytes)} bytes.";
 
         throw new InvalidDataException(
-            "The original DAT0 data-size field does not match the file length. " +
-            $"Header value: {declaredUnits}; bytes after the 0x800-byte headers: {dataBytes}; " +
-            $"expected at 128-byte units: {expected128}; expected at 8-byte units: {expected8}. " +
-            "The file was not modified. Verify the game files with the official launcher if neither value matches.");
+            "The original DAT0 header is inconsistent; the file was not modified. " +
+            $"Header value: {declaredUnits} (128-byte units = {declaredDataBytes} bytes); " +
+            $"physical data bytes after 0x800: {physicalDataBytes}; " +
+            $"expected header value for the physical length: {expected128}. " +
+            lengthDetails + " " +
+            $"Data SHA-1: {dataHashStatus}; " +
+            (declaredRegionHash is null ? "" : $"SHA-1 of declared region: {declaredRegionHash}. ") +
+            (dataHashFailure is null ? "" : dataHashFailure + " ") +
+            $"header[0x08]: {dataHeaderField08}; DAT number field[0x10]: {dataHeaderDatNumber}; " +
+            $"max-file-size field[0x18]: {dataHeaderMaxFileSize}. " +
+            "Use the official launcher to verify/repair the FFXIV installation before applying font resources.");
     }
 
     private static bool IsAnyGameClientRunning()
