@@ -219,6 +219,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock x:Name="SelectedPackageNameTextBlock" Text="Select a font package"
@@ -336,6 +337,10 @@
                         <Button x:Name="RestoreOriginalFontsButton" Grid.Column="2" Content="Disable Font Mod"
                                 Style="{StaticResource DangerButton}" Click="RestoreOriginalFontsButton_Click"
                                 IsEnabled="False" Margin="4,0,0,0" Padding="12,7"/>
+                        <Button x:Name="RestoreDefaultFontsButton" Grid.Column="3" Content="Restore Default Fonts"
+                                Style="{StaticResource DangerButton}" Click="RestoreDefaultFontsButton_Click"
+                                IsEnabled="False" Margin="8,0,0,0" Padding="12,7"
+                                ToolTip="Remove only font mod packs installed by Enhancer for this FFXIV installation. Imported TTMP2 packages are kept."/>
                     </Grid>
                 </Grid>
             </Border>
