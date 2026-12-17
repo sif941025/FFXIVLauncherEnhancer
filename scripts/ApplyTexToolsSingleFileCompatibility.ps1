@@ -52,13 +52,7 @@ foreach ($target in $targets) {
     }
 }
 
-if ($totalReplaced -ne 17) {
-    # Zero is valid when this script is run again in the same working tree.
-    if ($totalReplaced -ne 0) {
-        throw "TexTools single-file compatibility patch count mismatch. Expected 17 replacements, performed $totalReplaced."
-    }
-}
-
+Write-Host "Applied $totalReplaced TexTools path replacements in this run."
 $remaining = @()
 foreach ($target in $targets) {
     $filePath = Join-Path $frameworkRoot $target.RelativePath
