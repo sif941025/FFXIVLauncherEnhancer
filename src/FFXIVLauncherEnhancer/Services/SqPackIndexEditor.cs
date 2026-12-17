@@ -132,7 +132,17 @@ public sealed class SqPackIndexEditor
         return ReadUInt32(position);
     }
 
-    public void SetDataOffset(string internalPath, uint rawOffset)
+    public bool HasSynonymEntry(string internalPath)
+    {
+        var normalizedPath = NormalizeResourcePath(internalPath);
+        return FindSynonymOffsetField(normalizedPath) is not null;
+    }
+
+    /// <param name="updatePrimaryEntry">
+    /// True when the matching resource also needs the primary entry updated in this index.
+    /// This value is determined from the synonym state of the paired INDEX/INDEX2 file.
+    /// </param>
+    public void SetDataOffset(string internalPath, uint rawOffset, bool updatePrimaryEntry)
     {
         if ((rawOffset & 0x0F) != 0)
             throw new ArgumentOutOfRangeException(
@@ -140,17 +150,29 @@ public sealed class SqPackIndexEditor
 
         var normalizedPath = NormalizeResourcePath(internalPath);
         var synonymOffsetField = FindSynonymOffsetField(normalizedPath);
+        var updatedFileSegment = false;
+        var updatedSynonymSegment = false;
+
         if (synonymOffsetField is int synonymPosition)
         {
             WriteUInt32(synonymPosition, rawOffset);
-            RefreshSynonymSegmentDigest();
+            updatedSynonymSegment = true;
         }
-        else
+
+        // A synonym in the paired index requires updating this index's primary
+        // entry as well. When only this index has a synonym, that primary entry
+        // belongs to the colliding path and must be left untouched.
+        if (updatePrimaryEntry || synonymOffsetField is null)
         {
             var primaryPosition = FindPrimaryEntryOffsetField(normalizedPath);
             WriteUInt32(primaryPosition, rawOffset);
-            RefreshFileSegmentDigest();
+            updatedFileSegment = true;
         }
+
+        if (updatedFileSegment)
+            RefreshFileSegmentDigest();
+        if (updatedSynonymSegment)
+            RefreshSynonymSegmentDigest();
 
         RefreshHeaderDigest();
     }
