@@ -242,6 +242,57 @@ public static class SqPackFontApplyServiceTests
                 File.ReadAllBytes(vanillaFixture.Data).AsSpan().SequenceEqual(vanillaDat0Original) &&
                 FilesEqual(vanillaFixture, vanillaOriginal));
 
+            // Mixed source locations mirror real installations where font
+            // resources are split between DAT0 and DAT1. A safe marked DAT1
+            // should be reused without appending to the vanilla DAT0.
+            var mixedSourceFixture = CreateFixture(
+                Path.Combine(root, "mixed-source-dats"),
+                includeIndex2FdtSynonym: false,
+                markDat0Modded: false);
+            var mixedDat1 = Path.Combine(
+                Path.GetDirectoryName(mixedSourceFixture.Data)!,
+                "000000.win32.dat1");
+            var mixedDat1Original = File.ReadAllBytes(mixedSourceFixture.Data);
+            WriteUInt32(mixedDat1Original, 1024 + 0x10, 2u);
+            WriteUInt32(mixedDat1Original, 0x200, 1337u);
+            WriteUInt32(mixedDat1Original, 0x204, 1337u);
+            WriteDigest(mixedDat1Original, 960, SHA1.HashData(mixedDat1Original.AsSpan(0, 959)));
+            WriteHeaderDigest(mixedDat1Original, 1024);
+            File.WriteAllBytes(mixedDat1, mixedDat1Original);
+
+            var mixedIndex1 = SqPackIndexEditor.Load(mixedSourceFixture.Index1, isIndex2: false);
+            var mixedIndex2 = SqPackIndexEditor.Load(mixedSourceFixture.Index2, isIndex2: true);
+            mixedIndex1.SetDataFileCount(2);
+            mixedIndex2.SetDataFileCount(2);
+            mixedIndex1.SetDataOffset("common/font/axis_12.fdt", 256u, dataFileId: 1, updatePrimaryEntry: true);
+            mixedIndex2.SetDataOffset("common/font/axis_12.fdt", 256u, dataFileId: 1, updatePrimaryEntry: true);
+            File.WriteAllBytes(mixedSourceFixture.Index1, mixedIndex1.ToArray());
+            File.WriteAllBytes(mixedSourceFixture.Index2, mixedIndex2.ToArray());
+
+            var mixedDat0Original = File.ReadAllBytes(mixedSourceFixture.Data);
+            var mixedIndexesOriginal = CaptureTargets(mixedSourceFixture);
+            var mixedApplied = service.Apply(
+                mixedSourceFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+            var mixedAppliedIndex1 = SqPackIndexEditor.Load(mixedSourceFixture.Index1, isIndex2: false);
+            var mixedAppliedIndex2 = SqPackIndexEditor.Load(mixedSourceFixture.Index2, isIndex2: true);
+            Check("mixed DAT0/DAT1 source font resources are resolved individually and appended to the existing modded DAT1",
+                mixedApplied.Status == "Committed" &&
+                File.ReadAllBytes(mixedSourceFixture.Data).AsSpan().SequenceEqual(mixedDat0Original) &&
+                !File.Exists(Path.Combine(Path.GetDirectoryName(mixedDat1)!, "000000.win32.dat2")) &&
+                File.ReadAllBytes(mixedDat1).Length > mixedDat1Original.Length &&
+                mixedAppliedIndex1.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                mixedAppliedIndex1.GetDataFileId("common/font/font1.tex") == 1 &&
+                mixedAppliedIndex2.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                mixedAppliedIndex2.GetDataFileId("common/font/font1.tex") == 1);
+            var mixedRestored = service.RestoreLatest(mixedSourceFixture.GameDirectory);
+            Check("mixed DAT0/DAT1 Restore Original preserves vanilla DAT0 and restores the pre-existing DAT1 and both indexes",
+                mixedRestored.Status == "Restored" &&
+                File.ReadAllBytes(mixedSourceFixture.Data).AsSpan().SequenceEqual(mixedDat0Original) &&
+                File.ReadAllBytes(mixedDat1).AsSpan().SequenceEqual(mixedDat1Original) &&
+                FilesEqual(mixedSourceFixture, mixedIndexesOriginal));
+
             var runningFixture = CreateFixture(Path.Combine(root, "game-running"));
             var runningOriginal = CaptureTargets(runningFixture);
             var runningService = new SqPackFontApplyService(() => true);
