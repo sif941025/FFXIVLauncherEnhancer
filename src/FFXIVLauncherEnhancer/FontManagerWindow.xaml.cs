@@ -333,6 +333,10 @@ public partial class FontManagerWindow : Window
                 payloads,
                 progress);
 
+            _currentPlan = null;
+            PlanSummaryTextBlock.Text = LocalizationService.Translate(
+                "Applied. Restore Original before applying another package.", _language);
+
             StatusTextBlock.Text = LocalizationService.Format(
                 "Applied {0} font resource(s). Backup: {1}. Fully restart FFXIV to load the new fonts.",
                 _language,
