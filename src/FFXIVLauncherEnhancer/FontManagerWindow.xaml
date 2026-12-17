@@ -40,6 +40,9 @@
                     <TextBlock x:Name="FontGeneratorStatusTextBlock" Text="The official font generator can be installed on demand."
                                Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="10"
                                TextWrapping="Wrap" Margin="0,5,12,0"/>
+                    <TextBlock Text="For the International client, choose ChnAXIS to add Chinese glyphs; select a Windows font that contains the characters you need."
+                               Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="10"
+                               TextWrapping="Wrap" Margin="0,4,12,0"/>
                 </StackPanel>
                 <Button x:Name="FontGeneratorButton" Grid.Column="1" Content="Download Font Generator"
                         Click="FontGeneratorButton_Click" MinWidth="188" Height="38"
