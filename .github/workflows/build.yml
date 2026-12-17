@@ -377,7 +377,7 @@ jobs:
         shell: pwsh
         run: |
           $fontXaml = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml" -Raw
-          foreach ($required in @('x:Name="ProfilesListBox"', 'x:Name="FontOptionsItemsControl"', 'x:Name="PlannedResourcesDataGrid"', 'x:Name="GameFolderTextBox"', 'x:Name="ApplyFontButton"', 'x:Name="RestoreOriginalFontsButton"', 'TexTools Font Manager', 'Install Font Mod', 'Disable Font Mod')) {
+          foreach ($required in @('x:Name="ProfilesListBox"', 'x:Name="FontOptionsItemsControl"', 'x:Name="PlannedResourcesDataGrid"', 'x:Name="GameFolderTextBox"', 'x:Name="ApplyFontButton"', 'x:Name="RestoreOriginalFontsButton"', 'x:Name="RestoreDefaultFontsButton"', 'TexTools Font Manager', 'Install Font Mod', 'Disable Font Mod', 'Restore Default Fonts')) {
             if (-not $fontXaml.Contains($required)) { throw "TexTools font manager UI is missing: $required" }
           }
           foreach ($required in @('SqPackDataGridColumnHeaderStyle', 'SqPackDataGridRowStyle', 'SqPackDataGridCellStyle', 'SqPackDataGridTextStyle', 'ColumnHeaderStyle=', 'CellStyle=')) {
@@ -386,6 +386,9 @@ jobs:
           $fontCode = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml.cs" -Raw
           foreach ($required in @("TexToolsFontModService", "InstallOrEnableAsync(", "SetEnabledAsync(", "UninstallAsync(", "BuildApplyPlan(")) {
             if (-not $fontCode.Contains($required)) { throw "TexTools-backed font UI flow is missing: $required" }
+          }
+          foreach ($required in @("RestoreDefaultFontsButton_Click(", "RestoreDefaultFontsAsync(", "GetManagedFontInstallCount(")) {
+            if (-not $fontCode.Contains($required)) { throw "Font Manager restore-defaults UI flow is missing: $required" }
           }
           $fontEngine = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsFontModService.cs" -Raw
           $singleFilePatch = Get-Content "scripts/ApplyTexToolsSingleFileCompatibility.ps1" -Raw
@@ -409,6 +412,12 @@ jobs:
           }
           foreach ($required in @("EnsureFrameworkModListExists(", "CreateModlist", "BindingFlags.NonPublic", "XivMods.json")) {
             if (-not $fontEngine.Contains($required)) { throw "TexTools mod-list bootstrap is missing: $required" }
+          }
+          foreach ($required in @("RestoreDefaultFontsAsync(", "GetManagedFontInstallCount(", "FindManagedFontInstallations(", "ModPackNamePrefix", "StaleInstallRecordsCleaned", "ProfileId", "NormalizeDirectoryPath(")) {
+            if (-not $fontEngine.Contains($required)) { throw "Safe Enhancer-managed font reset is missing: $required" }
+          }
+          foreach ($required in @("Imported TTMP2 packages will be kept", "Other TexTools/Penumbra mods will not be removed", "XIVLauncher Repair game files")) {
+            if (-not $fontCode.Contains($required)) { throw "Font reset confirmation must describe its safe scope and limitations: $required" }
           }
 
           $betaInstaller = Get-Content "installer/FFXIVLauncherEnhancer.Beta.iss" -Raw
