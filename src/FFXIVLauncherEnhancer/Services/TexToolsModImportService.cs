@@ -219,13 +219,17 @@ public sealed class TexToolsModImportService
                 if (group.ModOption is not ModGroupJson sourceGroup)
                     continue;
 
-                var count = Math.Min(group.Options.Count, sourceGroup.OptionList?.Count ?? 0);
+                var sourceOptions = sourceGroup.OptionList;
+                if (sourceOptions is null)
+                    continue;
+
+                var count = Math.Min(group.Options.Count, sourceOptions.Count);
                 for (var index = 0; index < count; index++)
                 {
                     if (!group.Options[index].Selected)
                         continue;
 
-                    var rawOption = sourceGroup.OptionList[index];
+                    var rawOption = sourceOptions[index];
                     if (rawOption.ModsJsons is not null)
                         selected.AddRange(rawOption.ModsJsons);
                 }
