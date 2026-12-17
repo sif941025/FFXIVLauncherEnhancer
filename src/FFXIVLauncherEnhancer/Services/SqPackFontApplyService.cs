@@ -32,6 +32,7 @@ public sealed class SqPackFontApplyService
     private const string BackupFolderName = ".ffxiv-launcher-enhancer-backups";
     private const long SqPackDataStart = 2048;
     private const int SqPackAlignment = 128;
+    private const int AlternateSqPackDataSizeUnitBytes = 8;
     private const long MaximumSingleResourceBytes = 256L * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -100,7 +101,7 @@ public sealed class SqPackFontApplyService
         cancellationToken.ThrowIfCancellationRequested();
 
         var targets = GetTargetFiles(sqPackDirectory);
-        ValidateTargetFiles(targets);
+        var dataSizeUnitBytes = ValidateTargetFiles(targets);
 
         var dataLength = new FileInfo(targets.Data).Length;
         if (dataLength < SqPackDataStart || dataLength % SqPackAlignment != 0)
@@ -165,7 +166,11 @@ public sealed class SqPackFontApplyService
                 plan,
                 payloads,
                 cancellationToken,
-                progress);
+                progress,
+                dataSizeUnitBytes);
+            var stagedDataSizeUnitBytes = ValidateDatFile(stagingPaths.Data);
+            if (stagedDataSizeUnitBytes != dataSizeUnitBytes)
+                throw new InvalidDataException("The staged DAT0 data-size unit does not match the original file format.");
             manifest.Status = "DataStaged";
             SaveManifest(manifest);
 
@@ -538,8 +543,11 @@ public sealed class SqPackFontApplyService
         SqPackFontApplyPlan plan,
         IReadOnlyDictionary<string, byte[]> payloads,
         CancellationToken cancellationToken,
-        IProgress<SqPackFontWriteProgress>? progress)
+        IProgress<SqPackFontWriteProgress>? progress,
+        int dataSizeUnitBytes)
     {
+        if (dataSizeUnitBytes is not (SqPackAlignment or AlternateSqPackDataSizeUnitBytes))
+            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
         File.Copy(originalDataPath, stagedDataPath, overwrite: false);
         var result = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
         var contentOffsets = new Dictionary<string, (byte[] Data, uint Offset)>(StringComparer.Ordinal);
@@ -594,15 +602,19 @@ public sealed class SqPackFontApplyService
         }
 
         stream.Flush(flushToDisk: true);
-        UpdateDatHeader(stream);
+        UpdateDatHeader(stream, dataSizeUnitBytes);
         stream.Flush(flushToDisk: true);
         return result;
     }
 
-    private static void UpdateDatHeader(FileStream stream)
+    private static void UpdateDatHeader(FileStream stream, int dataSizeUnitBytes)
     {
+        if (dataSizeUnitBytes is not (SqPackAlignment or AlternateSqPackDataSizeUnitBytes))
+            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
         if (stream.Length < SqPackDataStart || (stream.Length - SqPackDataStart) % SqPackAlignment != 0)
             throw new InvalidDataException("The staged DAT0 length is not a valid SqPack alignment.");
+        if ((stream.Length - SqPackDataStart) % dataSizeUnitBytes != 0)
+            throw new InvalidDataException("The staged DAT0 length cannot be represented using the detected data-size unit.");
 
         var header = new byte[1024];
         stream.Position = 1024;
@@ -610,7 +622,7 @@ public sealed class SqPackFontApplyService
         if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0, 4)) != 1024)
             throw new InvalidDataException("The DAT0 data header size is invalid.");
 
-        var dataSizeUnits = checked((uint)((stream.Length - SqPackDataStart) / SqPackAlignment));
+        var dataSizeUnits = checked((uint)((stream.Length - SqPackDataStart) / dataSizeUnitBytes));
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x0C, 4), dataSizeUnits);
 
         stream.Position = SqPackDataStart;
@@ -1007,7 +1019,7 @@ public sealed class SqPackFontApplyService
             Path.Combine(sqPackDirectory, Index1FileName),
             Path.Combine(sqPackDirectory, Index2FileName));
 
-    private static void ValidateTargetFiles(TargetFiles targets)
+    private static int ValidateTargetFiles(TargetFiles targets)
     {
         foreach (var path in new[] { targets.Data, targets.Index1, targets.Index2 })
         {
@@ -1017,10 +1029,10 @@ public sealed class SqPackFontApplyService
                 throw new InvalidOperationException("SqPack files cannot be symbolic links or reparse points.");
         }
 
-        ValidateDatFile(targets.Data);
+        return ValidateDatFile(targets.Data);
     }
 
-    private static void ValidateDatFile(string path)
+    private static int ValidateDatFile(string path)
     {
         var info = new FileInfo(path);
         if (info.Length < SqPackDataStart || info.Length % SqPackAlignment != 0)
@@ -1046,10 +1058,6 @@ public sealed class SqPackFontApplyService
             throw new InvalidDataException("The selected DAT file is not DAT0 or its data header is invalid.");
         }
 
-        var declaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
-        if ((long)declaredUnits * SqPackAlignment != info.Length - SqPackDataStart)
-            throw new InvalidDataException("The original DAT0 data-size field does not match the file length.");
-
         var storedHeaderHash = header.AsSpan(960, 20);
         var headerHashIsEmpty = storedHeaderHash.IndexOfAnyExcept((byte)0) < 0;
         if (!headerHashIsEmpty)
@@ -1058,6 +1066,37 @@ public sealed class SqPackFontApplyService
             if (!CryptographicOperations.FixedTimeEquals(actualHeaderHash, storedHeaderHash))
                 throw new InvalidDataException("The original DAT0 header SHA-1 digest is invalid.");
         }
+
+        // SqPack documentation and legacy tooling describe this field using
+        // different granularities. Accept only exact matches and preserve the
+        // unit already present in the source DAT0 when rebuilding its header.
+        var declaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
+        var dataBytes = info.Length - SqPackDataStart;
+        var matches128ByteUnits =
+            dataBytes % SqPackAlignment == 0 &&
+            (ulong)declaredUnits == (ulong)(dataBytes / SqPackAlignment);
+        var matches8ByteUnits =
+            dataBytes % AlternateSqPackDataSizeUnitBytes == 0 &&
+            (ulong)declaredUnits == (ulong)(dataBytes / AlternateSqPackDataSizeUnitBytes);
+
+        if (matches128ByteUnits)
+            return SqPackAlignment;
+
+        if (matches8ByteUnits)
+            return AlternateSqPackDataSizeUnitBytes;
+
+        var expected128 = dataBytes % SqPackAlignment == 0
+            ? (dataBytes / SqPackAlignment).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : "not representable";
+        var expected8 = dataBytes % AlternateSqPackDataSizeUnitBytes == 0
+            ? (dataBytes / AlternateSqPackDataSizeUnitBytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : "not representable";
+
+        throw new InvalidDataException(
+            "The original DAT0 data-size field does not match the file length. " +
+            $"Header value: {declaredUnits}; bytes after the 0x800-byte headers: {dataBytes}; " +
+            $"expected at 128-byte units: {expected128}; expected at 8-byte units: {expected8}. " +
+            "The file was not modified. Verify the game files with the official launcher if neither value matches.");
     }
 
     private static bool IsAnyGameClientRunning()
