@@ -209,6 +209,75 @@ public static class SqPackFontApplyServiceTests
                 emptyType2Restored.Status == "Restored" &&
                 FilesEqual(emptyType2Fixture, emptyType2Original));
 
+            // The user's DAT0 contains Type 1 Empty Placeholder entries
+            // for optional font textures. Match the captured 0x80-byte header:
+            // type=1, size=0, unknown=0x2506, buffer=0, blocks=0.
+            const string emptyTexturePath = "common/font/font_chn_1.tex";
+            var emptyType1Fixture = CreateFixture(
+                Path.Combine(root, "empty-type1-font"),
+                includeIndex2FdtSynonym: false,
+                markDat0Modded: true);
+            var emptyType1Index1 = SqPackIndexEditor.Load(emptyType1Fixture.Index1, isIndex2: false)
+                .WithAddedDataOffset(emptyTexturePath, 384u, dataFileId: 0);
+            var emptyType1Index2 = SqPackIndexEditor.Load(emptyType1Fixture.Index2, isIndex2: true)
+                .WithAddedDataOffset(emptyTexturePath, 384u, dataFileId: 0);
+            File.WriteAllBytes(emptyType1Fixture.Index1, emptyType1Index1.ToArray());
+            File.WriteAllBytes(emptyType1Fixture.Index2, emptyType1Index2.ToArray());
+
+            var emptyType1Dat = File.ReadAllBytes(emptyType1Fixture.Data);
+            Array.Clear(emptyType1Dat, 3072, 128);
+            WriteUInt32(emptyType1Dat, 3072, 128u);
+            WriteUInt32(emptyType1Dat, 3072 + 4, 1u);
+            WriteUInt32(emptyType1Dat, 3072 + 8, 0u);
+            WriteUInt32(emptyType1Dat, 3072 + 12, 0x2506u);
+            WriteUInt32(emptyType1Dat, 3072 + 16, 0u);
+            WriteUInt32(emptyType1Dat, 3072 + 20, 0u);
+            WriteDigest(emptyType1Dat, 1024 + 0x20, SHA1.HashData(emptyType1Dat.AsSpan(2048)));
+            WriteHeaderDigest(emptyType1Dat, 1024);
+            File.WriteAllBytes(emptyType1Fixture.Data, emptyType1Dat);
+
+            var emptyType1Original = CaptureTargets(emptyType1Fixture);
+            var emptyType1BasePlan = CreatePlan();
+            var emptyType1Plan = emptyType1BasePlan with
+            {
+                Resources =
+                [
+                    new SqPackFontApplyPlanEntry(
+                        "Chinese Font Texture",
+                        emptyTexturePath,
+                        "000000",
+                        0,
+                        256,
+                        true,
+                        null,
+                        null,
+                        null)
+                ]
+            };
+            var emptyType1Payloads = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                [emptyTexturePath] = BuildTexBlock()
+            };
+            var emptyType1Applied = service.Apply(
+                emptyType1Fixture.GameDirectory,
+                emptyType1Plan,
+                emptyType1Payloads);
+            var emptyType1AppliedIndex1 = SqPackIndexEditor.Load(emptyType1Fixture.Index1, isIndex2: false);
+            var emptyType1AppliedIndex2 = SqPackIndexEditor.Load(emptyType1Fixture.Index2, isIndex2: true);
+            Check("a valid Type 1 Empty Placeholder TEX resource can be replaced",
+                emptyType1Applied.Status == "Committed" &&
+                emptyType1Applied.ResourceCount == 1 &&
+                emptyType1AppliedIndex1.TryGetDataOffset(emptyTexturePath, out var emptyType1Offset1) &&
+                emptyType1AppliedIndex2.TryGetDataOffset(emptyTexturePath, out var emptyType1Offset2) &&
+                emptyType1Offset1 == emptyType1Offset2 &&
+                emptyType1Offset1 != 384u &&
+                emptyType1AppliedIndex1.GetDataFileId(emptyTexturePath) == 0 &&
+                emptyType1AppliedIndex2.GetDataFileId(emptyTexturePath) == 0);
+            var emptyType1Restored = service.RestoreLatest(emptyType1Fixture.GameDirectory);
+            Check("Restore Original returns the Type 1 Empty Placeholder TEX and indexes byte-identically",
+                emptyType1Restored.Status == "Restored" &&
+                FilesEqual(emptyType1Fixture, emptyType1Original));
+
             var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true, markDat0Modded: true);
             var originalFiles = CaptureTargets(successfulFixture);
             var plan = CreatePlan();
