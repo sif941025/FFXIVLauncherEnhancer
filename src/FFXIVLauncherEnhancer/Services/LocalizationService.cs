@@ -1044,6 +1044,8 @@ public static class LocalizationService
         ("Open Font Generator", "開啟字體產生器"),
         ("Official FontChanger generator v0.0.0.13 is not installed. Enhancer can download and verify it for you.", "尚未安裝官方 FontChanger 產生器 v0.0.0.13。Enhancer 可以自動下載並驗證檔案。"),
         ("Official FontChanger generator is installed and ready.", "官方 FontChanger 產生器已安裝，可以使用。"),
+        ("XivAlexander must be loaded by the game and Modding → Enable must be on. This manager only controls TTMP profiles; it does not inject the DLL.", "必須讓遊戲載入 XivAlexander，並開啟 Modding → Enable。此管理器只管理 TTMP 設定檔，不會注入 DLL。"),
+        ("Disabling Dalamud or closing the XivAlexander control window does not unload its DLL from an already running game.", "停用 Dalamud 或關閉 XivAlexander 控制視窗，都不會卸載已在遊戲程序中載入的 DLL。"),
         ("XivAlexander Runtime", "XivAlexander 執行環境"),
         ("XivAlexander is required to load these font packs in-game. Install it separately and turn on Modding → Enable. Enhancer will not inject its DLL or enable automatic loading.", "遊戲內載入這些字體包必須使用 XivAlexander。請另外安裝並開啟 Modding → Enable。Enhancer 不會注入 DLL，也不會啟用自動載入。"),
         ("Mod folder: {0}", "Mod 資料夾：{0}"),

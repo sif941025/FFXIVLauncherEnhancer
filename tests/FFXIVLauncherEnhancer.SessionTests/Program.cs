@@ -697,7 +697,7 @@ static int RunStandaloneFontProfileTests()
         Check("font generator discovery rejects an executable with the wrong PE architecture",
             new FontGeneratorInstallerService(x86GeneratorDirectory).FindExecutable() is null);
 
-        var runtimeConfigDirectory = Path.Combine(root, "XivAlexanderConfig");
+        var runtimeConfigDirectory = Path.Combine(root, "XivAlexander");
         Directory.CreateDirectory(runtimeConfigDirectory);
         File.WriteAllText(Path.Combine(runtimeConfigDirectory, "config.runtime.json"), """
         {
