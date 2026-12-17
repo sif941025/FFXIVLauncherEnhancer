@@ -15,14 +15,12 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/OtpMigrationParser.cs" Link="Services/OtpMigrationParser.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs" Link="Services/GameSessionTracker.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
-    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/StandaloneFontModService.cs" Link="Services/StandaloneFontModService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/FontGeneratorInstallerService.cs" Link="Services/FontGeneratorInstallerService.cs" />
-    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivAlexanderFontRuntimeInspector.cs" Link="Services/XivAlexanderFontRuntimeInspector.cs" />
-    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivAlexanderClientConfigStore.cs" Link="Services/XivAlexanderClientConfigStore.cs" />
-    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivAlexanderFontResetService.cs" Link="Services/XivAlexanderFontResetService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudFakeLaunchCommand.cs" Link="Services/DalamudFakeLaunchCommand.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivLauncherGamePathReader.cs" Link="Services/XivLauncherGamePathReader.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/Ttmp2InspectionResult.cs" Link="Models/Ttmp2InspectionResult.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/Ttmp2Inspector.cs" Link="Services/Ttmp2Inspector.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SqPackFontPackageService.cs" Link="Services/SqPackFontPackageService.cs" />
+    <Compile Include="SqPackFontPackageServiceTests.cs" Link="SqPackFontPackageServiceTests.cs" />
   </ItemGroup>
 </Project>
