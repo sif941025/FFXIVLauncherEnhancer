@@ -100,7 +100,8 @@ public sealed class SqPackIndexEditor
                 crc = (crc >> 1) ^ ((crc & 1) == 0 ? 0u : 0xEDB88320u);
         }
 
-        return ~crc;
+        // FFXIV stores the uncomplemented CRC state used by HashGenerator.GetHash.
+        return crc;
     }
 
     public uint GetDataOffset(string internalPath)
