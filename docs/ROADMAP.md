@@ -35,3 +35,21 @@
 - `CI_PASS`: automated build/tests pass; not necessarily manually validated.
 - `MANUAL_TEST_REQUIRED`: requires Windows/user validation.
 - `DONE`: acceptance criteria verified and evidence recorded.
+
+
+## Standalone Font Manager — Draft PR #28 (unreleased)
+
+- [x] Add separate Fonts entry point and Font Manager window.
+- [x] Add official FontChanger generator download with SHA-256 verification.
+- [x] Import generated TTMP2 files into Enhancer-owned XivAlexander mod folders.
+- [x] Disable new packs before copying their contents.
+- [x] Add list, enable, disable and delete operations.
+- [x] Block enable/disable/delete while an FFXIV game process is detected.
+- [x] Add archive size, entry-count, symlink and path-traversal protections.
+- [x] Add 11 automated font-profile tests; latest passing CI reported 11/11.
+- [x] Verify latest PR #28 Windows CI after explicit System.IO imports were added (run #498 succeeded).
+- [x] Review installer/portable artifact uploads and full build logs; Stable and Beta build artifacts were uploaded.
+- [ ] Manual Windows test of FontChanger v0.0.0.13, ChnAXIS output, TTMP2 import and in-game Chinese glyphs.
+- [ ] Validate XivAlexander Stable runtime, multi-client shared profile behavior and restart requirement.
+- [ ] Validate Traditional Chinese localization and layout at supported display scaling.
+- [x] Keep Stable v1.1.0 unchanged; candidate target remains v1.2.0 after validation.
