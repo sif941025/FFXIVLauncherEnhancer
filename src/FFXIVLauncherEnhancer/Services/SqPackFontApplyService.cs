@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
@@ -952,6 +953,11 @@ public sealed class SqPackFontApplyService
             throw new InvalidDataException($"The SqPack payload header is invalid for '{path}'.");
         }
 
+        // Reuse one bounded buffer for every block in this resource. TEX files
+        // can contain hundreds of thousands of small parts; allocating a large
+        // buffer for each part would create severe GC pressure during import.
+        var inflateBuffer = new byte[8192];
+
         if (path.EndsWith(".fdt", StringComparison.OrdinalIgnoreCase))
         {
             if (contentType != 2)
@@ -980,14 +986,25 @@ public sealed class SqPackFontApplyService
                 var blockSize = ReadUInt32(payload, blockOffset + 12);
 
                 if (blockHeaderSize < 16 || blockHeaderSize % 8 != 0 ||
-                    compressedSize == 0 || blockSize == 0)
+                    compressedSize == 0 || blockSize == 0 ||
+                    blockSize > MaximumUncompressedBlockBytes)
                 {
                     throw new InvalidDataException($"An FDT compressed block header is invalid: '{path}'.");
                 }
 
                 var storedSize = compressedSize == 32000 ? blockSize : compressedSize;
-                if (blockOffset64 + blockHeaderSize + storedSize > payload.LongLength)
+                var dataOffset64 = blockOffset64 + blockHeaderSize;
+                if (dataOffset64 + storedSize > payload.LongLength)
                     throw new InvalidDataException($"An FDT compressed block is outside the payload: '{path}'.");
+
+                ValidateSqPackBlockPayload(
+                    payload,
+                    checked((int)dataOffset64),
+                    compressedSize,
+                    blockSize,
+                    inflateBuffer,
+                    path,
+                    "FDT");
 
                 decompressedTotal += blockSize;
             }
@@ -1042,11 +1059,119 @@ public sealed class SqPackFontApplyService
             }
 
             long compressedTotal = 0;
+            long decompressedTotal = 0;
+            var partOffset64 = (long)headerLength + mip.Offset;
             for (var i = 0; i < mip.PartCount; i++)
-                compressedTotal += ReadUInt16(payload, checked(sizeTableOffset + ((int)mip.FirstPart + (int)i) * 2));
+            {
+                var sizeTableEntry = checked(sizeTableOffset + ((int)mip.FirstPart + (int)i) * 2);
+                var paddedPartSize = ReadUInt16(payload, sizeTableEntry);
+                if (paddedPartSize < 16 || partOffset64 + paddedPartSize > payload.LongLength)
+                    throw new InvalidDataException($"A TEX compressed part is outside the payload: '{path}'.");
+
+                var partOffset = checked((int)partOffset64);
+                var blockHeaderSize = ReadUInt32(payload, partOffset);
+                var compressedSize = ReadUInt32(payload, partOffset + 8);
+                var blockSize = ReadUInt32(payload, partOffset + 12);
+                if (blockHeaderSize < 16 || blockHeaderSize > paddedPartSize ||
+                    blockHeaderSize % 8 != 0 || compressedSize == 0 || blockSize == 0 ||
+                    blockSize > MaximumUncompressedBlockBytes)
+                {
+                    throw new InvalidDataException($"A TEX compressed part header is invalid: '{path}'.");
+                }
+
+                var storedSize = compressedSize == 32000 ? blockSize : compressedSize;
+                if ((long)blockHeaderSize + storedSize > paddedPartSize)
+                    throw new InvalidDataException($"A TEX compressed part payload exceeds its padded part: '{path}'.");
+
+                ValidateSqPackBlockPayload(
+                    payload,
+                    checked(partOffset + (int)blockHeaderSize),
+                    compressedSize,
+                    blockSize,
+                    inflateBuffer,
+                    path,
+                    "TEX");
+
+                compressedTotal += paddedPartSize;
+                decompressedTotal += blockSize;
+                partOffset64 += paddedPartSize;
+            }
 
             if (compressedTotal != mip.CompressedSize)
                 throw new InvalidDataException($"The TEX mipmap block lengths do not match the declared size: '{path}'.");
+            if (decompressedTotal != mip.UncompressedSize)
+                throw new InvalidDataException($"The TEX decompressed part sizes do not match the declared mipmap size: '{path}'.");
+        }
+    }
+
+    private const uint MaximumUncompressedBlockBytes = 64 * 1024 * 1024;
+
+    private static void ValidateSqPackBlockPayload(
+        byte[] payload,
+        int dataOffset,
+        uint compressedSize,
+        uint expectedUncompressedSize,
+        byte[] inflateBuffer,
+        string path,
+        string resourceKind)
+    {
+        if (compressedSize == 32000)
+        {
+            // SqPack uses 32000 as the marker for an uncompressed block.
+            // The block data is copied as-is and its stored size equals the
+            // declared uncompressed size.
+            if ((long)dataOffset + expectedUncompressedSize > payload.LongLength)
+                throw new InvalidDataException(
+                    $"The uncompressed {resourceKind} block is outside the payload: '{path}'.");
+            return;
+        }
+
+        if (compressedSize == 0 || compressedSize > int.MaxValue ||
+            dataOffset < 0 || (long)dataOffset + compressedSize > payload.LongLength)
+        {
+            throw new InvalidDataException(
+                $"The compressed {resourceKind} block range is invalid: '{path}'.");
+        }
+
+        try
+        {
+            // The compressed size in a SqPack block header excludes the
+            // padding recorded by the enclosing FDT/TEX table.
+            using var compressedStream = new MemoryStream(
+                payload,
+                dataOffset,
+                checked((int)compressedSize),
+                writable: false,
+                publiclyVisible: true);
+            using var decompressor = new DeflateStream(
+                compressedStream,
+                CompressionMode.Decompress,
+                leaveOpen: false);
+
+            long decompressedLength = 0;
+            int read;
+            while ((read = decompressor.Read(inflateBuffer, 0, inflateBuffer.Length)) > 0)
+            {
+                decompressedLength += read;
+                if (decompressedLength > expectedUncompressedSize)
+                {
+                    throw new InvalidDataException(
+                        $"The {resourceKind} block expands beyond its declared size: '{path}'.");
+                }
+            }
+
+            if (decompressedLength != expectedUncompressedSize)
+            {
+                throw new InvalidDataException(
+                    $"The {resourceKind} block expands to {decompressedLength} bytes; " +
+                    $"its header declares {expectedUncompressedSize}: '{path}'.");
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            throw new InvalidDataException(
+                $"The compressed {resourceKind} block is not a valid raw DEFLATE stream: '{path}'.",
+                ex);
         }
     }
 
