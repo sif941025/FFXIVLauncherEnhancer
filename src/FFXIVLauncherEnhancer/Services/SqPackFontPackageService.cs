@@ -294,7 +294,8 @@ public sealed class SqPackFontPackageService
         if (profile is null)
             throw new DirectoryNotFoundException("The selected SqPack font package profile was not found.");
 
-        var directory = Path.GetFullPath(profile.DirectoryPath);
+        var directory = Path.GetFullPath(Path.GetDirectoryName(profile.PackagePath)
+            ?? throw new InvalidOperationException("The managed font package directory is unavailable."));
         var rootPrefix = Path.EndsInDirectorySeparator(_profilesDirectory)
             ? _profilesDirectory
             : _profilesDirectory + Path.DirectorySeparatorChar;
