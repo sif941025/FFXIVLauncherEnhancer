@@ -99,15 +99,15 @@ public sealed class SqPackFontApplyService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var targets = GetTargetFiles(sqPackDirectory);
-        var dataSizeUnitBytes = ValidateTargetFiles(targets);
+        var indexPaths = GetIndexTargetPaths(sqPackDirectory);
+        ValidateIndexTargetFiles(indexPaths);
+        var index1 = SqPackIndexEditor.Load(indexPaths.Index1, isIndex2: false);
+        var index2 = SqPackIndexEditor.Load(indexPaths.Index2, isIndex2: true);
 
-        var dataLength = new FileInfo(targets.Data).Length;
-        if (dataLength < SqPackDataStart || dataLength % SqPackAlignment != 0)
-            throw new InvalidDataException("The original SqPack DAT0 file is not correctly aligned.");
-
-        var index1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
-        var index2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
+        var indexDatCount = index1.GetDataFileCount();
+        if (indexDatCount != index2.GetDataFileCount() ||
+            indexDatCount is < 1 or > SqPackDataFileWriter.MaximumDataFileCount)
+            throw new InvalidDataException("INDEX and INDEX2 disagree about the number of DAT files in this repository.");
 
         foreach (var entry in plan.Resources)
         {
@@ -116,21 +116,27 @@ public sealed class SqPackFontApplyService
             var index2Offset = index2.GetDataOffset(entry.FullPath);
             if (index1Offset == 0 || index2Offset == 0)
                 throw new InvalidDataException(
-                    $"The target font resource '{entry.FullPath}' has no existing DAT0 entry.");
+                    $"The target font resource '{entry.FullPath}' is missing from INDEX or INDEX2.");
             if (index1Offset != index2Offset)
                 throw new InvalidDataException(
                     $"INDEX and INDEX2 disagree about the current location of '{entry.FullPath}'.");
-            if ((index1Offset & 0x0F) != 0)
-                throw new InvalidDataException(
-                    $"The current resource '{entry.FullPath}' is not stored in DAT0.");
 
-            var originalByteOffset = checked((long)(index1Offset & 0xFFFFFFF0u) * 8L);
-            if (originalByteOffset < SqPackDataStart || originalByteOffset >= dataLength)
-                throw new InvalidDataException(
-                    $"The current resource '{entry.FullPath}' points outside the original DAT0 file.");
+            var sourceDatId = index1.GetDataFileId(entry.FullPath);
+            var sourceByteOffset = index1.GetDataByteOffset(entry.FullPath);
+            ValidateOriginalResourceLocation(
+                sqPackDirectory,
+                sourceDatId,
+                sourceByteOffset,
+                entry.FullPath);
         }
 
-        var appendedBytesEstimate = EstimateAppendedBytes(plan, payloads, dataLength);
+        var dataTarget = SelectWritableDataFile(
+            sqPackDirectory,
+            indexDatCount,
+            plan,
+            payloads);
+        var targets = GetTargetFiles(sqPackDirectory, dataTarget.DataFileId);
+        var appendedBytesEstimate = EstimateAppendedBytes(plan, payloads, dataTarget.Length);
         EnsureFreeSpace(sqPackDirectory, targets, appendedBytesEstimate);
 
         var transactionId = Guid.NewGuid().ToString("N");
