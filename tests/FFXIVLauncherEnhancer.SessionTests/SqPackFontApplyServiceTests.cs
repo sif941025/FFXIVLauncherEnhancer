@@ -245,6 +245,32 @@ public static class SqPackFontApplyServiceTests
             Check("unrecognized DAT0 size values are rejected with both expected interpretations",
                 invalidDatSizeRejected && FilesEqual(invalidDatSizeFixture, invalidDatSnapshot));
 
+            var invalidDatCombinedFixture = CreateFixture(
+                Path.Combine(root, "invalid-dat-size-and-digest"));
+            var invalidDatCombinedBytes = File.ReadAllBytes(invalidDatCombinedFixture.Data);
+            WriteUInt32(invalidDatCombinedBytes, 1024 + 0x0C, 1u);
+            invalidDatCombinedBytes[2048 + 17] ^= 0x5A;
+            WriteHeaderDigest(invalidDatCombinedBytes, 1024);
+            File.WriteAllBytes(invalidDatCombinedFixture.Data, invalidDatCombinedBytes);
+            var invalidDatCombinedSnapshot = CaptureTargets(invalidDatCombinedFixture);
+            var invalidDatCombinedRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    invalidDatCombinedFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("expected at 128-byte units", StringComparison.Ordinal) &&
+                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
+            {
+                invalidDatCombinedRejected = true;
+            }
+            Check("DAT0 size and data-digest failures are reported together without modifying files",
+                invalidDatCombinedRejected &&
+                FilesEqual(invalidDatCombinedFixture, invalidDatCombinedSnapshot));
+
             var invalidPlanFixture = CreateFixture(Path.Combine(root, "invalid-plan"));
             var beforeInvalidPlan = CaptureTargets(invalidPlanFixture);
             var invalidPlanRejected = false;
