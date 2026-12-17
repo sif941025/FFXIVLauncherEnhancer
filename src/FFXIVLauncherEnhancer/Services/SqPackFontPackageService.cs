@@ -63,8 +63,11 @@ public sealed class SqPackFontPackageService
         var inspection = _inspector.Inspect(sourcePath);
         ValidateFontPackage(inspection);
 
+        var suggestedName = string.IsNullOrWhiteSpace(inspection.PackageName)
+            ? Path.GetFileNameWithoutExtension(sourcePath)
+            : inspection.PackageName;
         var packageName = NormalizeProfileName(
-            string.IsNullOrWhiteSpace(displayName) ? inspection.PackageName : displayName);
+            string.IsNullOrWhiteSpace(displayName) ? suggestedName : displayName);
         var profileId = Guid.NewGuid().ToString("N");
         var finalDirectory = Path.Combine(_profilesDirectory, ProfilePrefix + profileId);
         var stagingDirectory = Path.Combine(_profilesDirectory, ".import-" + profileId);
@@ -254,7 +257,8 @@ public sealed class SqPackFontPackageService
                      x => (x.PageIndex, x.GroupName), StringTupleComparer.Instance))
         {
             var selectionType = group.First().SelectionType;
-            if (!selectionType.Contains("single", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(selectionType) ||
+                !selectionType.Contains("single", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var selectedCount = group.Count(option => selected.Contains(CreateOptionKey(option)));
