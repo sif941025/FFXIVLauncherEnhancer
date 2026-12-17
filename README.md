@@ -88,15 +88,17 @@ A profile copy includes installed plugins, the standard `devPlugins` folder, `da
 
 Custom dev-plugin paths outside the standard profile folder remain external references and are not silently copied. These should be reviewed in the source profile before relying on strict isolation. Copying and deleting profiles is blocked while an FFXIV game process is running; profile changes apply to the next launch and do not hot-swap the current game session.
 
-## Standalone Font Manager (Beta testing preview)
+## SqPack Font Manager（Beta 實驗功能）
 
-- The **Fonts** button opens a separate font manager that works without Dalamud or Penumbra.
-- Enhancer can download the official standalone FFXIV-FontChanger generator and verifies the GitHub release SHA-256 before extracting or opening it.
-- Export a generated font pack as `.ttmp2`, then import it into Enhancer. New profiles start disabled.
-- Profiles are stored under `%APPDATA%\\XivAlexander\\TexToolsMods`; Enhancer can list, enable, disable and remove only profiles it created.
-- **XivAlexander is required at runtime** to apply the in-game font overlay. Install it separately and enable `Modding → Enable`; Enhancer does not inject its DLL or enable automatic loading.
-- Profiles are shared by game clients using the same XivAlexander data folder. Enable/disable/delete are blocked while a detected FFXIV client is running.
-- For Chinese glyph coverage in the International client, use FontChanger's `ChnAXIS` option and a Windows font containing the glyphs you need. `TCAXIS` is intended for the Userjoy regional client.
-- This is available only in Beta test builds; it is not part of the Stable release.
+- **Fonts** 開啟 SqPack Font Manager；此字型流程不需要 XivAlexander，也不注入其他執行期字型 Hook。
+- 使用內建 Font Generator 匯出 .ttmp2，再匯入 Enhancer。只接受 TTMP2；舊 .ttmp 與獨立 .mpl 匯入已移除，TTMP2 1.3s 格式仍支援。
+- 套件會存放在 %APPDATA%\\FFXIVLauncherEnhancer\\FontProfiles，匯入時會驗證封裝及 SHA-256。Wizard 套件可選擇套用選項；預覽會列出 FDT/TEX 路徑、DAT 識別、MPD 位移與大小，以及 IsDefault。
+- **目前寫入範圍有限**：僅支援 Windows 國際版客戶端中，已存在於 000000.win32.index / 000000.win32.index2 的 common/font/*.fdt 與 common/font/*.tex，並追加至 000000.win32.dat0。不會新增不存在的資源索引項，也不支援其他 DAT 編號、其他資料夾或一般遊戲 Mod。
+- 套用前必須完全關閉所有 FFXIV 遊戲程序。Enhancer 會備份 DAT0、INDEX、INDEX2，驗證備份雜湊，先在暫存檔追加資源並更新索引，再以交易日誌提交；寫入失敗時會嘗試自動回滾。
+- Restore Original 可還原該次交易的原始三個檔案。若 FFXIV 已更新版本，系統會拒絕套用舊版本備份，以免覆蓋更新後的遊戲資料。
+- 備份保存在遊戲 sqpack/ffxiv/.ffxiv-launcher-enhancer-backups 目錄。請保留備份，且在遊戲檔案更新前先還原字型。
+- 目前測試涵蓋 TTMP2 1.3s FDT/TEX 區塊格式、合成 SqPack INDEX/INDEX2、備份、還原與中斷回滾；**尚未在完整的實際遊戲安裝副本上完成整合測試**。請只在 Beta 測試環境使用，首次套用前另行備份遊戲資料。
+- 中文字型可使用 FontChanger 的 ChnAXIS 預設；Windows 選用字型必須具備所需字形。
+- 此功能只會出現在 Beta，不包含在 Stable。
 
 The session test suite covers profile copying, blank profile creation, installed and dev plugin isolation, configuration-path rebasing, account assignment, deletion fallback, and duplicate-name validation.

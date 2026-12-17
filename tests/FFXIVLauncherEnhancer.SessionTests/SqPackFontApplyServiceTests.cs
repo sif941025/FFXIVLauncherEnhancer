@@ -1,0 +1,533 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+using FFXIVLauncherEnhancer.Services;
+
+public static class SqPackFontApplyServiceTests
+{
+    public static int Run()
+    {
+        var failures = 0;
+        var assertions = 0;
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            "FFXIVLauncherEnhancer-SqPackApplyTests",
+            Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            Directory.CreateDirectory(root);
+
+            Check("FFXIV common/font CRC matches the known index hash",
+                SqPackIndexEditor.ComputePathHash("common/font") == 1713442675u);
+            Check("FFXIV FDT filename CRC matches the known index hash",
+                SqPackIndexEditor.ComputePathHash("axis_12.fdt") == 2847388066u);
+
+            var indexFixture = CreateFixture(Path.Combine(root, "index-editor"));
+            var originalIndex = File.ReadAllBytes(indexFixture.Index1);
+            var editor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
+            Check("INDEX1 resolves an existing font resource",
+                editor.GetDataOffset("common/font/axis_12.fdt") == 256u);
+            editor.SetDataOffset("common/font/axis_12.fdt", 512u);
+            var changedIndexPath = Path.Combine(indexFixture.Root, "changed.index");
+            File.WriteAllBytes(changedIndexPath, editor.ToArray());
+            var reloadedEditor = SqPackIndexEditor.Load(changedIndexPath, isIndex2: false);
+            Check("INDEX1 offset changes survive SHA-1 verification and reload",
+                reloadedEditor.GetDataOffset("common/font/axis_12.fdt") == 512u);
+            Check("INDEX1 edits do not modify the original input file",
+                File.ReadAllBytes(indexFixture.Index1).AsSpan().SequenceEqual(originalIndex));
+
+            var synonymIndexPath = Path.Combine(indexFixture.Root, "synonym.index2");
+            File.WriteAllBytes(synonymIndexPath, BuildIndex2WithSynonym());
+            var synonymEditor = SqPackIndexEditor.Load(synonymIndexPath, isIndex2: true);
+            Check("INDEX2 resolves the exact resource path through the synonym table",
+                synonymEditor.GetDataOffset("common/font/axis_12.fdt") == 512u);
+            synonymEditor.SetDataOffset("common/font/axis_12.fdt", 768u);
+            var synonymUpdated = synonymEditor.ToArray();
+            var synonymUpdatedPath = Path.Combine(indexFixture.Root, "synonym-updated.index2");
+            File.WriteAllBytes(synonymUpdatedPath, synonymUpdated);
+            var synonymReloaded = SqPackIndexEditor.Load(synonymUpdatedPath, isIndex2: true);
+            Check("INDEX2 updates the exact synonym entry and refreshes its digest",
+                synonymReloaded.GetDataOffset("common/font/axis_12.fdt") == 768u);
+            Check("INDEX2 synonym updates preserve the primary hash-collision entry",
+                BinaryPrimitives.ReadUInt32LittleEndian(synonymUpdated.AsSpan(0x804, 4)) == 256u);
+
+            var badHashPath = Path.Combine(indexFixture.Root, "bad-hash.index");
+            var badHash = (byte[])originalIndex.Clone();
+            badHash[0x800] ^= 0x01;
+            File.WriteAllBytes(badHashPath, badHash);
+            var badHashRejected = false;
+            try { _ = SqPackIndexEditor.Load(badHashPath, isIndex2: false); }
+            catch (InvalidDataException) { badHashRejected = true; }
+            Check("INDEX1 file-segment corruption is rejected before editing", badHashRejected);
+
+            var successfulFixture = CreateFixture(Path.Combine(root, "success"));
+            var originalFiles = CaptureTargets(successfulFixture);
+            var plan = CreatePlan();
+            var payloads = CreatePayloads();
+            var service = new SqPackFontApplyService(() => false);
+
+            var applied = service.Apply(
+                successfulFixture.GameDirectory,
+                plan,
+                payloads);
+
+            Check("a verified font apply transaction reaches Committed",
+                applied.Status == "Committed" && applied.ResourceCount == 2);
+            Check("the transaction stores a verified backup for all three SqPack files",
+                Directory.Exists(applied.BackupDirectory) &&
+                File.Exists(Path.Combine(applied.BackupDirectory, "000000.win32.dat0.bak")) &&
+                File.Exists(Path.Combine(applied.BackupDirectory, "000000.win32.index.bak")) &&
+                File.Exists(Path.Combine(applied.BackupDirectory, "000000.win32.index2.bak")));
+
+            var liveIndex1 = SqPackIndexEditor.Load(successfulFixture.Index1, isIndex2: false);
+            var liveIndex2 = SqPackIndexEditor.Load(successfulFixture.Index2, isIndex2: true);
+            var fdtOffset = liveIndex1.GetDataOffset("common/font/axis_12.fdt");
+            var texOffset = liveIndex1.GetDataOffset("common/font/font1.tex");
+            Check("INDEX1 and INDEX2 point both font resources to new DAT0 offsets",
+                fdtOffset == liveIndex2.GetDataOffset("common/font/axis_12.fdt") &&
+                texOffset == liveIndex2.GetDataOffset("common/font/font1.tex") &&
+                fdtOffset > 256 && texOffset > fdtOffset);
+
+            var liveData = File.ReadAllBytes(successfulFixture.Data);
+            var fdtByteOffset = checked((int)((fdtOffset & 0xFFFFFFF0u) * 8L));
+            var texByteOffset = checked((int)((texOffset & 0xFFFFFFF0u) * 8L));
+            Check("FDT payload bytes are appended without re-encoding",
+                liveData.AsSpan(fdtByteOffset, payloads["common/font/axis_12.fdt"].Length)
+                    .SequenceEqual(payloads["common/font/axis_12.fdt"]));
+            Check("TEX Type 4 payload bytes are appended without re-encoding",
+                liveData.AsSpan(texByteOffset, payloads["common/font/font1.tex"].Length)
+                    .SequenceEqual(payloads["common/font/font1.tex"]));
+
+            var restored = service.RestoreLatest(successfulFixture.GameDirectory);
+            Check("Restore Original returns a Committed transaction to Restored",
+                restored.Status == "Restored");
+            Check("Restore Original reproduces byte-identical DAT0, INDEX and INDEX2 backups",
+                FilesEqual(successfulFixture, originalFiles));
+
+            var runningFixture = CreateFixture(Path.Combine(root, "game-running"));
+            var runningOriginal = CaptureTargets(runningFixture);
+            var runningService = new SqPackFontApplyService(() => true);
+            var runningRejected = false;
+            try
+            {
+                _ = runningService.Apply(runningFixture.GameDirectory, CreatePlan(), CreatePayloads());
+            }
+            catch (InvalidOperationException)
+            {
+                runningRejected = true;
+            }
+            Check("all live SqPack writes are blocked while any FFXIV client is running",
+                runningRejected && FilesEqual(runningFixture, runningOriginal));
+
+            var rollbackFixture = CreateFixture(Path.Combine(root, "commit-rollback"));
+            var rollbackOriginal = CaptureTargets(rollbackFixture);
+            var rollbackService = new SqPackFontApplyService(
+                () => false,
+                stage =>
+                {
+                    if (stage == "Index1Committed")
+                        throw new IOException("Synthetic interruption after INDEX1 commit.");
+                });
+            var interrupted = false;
+            try
+            {
+                _ = rollbackService.Apply(rollbackFixture.GameDirectory, CreatePlan(), CreatePayloads());
+            }
+            catch (IOException ex) when (ex.Message.Contains("Synthetic interruption", StringComparison.Ordinal))
+            {
+                interrupted = true;
+            }
+            Check("an interrupted commit automatically rolls DAT0 and INDEX1 back",
+                interrupted && FilesEqual(rollbackFixture, rollbackOriginal));
+
+            var restoreRollbackFixture = CreateFixture(Path.Combine(root, "restore-rollback"));
+            var restoreRollbackOriginal = CaptureTargets(restoreRollbackFixture);
+            var firstRestoreService = new SqPackFontApplyService(() => false);
+            _ = firstRestoreService.Apply(
+                restoreRollbackFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+
+            var modifiedFiles = CaptureTargets(restoreRollbackFixture);
+            var interruptRestoreService = new SqPackFontApplyService(
+                () => false,
+                stage =>
+                {
+                    if (stage == "Restored:000000.win32.dat0")
+                        throw new IOException("Synthetic interruption during restore.");
+                });
+            var restoreInterrupted = false;
+            try
+            {
+                _ = interruptRestoreService.RestoreLatest(restoreRollbackFixture.GameDirectory);
+            }
+            catch (IOException ex) when (ex.Message.Contains("Synthetic interruption", StringComparison.Ordinal))
+            {
+                restoreInterrupted = true;
+            }
+            Check("an interrupted restore rolls back to the previously applied state",
+                restoreInterrupted && FilesEqual(restoreRollbackFixture, modifiedFiles));
+
+            var retryRestore = new SqPackFontApplyService(() => false);
+            Check("a rolled-back restore remains recoverable from the verified backup journal",
+                retryRestore.GetLatestBackupDirectory(restoreRollbackFixture.GameDirectory) is not null);
+            var retry = retryRestore.RestoreLatest(restoreRollbackFixture.GameDirectory);
+            Check("a retried restore completes successfully",
+                retry.Status == "Restored" && FilesEqual(restoreRollbackFixture, restoreRollbackOriginal));
+
+            var invalidPlanFixture = CreateFixture(Path.Combine(root, "invalid-plan"));
+            var beforeInvalidPlan = CaptureTargets(invalidPlanFixture);
+            var invalidPlanRejected = false;
+            try
+            {
+                var invalid = CreatePlan() with
+                {
+                    Resources =
+                    [
+                        new SqPackFontApplyPlanEntry(
+                            "Other DAT",
+                            "common/font/axis_12.fdt",
+                            "040000",
+                            0,
+                            256,
+                            true,
+                            null,
+                            null,
+                            null),
+                        CreatePlan().Resources[1]
+                    ]
+                };
+                _ = service.Apply(invalidPlanFixture.GameDirectory, invalid, CreatePayloads());
+            }
+            catch (InvalidDataException)
+            {
+                invalidPlanRejected = true;
+            }
+            Check("resources targeting a different repository DAT are rejected before backup or writes",
+                invalidPlanRejected && FilesEqual(invalidPlanFixture, beforeInvalidPlan));
+
+            Console.WriteLine();
+            Console.WriteLine($"{assertions - failures}/{assertions} SqPack apply/rollback tests passed.");
+            return failures;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"FAIL  SqPack apply test setup: {ex}");
+            return failures + 1;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(root))
+                    Directory.Delete(root, recursive: true);
+            }
+            catch
+            {
+                // Best-effort cleanup of isolated fixture files.
+            }
+        }
+
+        void Check(string name, bool passed)
+        {
+            assertions++;
+            Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+            if (!passed)
+                failures++;
+        }
+    }
+
+    private static TestFixture CreateFixture(string root)
+    {
+        var game = Path.Combine(root, "game");
+        var sqPack = Path.Combine(game, "sqpack", "ffxiv");
+        Directory.CreateDirectory(sqPack);
+
+        File.WriteAllText(Path.Combine(game, "ffxiv_dx11.exe"), "synthetic game executable");
+        File.WriteAllText(Path.Combine(game, "ffxivgame.ver"), "2026.12.17.0000.0000");
+
+        var data = Path.Combine(sqPack, "000000.win32.dat0");
+        var index1 = Path.Combine(sqPack, "000000.win32.index");
+        var index2 = Path.Combine(sqPack, "000000.win32.index2");
+        File.WriteAllBytes(data, BuildDat0());
+        File.WriteAllBytes(index1, BuildIndex1());
+        File.WriteAllBytes(index2, BuildIndex2());
+
+        return new TestFixture(root, game, data, index1, index2);
+    }
+
+    private static byte[] BuildDat0()
+    {
+        var bytes = new byte[4096];
+        "SqPack"u8.CopyTo(bytes);
+        WriteUInt32(bytes, 0x0C, 1024);
+        WriteUInt32(bytes, 0x14, 1);
+
+        for (var i = 2048; i < bytes.Length; i++)
+            bytes[i] = (byte)(i % 251);
+
+        WriteUInt32(bytes, 1024, 1024);
+        WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / 128));
+        WriteUInt32(bytes, 1024 + 0x10, 1);
+        WriteHeaderDigest(bytes, 1024);
+        return bytes;
+    }
+
+    private static byte[] BuildIndex1()
+    {
+        const int fileSegmentOffset = 0x800;
+        const int folderSegmentOffset = 0x820;
+        const int fileSegmentSize = 32;
+        var bytes = BuildIndexHeader(
+            isIndex2: false,
+            length: 0x830,
+            fileSegmentOffset,
+            fileSegmentSize,
+            folderSegmentOffset,
+            16);
+
+        var folderHash = SqPackIndexEditor.ComputePathHash("common/font");
+        var fdtHash = SqPackIndexEditor.ComputePathHash("axis_12.fdt");
+        var texHash = SqPackIndexEditor.ComputePathHash("font1.tex");
+
+        // INDEX1 file entries store FileNameHash first, then FolderPathHash.
+        WriteUInt32(bytes, fileSegmentOffset, fdtHash);
+        WriteUInt32(bytes, fileSegmentOffset + 4, folderHash);
+        WriteUInt32(bytes, fileSegmentOffset + 8, 256);
+        WriteUInt32(bytes, fileSegmentOffset + 12, 0);
+
+        WriteUInt32(bytes, fileSegmentOffset + 16, texHash);
+        WriteUInt32(bytes, fileSegmentOffset + 20, folderHash);
+        WriteUInt32(bytes, fileSegmentOffset + 24, 256);
+        WriteUInt32(bytes, fileSegmentOffset + 28, 0);
+
+        WriteUInt32(bytes, folderSegmentOffset, folderHash);
+        WriteUInt32(bytes, folderSegmentOffset + 4, fileSegmentOffset);
+        WriteUInt32(bytes, folderSegmentOffset + 8, fileSegmentSize);
+        WriteUInt32(bytes, folderSegmentOffset + 12, 0);
+
+        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, fileSegmentSize);
+        WriteSegmentDigest(bytes, 0x4EC, folderSegmentOffset, 16);
+        WriteIndexHeaderDigest(bytes);
+        return bytes;
+    }
+
+    private static byte[] BuildIndex2()
+    {
+        const int fileSegmentOffset = 0x800;
+        const int fileSegmentSize = 16;
+        var bytes = BuildIndexHeader(
+            isIndex2: true,
+            length: 0x810,
+            fileSegmentOffset,
+            fileSegmentSize,
+            0,
+            0);
+
+        var fdtHash = SqPackIndexEditor.ComputePathHash("common/font/axis_12.fdt");
+        var texHash = SqPackIndexEditor.ComputePathHash("common/font/font1.tex");
+
+        WriteUInt32(bytes, fileSegmentOffset, fdtHash);
+        WriteUInt32(bytes, fileSegmentOffset + 4, 256);
+        WriteUInt32(bytes, fileSegmentOffset + 8, texHash);
+        WriteUInt32(bytes, fileSegmentOffset + 12, 256);
+
+        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, fileSegmentSize);
+        WriteIndexHeaderDigest(bytes);
+        return bytes;
+    }
+
+    private static byte[] BuildIndex2WithSynonym()
+    {
+        const int fileSegmentOffset = 0x800;
+        const int fileSegmentSize = 8;
+        const int synonymSegmentOffset = 0x808;
+        const int synonymSegmentSize = 256;
+        var bytes = BuildIndexHeader(
+            isIndex2: true,
+            length: synonymSegmentOffset + synonymSegmentSize,
+            fileSegmentOffset,
+            fileSegmentSize,
+            0,
+            0);
+
+        var pathHash = SqPackIndexEditor.ComputePathHash("common/font/axis_12.fdt");
+        WriteUInt32(bytes, fileSegmentOffset, pathHash);
+        WriteUInt32(bytes, fileSegmentOffset + 4, 256);
+
+        WriteUInt32(bytes, synonymSegmentOffset, pathHash);
+        WriteUInt32(bytes, synonymSegmentOffset + 4, 0);
+        WriteUInt32(bytes, synonymSegmentOffset + 8, 512);
+        WriteUInt32(bytes, synonymSegmentOffset + 12, 0);
+        Encoding.UTF8.GetBytes("common/font/axis_12.fdt")
+            .CopyTo(bytes, synonymSegmentOffset + 16);
+
+        WriteUInt32(bytes, 0x454, synonymSegmentOffset);
+        WriteUInt32(bytes, 0x458, synonymSegmentSize);
+        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, fileSegmentSize);
+        WriteSegmentDigest(bytes, 0x45C, synonymSegmentOffset, synonymSegmentSize);
+        WriteIndexHeaderDigest(bytes);
+        return bytes;
+    }
+
+    private static byte[] BuildIndexHeader(
+        bool isIndex2,
+        int length,
+        int fileSegmentOffset,
+        int fileSegmentSize,
+        int folderSegmentOffset,
+        int folderSegmentSize)
+    {
+        var bytes = new byte[length];
+        "SqPack"u8.CopyTo(bytes);
+        WriteUInt32(bytes, 0x0C, 1024);
+        WriteUInt32(bytes, 0x14, 2);
+
+        WriteUInt32(bytes, 0x400, 1024);
+        WriteUInt32(bytes, 0x404, 1);
+        WriteUInt32(bytes, 0x408, (uint)fileSegmentOffset);
+        WriteUInt32(bytes, 0x40C, (uint)fileSegmentSize);
+        WriteUInt32(bytes, 0x450, 1);
+        WriteUInt32(bytes, 0x454, 0);
+        WriteUInt32(bytes, 0x458, 0);
+        WriteEmptySegmentDigest(bytes, 0x45C);
+
+        WriteUInt32(bytes, 0x49C, 0);
+        WriteUInt32(bytes, 0x4A0, 0);
+        WriteEmptySegmentDigest(bytes, 0x4A4);
+
+        WriteUInt32(bytes, 0x4E4, (uint)folderSegmentOffset);
+        WriteUInt32(bytes, 0x4E8, (uint)folderSegmentSize);
+        if (isIndex2)
+        {
+            WriteEmptySegmentDigest(bytes, 0x4EC);
+        }
+
+        WriteUInt32(bytes, 0x52C, isIndex2 ? 2u : 0u);
+        return bytes;
+    }
+
+    private static void WriteSegmentDigest(byte[] bytes, int digestOffset, int segmentOffset, int segmentSize)
+    {
+        WriteDigest(bytes, digestOffset, SHA1.HashData(bytes.AsSpan(segmentOffset, segmentSize)));
+    }
+
+    private static void WriteEmptySegmentDigest(byte[] bytes, int digestOffset) =>
+        WriteDigest(bytes, digestOffset, SHA1.HashData([]));
+
+    private static void WriteIndexHeaderDigest(byte[] bytes)
+    {
+        WriteDigest(bytes, 0x7C0, SHA1.HashData(bytes.AsSpan(0x400, 0x400 - 64)));
+    }
+
+    private static void WriteHeaderDigest(byte[] bytes, int offset)
+    {
+        var digest = SHA1.HashData(bytes.AsSpan(offset, 960));
+        WriteDigest(bytes, offset + 960, digest);
+    }
+
+    private static void WriteDigest(byte[] bytes, int offset, byte[] digest)
+    {
+        Array.Clear(bytes, offset, 64);
+        digest.CopyTo(bytes, offset);
+    }
+
+    private static void WriteUInt32(byte[] bytes, int offset, uint value) =>
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset, 4), value);
+
+    private static SqPackFontApplyPlan CreatePlan() =>
+        new(
+            "0123456789abcdef0123456789abcdef",
+            "Synthetic FFXIV Font",
+            "1.3s",
+            new string('A', 64),
+            [],
+            [
+                new SqPackFontApplyPlanEntry(
+                    "Axis Font",
+                    "common/font/axis_12.fdt",
+                    "000000",
+                    0,
+                    256,
+                    true,
+                    null,
+                    null,
+                    null),
+                new SqPackFontApplyPlanEntry(
+                    "Font Texture",
+                    "common/font/font1.tex",
+                    "000000",
+                    256,
+                    256,
+                    true,
+                    null,
+                    null,
+                    null)
+            ],
+            []);
+
+    private static IReadOnlyDictionary<string, byte[]> CreatePayloads() =>
+        new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["common/font/axis_12.fdt"] = BuildFdtBlock(),
+            ["common/font/font1.tex"] = BuildTexBlock()
+        };
+
+    private static byte[] BuildFdtBlock()
+    {
+        var bytes = new byte[256];
+        WriteUInt32(bytes, 0, 128);
+        WriteUInt32(bytes, 4, 2);
+        WriteUInt32(bytes, 8, 4);
+        WriteUInt32(bytes, 20, 1);
+
+        // Type 2 file block table stores the relative offset to each block.
+        WriteUInt32(bytes, 24, 0);
+
+        // Each block contains a 16-byte header followed by its payload.
+        WriteUInt32(bytes, 128, 16);
+        WriteUInt32(bytes, 132, 0);
+        WriteUInt32(bytes, 136, 4);
+        WriteUInt32(bytes, 140, 4);
+        Encoding.ASCII.GetBytes("FDT!").CopyTo(bytes, 144);
+        return bytes;
+    }
+
+    private static byte[] BuildTexBlock()
+    {
+        var bytes = new byte[256];
+        WriteUInt32(bytes, 0, 128);
+        WriteUInt32(bytes, 4, 4);
+        WriteUInt32(bytes, 8, 84);
+        WriteUInt32(bytes, 20, 1);
+        WriteUInt32(bytes, 24, 80);
+        WriteUInt32(bytes, 28, 4);
+        WriteUInt32(bytes, 32, 4);
+        WriteUInt32(bytes, 36, 0);
+        WriteUInt32(bytes, 40, 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(44, 2), 4);
+        Encoding.ASCII.GetBytes("TEX!").CopyTo(bytes, 208);
+        return bytes;
+    }
+
+    private static Dictionary<string, byte[]> CaptureTargets(TestFixture fixture) =>
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            [Path.GetFileName(fixture.Data)] = File.ReadAllBytes(fixture.Data),
+            [Path.GetFileName(fixture.Index1)] = File.ReadAllBytes(fixture.Index1),
+            [Path.GetFileName(fixture.Index2)] = File.ReadAllBytes(fixture.Index2)
+        };
+
+    private static bool FilesEqual(TestFixture fixture, IReadOnlyDictionary<string, byte[]> originals) =>
+        File.ReadAllBytes(fixture.Data).AsSpan().SequenceEqual(originals[Path.GetFileName(fixture.Data)]) &&
+        File.ReadAllBytes(fixture.Index1).AsSpan().SequenceEqual(originals[Path.GetFileName(fixture.Index1)]) &&
+        File.ReadAllBytes(fixture.Index2).AsSpan().SequenceEqual(originals[Path.GetFileName(fixture.Index2)]);
+
+    private sealed record TestFixture(
+        string Root,
+        string GameDirectory,
+        string Data,
+        string Index1,
+        string Index2);
+}
