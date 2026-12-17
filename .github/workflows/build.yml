@@ -389,6 +389,9 @@ jobs:
           foreach ($required in @("EnsureFrameworkCacheSchema(", "FindUnsafeFontBaseResourcesAsync(", "Dat.IsOriginalDat(", "CREATE TABLE IF NOT EXISTS", "TexToolsCacheBackups")) {
             if (-not $fontEngine.Contains($required)) { throw "TexTools cache validation or safe-base preflight is missing: $required" }
           }
+          foreach ($required in @("EnsureFrameworkRuntimeResources(", "GetManifestResourceNames()", "CreateCacheDB.sql", "CreateRootCacheDB.sql", "item_sets.db", "shader_info.db", "uv_heuristics.db")) {
+            if (-not $fontEngine.Contains($required)) { throw "Self-contained TexTools resource extraction is missing: $required" }
+          }
           foreach ($required in @("EnsureFrameworkModListExists(", "CreateModlist", "BindingFlags.NonPublic", "XivMods.json")) {
             if (-not $fontEngine.Contains($required)) { throw "TexTools mod-list bootstrap is missing: $required" }
           }
@@ -409,6 +412,15 @@ jobs:
           if (-not $project.Contains("xivModdingFramework.csproj")) { throw "The TexTools xivModdingFramework project reference is missing." }
           foreach ($required in @("CopyTexToolsResourcesToBuildOutput", "CopyTexToolsResourcesToPublishOutput", "Resources\SQL", "Resources\DB", "item_sets.db")) {
             if (-not $project.Contains($required)) { throw "TexTools runtime resource deployment is missing: $required" }
+          }
+          foreach ($required in @("Resources\\SQL\\*.sql", "Resources\\DB\\*.db", "FFXIVLauncherEnhancer.TexTools.Resources.SQL.", "FFXIVLauncherEnhancer.TexTools.Resources.DB.")) {
+            if (-not $project.Contains($required)) { throw "TexTools runtime resources are not embedded for standalone builds: $required" }
+          }
+          foreach ($installerPath in @("installer/FFXIVLauncherEnhancer.Beta.iss", "installer/FFXIVLauncherEnhancer.iss")) {
+            $installerSource = Get-Content $installerPath -Raw
+            if (-not $installerSource.Contains('Resources\\*"; DestDir: "{app}\\Resources')) {
+              throw "The installer does not copy TexTools Resources beside the executable: $installerPath"
+            }
           }
           $gitmodules = Get-Content ".gitmodules" -Raw
           if (-not $gitmodules.Contains("TexTools/xivModdingFramework")) { throw "The pinned TexTools framework submodule is missing." }
@@ -492,7 +504,12 @@ jobs:
           $requiredFiles = @(
             "artifacts/beta-win-x64/Resources/SQL/CreateCacheDB.sql",
             "artifacts/beta-win-x64/Resources/SQL/CreateRootCacheDB.sql",
-            "artifacts/beta-win-x64/Resources/DB/item_sets.db"
+            "artifacts/beta-win-x64/Resources/DB/item_sets.db",
+            "artifacts/beta-win-x64/Resources/DB/shader_info.db",
+            "artifacts/beta-win-x64/Resources/DB/uv_heuristics.db",
+            "artifacts/beta-win-x64/Resources/SQL/CreateImportDB.sql",
+            "artifacts/beta-win-x64/Resources/SQL/CreateShaderDB.sql",
+            "artifacts/beta-win-x64/Resources/SQL/ShrinkShaderCache.sql"
           )
           foreach ($file in $requiredFiles) {
             if (-not (Test-Path $file)) { throw "Missing TexTools runtime resource in published Beta output: $file" }
