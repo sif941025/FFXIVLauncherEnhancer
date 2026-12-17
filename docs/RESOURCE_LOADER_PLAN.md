@@ -94,7 +94,7 @@ First target only FDT/TEX font resources from TTMP2. Do not import arbitrary mod
 - [x] Create isolated feature branch \`feature/sqpack-resource-loader\`.
 - [x] Confirm candidate framework and its GPL-3.0 licensing.
 - [x] Inspect the user's TTMP2 container and MPL/MPD layout.
-- [ ] Commit the read-only TTMP2 inspector and automated tests.
+- [x] Commit the read-only TTMP2 inspector and automated tests.
 - [ ] Resolve the worker licensing/distribution approach.
 - [ ] Implement backup/recovery worker.
 - [ ] Implement guarded SqPack apply/restore and game validation.
