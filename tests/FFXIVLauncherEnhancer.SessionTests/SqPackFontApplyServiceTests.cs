@@ -167,6 +167,37 @@ public static class SqPackFontApplyServiceTests
             Check("Restore Original reproduces byte-identical DAT0, INDEX and INDEX2 backups",
                 FilesEqual(successfulFixture, originalFiles));
 
+            // Legacy TexTools DATs have no 1337/6969 markers and use an all-zero
+            // 64-byte data digest field. They remain reusable when all other
+            // SqPack structure and length checks pass.
+            var legacyTexToolsFixture = CreateFixture(
+                Path.Combine(root, "legacy-tex-tools-dat"),
+                markDat0Modded: false);
+            var legacyTexToolsBytes = File.ReadAllBytes(legacyTexToolsFixture.Data);
+            Array.Clear(legacyTexToolsBytes, 1024 + 0x20, 64);
+            WriteHeaderDigest(legacyTexToolsBytes, 1024);
+            File.WriteAllBytes(legacyTexToolsFixture.Data, legacyTexToolsBytes);
+            var legacyTexToolsOriginal = CaptureTargets(legacyTexToolsFixture);
+            var legacyTexToolsApplied = service.Apply(
+                legacyTexToolsFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+            var legacyTexToolsIndex = SqPackIndexEditor.Load(
+                legacyTexToolsFixture.Index1,
+                isIndex2: false);
+            Check("legacy TexTools modded DATs without current markers are reused instead of consuming another DAT slot",
+                legacyTexToolsApplied.Status == "Committed" &&
+                !File.Exists(Path.Combine(
+                    Path.GetDirectoryName(legacyTexToolsFixture.Data)!,
+                    "000000.win32.dat1")) &&
+                legacyTexToolsIndex.GetDataFileId("common/font/axis_12.fdt") == 0 &&
+                BinaryPrimitives.ReadUInt32LittleEndian(
+                    File.ReadAllBytes(legacyTexToolsFixture.Data).AsSpan(0x200, 4)) == 1337);
+            var legacyTexToolsRestored = service.RestoreLatest(legacyTexToolsFixture.GameDirectory);
+            Check("legacy TexTools DAT restore returns the original zero-digest DAT and indexes",
+                legacyTexToolsRestored.Status == "Restored" &&
+                FilesEqual(legacyTexToolsFixture, legacyTexToolsOriginal));
+
             // A vanilla DAT must not be extended. The transaction should create
             // DAT1, update both indexes, and remove DAT1 again on Restore Original.
             var vanillaFixture = CreateFixture(
