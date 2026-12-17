@@ -413,12 +413,12 @@ jobs:
           foreach ($required in @("CopyTexToolsResourcesToBuildOutput", "CopyTexToolsResourcesToPublishOutput", "Resources\SQL", "Resources\DB", "item_sets.db")) {
             if (-not $project.Contains($required)) { throw "TexTools runtime resource deployment is missing: $required" }
           }
-          foreach ($required in @("Resources\\SQL\\*.sql", "Resources\\DB\\*.db", "FFXIVLauncherEnhancer.TexTools.Resources.SQL.", "FFXIVLauncherEnhancer.TexTools.Resources.DB.")) {
+          foreach ($required in @("Resources\SQL\*.sql", "Resources\DB\*.db", "FFXIVLauncherEnhancer.TexTools.Resources.SQL.", "FFXIVLauncherEnhancer.TexTools.Resources.DB.")) {
             if (-not $project.Contains($required)) { throw "TexTools runtime resources are not embedded for standalone builds: $required" }
           }
           foreach ($installerPath in @("installer/FFXIVLauncherEnhancer.Beta.iss", "installer/FFXIVLauncherEnhancer.iss")) {
             $installerSource = Get-Content $installerPath -Raw
-            if (-not $installerSource.Contains('Resources\\*"; DestDir: "{app}\\Resources')) {
+            if (-not $installerSource.Contains('Resources\*"; DestDir: "{app}\Resources')) {
               throw "The installer does not copy TexTools Resources beside the executable: $installerPath"
             }
           }
