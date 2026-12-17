@@ -854,7 +854,7 @@ public sealed class SqPackFontApplyService
             var datBase = ParseDatFileBase(entry.DatFile);
             if (!datBase.Equals(DataFileBase, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
-                    $"This first SqPack font writer supports only common/font resources stored in {DataFileBase}.win32.dat0. The package requests {entry.DatFile}.");
+                    $"This SqPack font writer only supports the common/font repository {DataFileBase}. The package requests {entry.DatFile}.");
 
             if (!payloads.TryGetValue(entry.FullPath, out var payload) || payload is null)
                 throw new InvalidDataException($"The payload for '{entry.FullPath}' is missing.");
@@ -902,9 +902,9 @@ public sealed class SqPackFontApplyService
         if (!match.Success)
             throw new InvalidDataException($"The TTMP2 DAT identifier is invalid: '{datFile}'.");
 
-        if (match.Groups["number"].Success && match.Groups["number"].Value != "0")
-            throw new InvalidDataException("This SqPack font writer only supports DAT0 resources.");
-
+        // The TTMP2 DAT suffix identifies the source container, not the
+        // destination. The apply transaction resolves the live INDEX DAT ID
+        // and chooses a safe writable DAT independently.
         return match.Groups["base"].Value.ToLowerInvariant();
     }
 
