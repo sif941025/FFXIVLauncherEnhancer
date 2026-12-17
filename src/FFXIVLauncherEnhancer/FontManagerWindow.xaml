@@ -47,9 +47,6 @@
             <Setter Property="MinHeight" Value="28"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Style.Triggers>
-                <Trigger Property="AlternationIndex" Value="1">
-                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_202938}"/>
-                </Trigger>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="{DynamicResource ThemeBrush_29334A}"/>
                 </Trigger>
@@ -306,7 +303,6 @@
                               HorizontalGridLinesBrush="{DynamicResource ThemeBrush_2C3545}"
                               VerticalGridLinesBrush="{DynamicResource ThemeBrush_2C3545}"
                               GridLinesVisibility="Horizontal"
-                              AlternationCount="2"
                               ColumnHeaderStyle="{StaticResource SqPackDataGridColumnHeaderStyle}"
                               RowStyle="{StaticResource SqPackDataGridRowStyle}"
                               CellStyle="{StaticResource SqPackDataGridCellStyle}">
