@@ -26,7 +26,6 @@ public sealed record SqPackFontTransactionResult(
 public sealed class SqPackFontApplyService
 {
     private const string DataFileBase = "000000";
-    private const string DataFileNamePrefix = DataFileBase + ".win32.dat";
     private const string Index1FileName = DataFileBase + ".win32.index";
     private const string Index2FileName = DataFileBase + ".win32.index2";
     private const string BackupFolderName = ".ffxiv-launcher-enhancer-backups";
@@ -135,7 +134,7 @@ public sealed class SqPackFontApplyService
             indexDatCount,
             plan,
             payloads);
-        var targets = GetTargetFiles(sqPackDirectory, dataTarget.DataFileId);
+        var targets = GetTargetFiles(sqPackDirectory, dataTarget.DataFileId, dataTarget.DataFileCount);
         var appendedBytesEstimate = EstimateAppendedBytes(plan, payloads, dataTarget.Length);
         EnsureFreeSpace(sqPackDirectory, targets, appendedBytesEstimate);
 
@@ -1078,7 +1077,7 @@ public sealed class SqPackFontApplyService
 
     private static void EnsureFreeSpace(string sqPackDirectory, TargetFiles targets, long appendedBytes)
     {
-        var dataBytes = targets.DataExists ? new FileInfo(targets.Data).Length : 0;
+        var dataBytes = targets.DataExists ? new FileInfo(targets.Data).Length : SqPackDataFileWriter.DataStart;
         var originalBytes = dataBytes +
                             new FileInfo(targets.Index1).Length +
                             new FileInfo(targets.Index2).Length;
