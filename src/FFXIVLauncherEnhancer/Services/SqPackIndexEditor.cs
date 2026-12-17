@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using System.IO;
 using System.Text;
 
 namespace FFXIVLauncherEnhancer.Services;
@@ -19,6 +20,10 @@ public sealed class SqPackIndexEditor
     private const int FileSegmentHashOffset = IndexHeaderOffset + 0x10;
     private const int SynonymSegmentOffsetField = IndexHeaderOffset + 0x54;
     private const int SynonymSegmentSizeField = IndexHeaderOffset + 0x58;
+    private const int SynonymSegmentHashOffset = IndexHeaderOffset + 0x5C;
+    private const int SynonymEntrySize = 256;
+    private const int SynonymSegmentOffsetField = IndexHeaderOffset + 0x54;
+    private const int SynonymSegmentSizeField = IndexHeaderOffset + 0x58;
     private const int EmptySegmentOffsetField = IndexHeaderOffset + 0x9C;
     private const int EmptySegmentSizeField = IndexHeaderOffset + 0xA0;
     private const int FolderSegmentOffsetField = IndexHeaderOffset + 0xE4;
@@ -33,6 +38,8 @@ public sealed class SqPackIndexEditor
     private readonly bool _isIndex2;
     private readonly int _fileSegmentOffset;
     private readonly int _fileSegmentSize;
+    private readonly int _synonymSegmentOffset;
+    private readonly int _synonymSegmentSize;
 
     private SqPackIndexEditor(byte[] bytes, bool isIndex2)
     {
@@ -49,6 +56,21 @@ public sealed class SqPackIndexEditor
             throw new InvalidDataException("The SqPack index file segment has an invalid size.");
 
         VerifyDigest(_fileSegmentOffset, _fileSegmentSize, FileSegmentHashOffset, "file segment");
+        _synonymSegmentOffset = CheckedInt(ReadUInt32(SynonymSegmentOffsetField), "synonym segment offset");
+        _synonymSegmentSize = CheckedInt(ReadUInt32(SynonymSegmentSizeField), "synonym segment size");
+        if (_synonymSegmentSize > 0)
+        {
+            if (_synonymSegmentOffset <= 0 || _synonymSegmentSize % SynonymEntrySize != 0)
+                throw new InvalidDataException("The SqPack synonym table has an invalid offset or size.");
+
+            ValidateRange(_synonymSegmentOffset, _synonymSegmentSize, "synonym segment");
+            VerifyDigest(_synonymSegmentOffset, _synonymSegmentSize, SynonymSegmentHashOffset, "synonym segment");
+        }
+        else if (_synonymSegmentOffset != 0)
+        {
+            throw new InvalidDataException("The SqPack synonym table has an offset but no entries.");
+        }
+
         VerifyHeaderDigest();
         if (_isIndex2)
         {
@@ -106,7 +128,9 @@ public sealed class SqPackIndexEditor
 
     public uint GetDataOffset(string internalPath)
     {
-        var position = FindEntryOffsetField(internalPath);
+        var normalizedPath = NormalizeResourcePath(internalPath);
+        var synonymOffsetField = FindSynonymOffsetField(normalizedPath);
+        var position = synonymOffsetField ?? FindPrimaryEntryOffsetField(normalizedPath);
         return ReadUInt32(position);
     }
 
@@ -116,21 +140,73 @@ public sealed class SqPackIndexEditor
             throw new ArgumentOutOfRangeException(
                 nameof(rawOffset), "This font writer only supports DAT0 offsets.");
 
-        var position = FindEntryOffsetField(internalPath);
-        WriteUInt32(position, rawOffset);
-        RefreshFileSegmentDigest();
+        var normalizedPath = NormalizeResourcePath(internalPath);
+        var synonymOffsetField = FindSynonymOffsetField(normalizedPath);
+        if (synonymOffsetField is int synonymPosition)
+        {
+            WriteUInt32(synonymPosition, rawOffset);
+            RefreshSynonymSegmentDigest();
+        }
+        else
+        {
+            var primaryPosition = FindPrimaryEntryOffsetField(normalizedPath);
+            WriteUInt32(primaryPosition, rawOffset);
+            RefreshFileSegmentDigest();
+        }
+
         RefreshHeaderDigest();
     }
 
     public byte[] ToArray() => (byte[])_bytes.Clone();
 
-    private int FindEntryOffsetField(string internalPath)
+    private int FindPrimaryEntryOffsetField(string normalizedPath)
     {
-        var normalizedPath = NormalizeResourcePath(internalPath);
         if (_isIndex2)
             return FindIndex2Entry(normalizedPath);
 
         return FindIndex1Entry(normalizedPath);
+    }
+
+    private int? FindSynonymOffsetField(string normalizedPath)
+    {
+        if (_synonymSegmentSize == 0)
+            return null;
+
+        int? match = null;
+        for (var cursor = _synonymSegmentOffset;
+             cursor < _synonymSegmentOffset + _synonymSegmentSize;
+             cursor += SynonymEntrySize)
+        {
+            var fileHash = ReadUInt32(cursor);
+            var folderHash = ReadUInt32(cursor + 4);
+            if (fileHash == uint.MaxValue && folderHash == uint.MaxValue)
+                continue;
+
+            var storedPath = ReadNullTerminatedUtf8(cursor + 16, SynonymEntrySize - 16);
+            if (storedPath.Length == 0)
+                continue;
+
+            var normalizedStoredPath = storedPath.Replace('\\', '/').Trim('/').ToLowerInvariant();
+            if (!string.Equals(normalizedStoredPath, normalizedPath, StringComparison.Ordinal))
+                continue;
+
+            if (match is not null)
+                throw new InvalidDataException($"The SqPack synonym table contains duplicate entries for '{normalizedPath}'.");
+
+            match = cursor + 8;
+        }
+
+        return match;
+    }
+
+    private string ReadNullTerminatedUtf8(int offset, int maximumLength)
+    {
+        var span = _bytes.AsSpan(offset, maximumLength);
+        var terminator = span.IndexOf((byte)0);
+        if (terminator < 0)
+            throw new InvalidDataException("The SqPack synonym table contains an unterminated path.");
+
+        return Encoding.UTF8.GetString(span[..terminator]);
     }
 
     private int FindIndex1Entry(string normalizedPath)
@@ -257,6 +333,15 @@ public sealed class SqPackIndexEditor
     {
         var digest = SHA1.HashData(_bytes.AsSpan(_fileSegmentOffset, _fileSegmentSize));
         WriteDigest(FileSegmentHashOffset, digest);
+    }
+
+    private void RefreshSynonymSegmentDigest()
+    {
+        if (_synonymSegmentSize == 0)
+            throw new InvalidOperationException("The SqPack synonym table is empty.");
+
+        var digest = SHA1.HashData(_bytes.AsSpan(_synonymSegmentOffset, _synonymSegmentSize));
+        WriteDigest(SynonymSegmentHashOffset, digest);
     }
 
     private void RefreshHeaderDigest()
