@@ -87,8 +87,6 @@ public sealed class TexToolsModImportService
     {
         ArgumentNullException.ThrowIfNull(preview);
         await TexToolsFontModService.OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        ModTransaction? transaction = null;
-
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -132,92 +130,78 @@ public sealed class TexToolsModImportService
                 TargetPath = sqPackDirectory,
                 Unsafe = false
             };
+            var previousTransactionSettings = ModTransaction.GetDefaultSettings()
+                ?? throw new InvalidOperationException("TexTools default transaction settings are unavailable.");
 
-            progress?.Report(new TexToolsModImportProgress(0, 0, "Starting TexTools transaction..."));
-            transaction = await ModTransaction.BeginTransaction(
-                writeEnabled: true,
-                settings: transactionSettings).ConfigureAwait(false);
-
-            List<string> imported;
-            List<string> notImported;
-            float duration;
-
-            if (preview.PackageType == TTMP.EModpackType.Pmp)
+            ModTransaction.SetDefaultTransactionSettings(transactionSettings);
+            try
             {
-                var pmp = preview.Pmp
-                    ?? throw new InvalidDataException("The loaded Penumbra package data is missing.");
+                List<string> imported;
+                List<string> notImported;
+                float duration;
 
-                // Apply the user's current choices to the native Penumbra JSON model.
-                preview.WizardData.FinalizePmpSelections();
-                var result = await PMP.ImportPMP(
-                    pmp,
-                    preview.WorkingDirectory,
-                    settings,
-                    transaction).ConfigureAwait(false);
-
-                imported = result.Imported ?? [];
-                notImported = result.NotImported ?? [];
-                duration = result.Duration;
-            }
-            else
-            {
-                var selectedMods = GetSelectedTtmpResources(preview.WizardData);
-                if (selectedMods.Count == 0)
-                    throw new InvalidOperationException(
-                        "No mod resources are selected. Select at least one option before importing.");
-
-                var result = await TTMP.ImportModPackAsync(
-                    preview.SourcePath,
-                    selectedMods,
-                    settings,
-                    transaction).ConfigureAwait(false);
-
-                imported = result.Imported ?? [];
-                notImported = result.NotImported ?? [];
-                duration = result.Duration;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            if (duration < 0)
-                throw new OperationCanceledException("TexTools cancelled the mod import.");
-
-            if (imported.Count == 0)
-                throw new InvalidDataException(
-                    "TexTools did not import any resources. The transaction will be cancelled.");
-
-            progress?.Report(new TexToolsModImportProgress(
-                imported.Count,
-                imported.Count,
-                "Committing TexTools transaction..."));
-
-            await ModTransaction.CommitTransaction(transaction).ConfigureAwait(false);
-            transaction = null;
-
-            return new TexToolsModImportResult(
-                imported.Count,
-                notImported.Count,
-                duration,
-                imported,
-                notImported);
-        }
-        catch
-        {
-            if (transaction is not null &&
-                transaction.State is not ETransactionState.Closed and not ETransactionState.Invalid)
-            {
-                try
+                progress?.Report(new TexToolsModImportProgress(0, 0, "Starting TexTools transaction..."));
+                if (preview.PackageType == TTMP.EModpackType.Pmp)
                 {
-                    await ModTransaction.CancelTransaction(transaction, graceful: true)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception rollbackException)
-                {
-                    System.Diagnostics.Trace.WriteLine("TexTools mod-import rollback failed.");
-                    System.Diagnostics.Trace.WriteLine(rollbackException);
-                }
-            }
+                    var pmp = preview.Pmp
+                        ?? throw new InvalidDataException("The loaded Penumbra package data is missing.");
 
-            throw;
+                    // Apply the user's current choices to the native Penumbra JSON model.
+                    preview.WizardData.FinalizePmpSelections();
+                    var result = await PMP.ImportPMP(
+                        pmp,
+                        preview.WorkingDirectory,
+                        settings,
+                        tx: null).ConfigureAwait(false);
+
+                    imported = result.Imported ?? [];
+                    notImported = result.NotImported ?? [];
+                    duration = result.Duration;
+                }
+                else
+                {
+                    var selectedMods = GetSelectedTtmpResources(preview.WizardData);
+                    if (selectedMods.Count == 0)
+                        throw new InvalidOperationException(
+                            "No mod resources are selected. Select at least one option before importing.");
+
+                    var result = await TTMP.ImportModPackAsync(
+                        preview.SourcePath,
+                        selectedMods,
+                        settings,
+                        tx: null).ConfigureAwait(false);
+
+                    imported = result.Imported ?? [];
+                    notImported = result.NotImported ?? [];
+                    duration = result.Duration;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (duration < 0)
+                    throw new OperationCanceledException("TexTools cancelled the mod import.");
+
+                if (imported.Count == 0)
+                    throw new InvalidDataException(
+                        "TexTools did not import any resources. No changes were committed.");
+
+                progress?.Report(new TexToolsModImportProgress(
+                    imported.Count,
+                    imported.Count,
+                    "TexTools transaction committed."));
+
+                return new TexToolsModImportResult(
+                    imported.Count,
+                    notImported.Count,
+                    duration,
+                    imported,
+                    notImported);
+            }
+            finally
+            {
+                // TxBoiler owns and commits its native transaction when tx is null.
+                // Restore TexTools' process-wide default immediately after it closes.
+                ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings.Value);
+            }
         }
         finally
         {
