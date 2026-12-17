@@ -22,8 +22,6 @@ public sealed class SqPackIndexEditor
     private const int SynonymSegmentSizeField = IndexHeaderOffset + 0x58;
     private const int SynonymSegmentHashOffset = IndexHeaderOffset + 0x5C;
     private const int SynonymEntrySize = 256;
-    private const int SynonymSegmentOffsetField = IndexHeaderOffset + 0x54;
-    private const int SynonymSegmentSizeField = IndexHeaderOffset + 0x58;
     private const int EmptySegmentOffsetField = IndexHeaderOffset + 0x9C;
     private const int EmptySegmentSizeField = IndexHeaderOffset + 0xA0;
     private const int FolderSegmentOffsetField = IndexHeaderOffset + 0xE4;
