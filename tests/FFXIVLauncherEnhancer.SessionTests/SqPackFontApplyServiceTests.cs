@@ -116,7 +116,7 @@ public static class SqPackFontApplyServiceTests
             catch (InvalidDataException) { badHashRejected = true; }
             Check("INDEX1 file-segment corruption is rejected before editing", badHashRejected);
 
-            var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true);
+            var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true, markDat0Modded: true);
             var originalFiles = CaptureTargets(successfulFixture);
             var plan = CreatePlan();
             var payloads = CreatePayloads();
@@ -422,7 +422,8 @@ public static class SqPackFontApplyServiceTests
 
     private static TestFixture CreateFixture(
         string root,
-        bool includeIndex2FdtSynonym = false)
+        bool includeIndex2FdtSynonym = false,
+        bool markDat0Modded = true)
     {
         var game = Path.Combine(root, "game");
         var sqPack = Path.Combine(game, "sqpack", "ffxiv");
@@ -434,26 +435,45 @@ public static class SqPackFontApplyServiceTests
         var data = Path.Combine(sqPack, "000000.win32.dat0");
         var index1 = Path.Combine(sqPack, "000000.win32.index");
         var index2 = Path.Combine(sqPack, "000000.win32.index2");
-        File.WriteAllBytes(data, BuildDat0());
+        File.WriteAllBytes(data, BuildDat0(markDat0Modded));
         File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 384u : 256u));
         File.WriteAllBytes(index2, includeIndex2FdtSynonym ? BuildIndex2WithSynonym() : BuildIndex2());
 
         return new TestFixture(root, game, data, index1, index2);
     }
 
-    private static byte[] BuildDat0()
+    private static byte[] BuildDat0(bool markAsModded = true)
     {
         var bytes = new byte[4096];
         "SqPack"u8.CopyTo(bytes);
         WriteUInt32(bytes, 0x0C, 1024);
+        WriteUInt32(bytes, 0x10, 1);
         WriteUInt32(bytes, 0x14, 1);
 
+        // Place valid synthetic Type 2 resource headers at the two offsets
+        // used by the INDEX/INDEX2 fixtures.
         for (var i = 2048; i < bytes.Length; i++)
             bytes[i] = (byte)(i % 251);
+        foreach (var resourceOffset in new[] { 2048, 3072 })
+        {
+            WriteUInt32(bytes, resourceOffset, 128);
+            WriteUInt32(bytes, resourceOffset + 4, 2);
+            WriteUInt32(bytes, resourceOffset + 8, 1);
+            WriteUInt32(bytes, resourceOffset + 20, 1);
+        }
 
+        if (markAsModded)
+        {
+            WriteUInt32(bytes, 0x200, 1337);
+            WriteUInt32(bytes, 0x204, 1337);
+        }
+
+        WriteDigest(bytes, 960, SHA1.HashData(bytes.AsSpan(0, 959)));
         WriteUInt32(bytes, 1024, 1024);
+        WriteUInt32(bytes, 1024 + 0x08, 16);
         WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / 128));
         WriteUInt32(bytes, 1024 + 0x10, 1);
+        WriteUInt32(bytes, 1024 + 0x18, 2_000_000_000);
         WriteDigest(bytes, 1024 + 0x20, SHA1.HashData(bytes.AsSpan(2048)));
         WriteHeaderDigest(bytes, 1024);
         return bytes;
