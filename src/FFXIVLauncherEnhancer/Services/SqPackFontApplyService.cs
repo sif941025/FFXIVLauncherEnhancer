@@ -1074,6 +1074,28 @@ public sealed class SqPackFontApplyService
                 throw new InvalidDataException("The original DAT0 header SHA-1 digest is invalid.");
         }
 
+        // The DAT header also stores a SHA-1 digest for the complete data area
+        // beginning at 0x800. Checking it independently distinguishes a stale
+        // or damaged DAT body from a size-field interpretation problem.
+        var storedDataHash = header.AsSpan(0x20, 20);
+        var dataHashStatus = "not present (all zeroes)";
+        if (storedDataHash.IndexOfAnyExcept((byte)0) >= 0)
+        {
+            stream.Position = SqPackDataStart;
+            var actualDataHash = SHA1.HashData(stream);
+            if (!CryptographicOperations.FixedTimeEquals(actualDataHash, storedDataHash))
+            {
+                throw new InvalidDataException(
+                    "The original DAT0 data SHA-1 digest does not match the bytes from offset 0x800 to EOF. " +
+                    $"Stored SHA-1: {Convert.ToHexString(storedDataHash)}; " +
+                    $"calculated SHA-1: {Convert.ToHexString(actualDataHash)}; " +
+                    $"data bytes: {info.Length - SqPackDataStart}. " +
+                    "The file was not modified. Verify the game files with the official launcher.");
+            }
+
+            dataHashStatus = "verified";
+        }
+
         // SqPack documentation and legacy tooling describe this field using
         // different granularities. Accept only exact matches and preserve the
         // unit already present in the source DAT0 when rebuilding its header.
@@ -1098,11 +1120,16 @@ public sealed class SqPackFontApplyService
         var expected8 = dataBytes % AlternateSqPackDataSizeUnitBytes == 0
             ? (dataBytes / AlternateSqPackDataSizeUnitBytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
             : "not representable";
+        var dataHeaderField08 = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x08, 4));
+        var dataHeaderDatNumber = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x10, 4));
+        var dataHeaderMaxFileSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x18, 4));
 
         throw new InvalidDataException(
             "The original DAT0 data-size field does not match the file length. " +
             $"Header value: {declaredUnits}; bytes after the 0x800-byte headers: {dataBytes}; " +
             $"expected at 128-byte units: {expected128}; expected at 8-byte units: {expected8}. " +
+            $"Data SHA-1: {dataHashStatus}; header[0x08]: {dataHeaderField08}; " +
+            $"DAT number field[0x10]: {dataHeaderDatNumber}; max-file-size field[0x18]: {dataHeaderMaxFileSize}. " +
             "The file was not modified. Verify the game files with the official launcher if neither value matches.");
     }
 
