@@ -90,7 +90,7 @@ Custom dev-plugin paths outside the standard profile folder remain external refe
 
 ## Standalone Font Manager (Beta testing preview)
 
-- The **Fonts** button opens the SqPack Font Manager. XivAlexander is not used by this font workflow.
+- The **Fonts** button opens the SqPack Font Manager. No runtime-hook dependency is used by this font workflow.
 - Create/export a font package with the standalone Font Generator as .ttmp2, then import the package into Enhancer.
 - TTMP2 packages are stored under %APPDATA%\\FFXIVLauncherEnhancer\\FontProfiles with SHA-256 integrity verification. Legacy .ttmp archives and loose TTMPL.mpl imports are no longer accepted; TTMP2 manifests such as 1.3s remain supported.
 - The manager preserves Wizard option metadata and builds an explicit preview containing only selected font FDT/TEX resources. It also preserves IsDefault entries and reports conflicting target paths.
