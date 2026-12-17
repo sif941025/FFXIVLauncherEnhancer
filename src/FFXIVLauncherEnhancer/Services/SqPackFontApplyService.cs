@@ -1218,7 +1218,7 @@ public sealed class SqPackFontApplyService
             throw new InvalidDataException(
                 $"The INDEX entry for '{resourcePath}' points outside DAT{dataFileId}.");
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var stream = File.OpenRead(path);
         stream.Position = byteOffset;
         Span<byte> resourceHeader = stackalloc byte[24];
         stream.ReadExactly(resourceHeader);
