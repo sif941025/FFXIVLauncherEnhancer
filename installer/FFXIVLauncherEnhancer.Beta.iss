@@ -60,7 +60,7 @@ Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm
 
 [Files]
 Source: "..\artifacts\beta-win-x64\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\artifacts\${cfg.channel}\Resources\*"; DestDir: "{app}\Resources"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\artifacts\beta-win-x64\Resources\*"; DestDir: "{app}\Resources"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "CloseEnhancerBeforeUninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "CloseEnhancerBeforeInstall.ps1"; Flags: dontcopy
 
