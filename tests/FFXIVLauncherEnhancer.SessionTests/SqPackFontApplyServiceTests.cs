@@ -296,7 +296,7 @@ public static class SqPackFontApplyServiceTests
             {
                 corruptFdtRejected = true;
             }
-            Check("Apply rejects an FDT block with a broken zlib stream before any SqPack write",
+            Check("Apply rejects an FDT block with a broken DEFLATE stream before any SqPack write",
                 corruptFdtRejected && FilesEqual(corruptFdtFixture, corruptFdtOriginal));
 
             var corruptTexFixture = CreateFixture(
@@ -1025,7 +1025,7 @@ public static class SqPackFontApplyServiceTests
         WriteUInt32(bytes, 8, (uint)uncompressed.Length);
         WriteUInt32(bytes, 20, 1);
 
-        // One real zlib-compressed Type 2 block, padded to the resource boundary.
+        // One real raw DEFLATE Type 2 block, padded to the resource boundary.
         WriteUInt32(bytes, 24, 0);
         WriteUInt32(bytes, 128, 16);
         WriteUInt32(bytes, 132, 0);
@@ -1056,7 +1056,7 @@ public static class SqPackFontApplyServiceTests
         WriteUInt32(bytes, 40, 1);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(44, 2), paddedPartSize);
 
-        // Each TEX part has its own 16-byte SqPack block header and zlib stream.
+        // Each TEX part has its own 16-byte SqPack block header and raw DEFLATE stream.
         WriteUInt32(bytes, partOffset, 16);
         WriteUInt32(bytes, partOffset + 4, 0);
         WriteUInt32(bytes, partOffset + 8, (uint)compressed.Length);
@@ -1068,7 +1068,7 @@ public static class SqPackFontApplyServiceTests
     private static byte[] CompressSqPackBlock(byte[] data)
     {
         using var output = new MemoryStream();
-        using (var compressor = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+        using (var compressor = new DeflateStream(output, CompressionLevel.Optimal, leaveOpen: true))
             compressor.Write(data);
         return output.ToArray();
     }
