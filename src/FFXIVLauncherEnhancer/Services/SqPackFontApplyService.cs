@@ -164,40 +164,46 @@ public sealed class SqPackFontApplyService
             cancellationToken.ThrowIfCancellationRequested();
             EnsureNoGameClientInstance();
 
-            Report(progress, 0.12, "Stage DAT0", "Appending validated font resource blocks to a staging DAT0 file.");
+            Report(
+                progress,
+                0.12,
+                "Stage DAT",
+                $"Appending font resources to DAT{dataTarget.DataFileId} without modifying original game DAT files.");
             var newOffsets = StageDataFile(
                 targets.Data,
                 stagingPaths.Data,
+                dataTarget.DataFileId,
+                dataTarget.Exists,
                 plan,
                 payloads,
                 cancellationToken,
-                progress,
-                dataSizeUnitBytes);
-            var stagedDataSizeUnitBytes = ValidateDatFile(stagingPaths.Data);
-            if (stagedDataSizeUnitBytes != dataSizeUnitBytes)
-                throw new InvalidDataException("The staged DAT0 data-size unit does not match the original file format.");
+                progress);
+            _ = SqPackDataFileWriter.Inspect(stagingPaths.Data, dataTarget.DataFileId);
             manifest.Status = "DataStaged";
             SaveManifest(manifest);
 
-            Report(progress, 0.58, "Stage INDEX", "Updating existing resource pointers and SHA-1 digests.");
+            Report(progress, 0.58, "Stage INDEX", "Updating DAT IDs, resource pointers, repository DAT count and SHA-1 digests.");
             var stagedIndex1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
             var stagedIndex2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
+            stagedIndex1.SetDataFileCount(dataTarget.DataFileCount);
+            stagedIndex2.SetDataFileCount(dataTarget.DataFileCount);
             foreach (var entry in plan.Resources)
             {
                 var rawOffset = newOffsets[entry.FullPath];
                 var index1HasSynonym = stagedIndex1.HasSynonymEntry(entry.FullPath);
                 var index2HasSynonym = stagedIndex2.HasSynonymEntry(entry.FullPath);
 
-                // SqPack synonym state is paired across INDEX1 and INDEX2:
-                // if only one side has a synonym, update the other side's primary entry;
-                // if both do, update both exact-path synonym records and both primary entries.
+                // Keep INDEX1 and INDEX2 synonym updates paired, while writing
+                // the physical DAT ID into the packed location bits 1-3.
                 stagedIndex1.SetDataOffset(
                     entry.FullPath,
                     rawOffset,
+                    dataTarget.DataFileId,
                     updatePrimaryEntry: !index1HasSynonym || index2HasSynonym);
                 stagedIndex2.SetDataOffset(
                     entry.FullPath,
                     rawOffset,
+                    dataTarget.DataFileId,
                     updatePrimaryEntry: !index2HasSynonym || index1HasSynonym);
             }
 
@@ -216,7 +222,7 @@ public sealed class SqPackFontApplyService
                 plan,
                 payloads,
                 newOffsets,
-                dataSizeUnitBytes,
+                dataTarget.DataFileId,
                 cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -224,7 +230,7 @@ public sealed class SqPackFontApplyService
             manifest.Status = "Applying";
             SaveManifest(manifest);
 
-            Report(progress, 0.82, "Commit DAT0", "Replacing the DAT0 file with the verified staging copy.");
+            Report(progress, 0.82, "Commit DAT", $"Replacing DAT{dataTarget.DataFileId} with the verified staging copy.");
             ReplaceFileAtomically(stagingPaths.Data, targets.Data);
             replaced.Add(targets.Data);
             manifest.Status = "DataCommitted";
@@ -252,7 +258,12 @@ public sealed class SqPackFontApplyService
 
             Report(progress, 0.96, "Verify live files", "Verifying the live SqPack files against their staged SHA-256 values.");
             VerifyLiveHashes(manifest);
-            VerifyLiveResourceOffsets(targets, plan, newOffsets, new FileInfo(targets.Data).Length);
+            VerifyLiveResourceOffsets(
+                targets,
+                plan,
+                newOffsets,
+                dataTarget.DataFileId,
+                new FileInfo(targets.Data).Length);
 
             manifest.Status = "Committed";
             manifest.CompletedAtUtc = DateTimeOffset.UtcNow;
@@ -267,7 +278,7 @@ public sealed class SqPackFontApplyService
                 backupDirectory,
                 version,
                 plan.Resources.Count,
-                new FileInfo(targets.Data).Length - dataLength,
+                new FileInfo(targets.Data).Length - dataTarget.Length,
                 manifest.Status);
         }
         catch (Exception applyError)
