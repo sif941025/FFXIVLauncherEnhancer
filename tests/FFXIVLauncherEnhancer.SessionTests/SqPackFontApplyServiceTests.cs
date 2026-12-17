@@ -199,6 +199,27 @@ public static class SqPackFontApplyServiceTests
             Check("a retried restore completes successfully",
                 retry.Status == "Restored" && FilesEqual(restoreRollbackFixture, restoreRollbackOriginal));
 
+            var invalidDatDigestFixture = CreateFixture(Path.Combine(root, "invalid-dat-digest"));
+            var invalidDatDigestBytes = File.ReadAllBytes(invalidDatDigestFixture.Data);
+            invalidDatDigestBytes[2048 + 17] ^= 0x5A;
+            File.WriteAllBytes(invalidDatDigestFixture.Data, invalidDatDigestBytes);
+            var invalidDatDigestSnapshot = CaptureTargets(invalidDatDigestFixture);
+            var invalidDatDigestRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    invalidDatDigestFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
+            {
+                invalidDatDigestRejected = true;
+            }
+            Check("DAT0 data-area SHA-1 mismatch is rejected before any live write",
+                invalidDatDigestRejected && FilesEqual(invalidDatDigestFixture, invalidDatDigestSnapshot));
+
             var invalidDatSizeFixture = CreateFixture(Path.Combine(root, "invalid-dat-size"));
             var invalidDatBytes = File.ReadAllBytes(invalidDatSizeFixture.Data);
             WriteUInt32(invalidDatBytes, 1024 + 0x0C, 1u);
@@ -322,6 +343,7 @@ public static class SqPackFontApplyServiceTests
         WriteUInt32(bytes, 1024, 1024);
         WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / dataSizeUnitBytes));
         WriteUInt32(bytes, 1024 + 0x10, 1);
+        WriteDigest(bytes, 1024 + 0x20, SHA1.HashData(bytes.AsSpan(2048)));
         WriteHeaderDigest(bytes, 1024);
         return bytes;
     }
