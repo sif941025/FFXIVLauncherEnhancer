@@ -39,3 +39,34 @@ Before install, every selected font resource is checked against its original/bas
 
 Do not delete the TexTools `.modlist`, DAT files, or INDEX files manually. Enhancer does not bypass TexTools' original-offset safety check.
 
+## Framework version and license
+
+- Repository: https://github.com/TexTools/xivModdingFramework
+- Version: 3.1.1.7
+- Pinned commit: `25b3ae72099c12915eb68a574d1e2b40cee0d1c9`
+- License: GPL-3.0
+
+The framework is included as a Git submodule at `external/xivModdingFramework` and referenced directly by the Enhancer project. The integrated Enhancer distribution is therefore licensed under GPL-3.0. Clone with `git clone --recurse-submodules` to obtain the complete corresponding source.
+
+See `RESOURCE_LOADER_PLAN.md` for implementation details and release gates.
+
+## Framework version and license
+
+- Repository: https://github.com/TexTools/xivModdingFramework
+- Version: 3.1.1.7
+- Pinned commit: `25b3ae72099c12915eb68a574d1e2b40cee0d1c9`
+- License: GPL-3.0
+
+The framework is included as a Git submodule at `external/xivModdingFramework` and referenced directly by the Enhancer project. The integrated Enhancer distribution is therefore licensed under GPL-3.0. Clone with `git clone --recurse-submodules` to obtain the complete corresponding source.
+
+See `RESOURCE_LOADER_PLAN.md` for implementation details and release gates.
+
+## Scope and remaining validation
+
+- This Beta integration targets the Windows International client and only the `common/font/*.fdt` and `common/font/*.tex` resources in the `000000` repository.
+- A profile is tied to the game installation where it was installed.
+- First-time framework cache creation can take longer than later operations.
+- The integration still requires a complete disposable-game test: install → launch → disable → launch → uninstall.
+- Existing unrelated TexTools/Penumbra mods must be verified as unaffected before Stable promotion.
+- TexTools disable/uninstall restores recorded resource offsets; it does not byte-for-byte restore the entire DAT container.
+
