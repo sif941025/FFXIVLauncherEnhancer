@@ -14,6 +14,7 @@ public partial class FontManagerWindow : Window
     private readonly string _language;
     private readonly StandaloneFontModService _fontModService = new();
     private readonly FontGeneratorInstallerService _fontGeneratorInstaller = new();
+    private readonly XivAlexanderFontRuntimeInspector _runtimeInspector = new();
     private readonly ObservableCollection<FontProfileRow> _profiles = [];
 
     public FontManagerWindow(string? language = null)
@@ -31,6 +32,7 @@ public partial class FontManagerWindow : Window
                 "Mod folder: {0}", _language, _fontModService.TexToolsModsDirectory);
             RefreshProfiles();
             RefreshFontGeneratorStatus();
+            RefreshRuntimeStatus();
         };
     }
 
@@ -58,6 +60,62 @@ public partial class FontManagerWindow : Window
         }
 
         EmptyProfilesTextBlock.Visibility = _profiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshRuntimeStatus()
+    {
+        var diagnostics = _runtimeInspector.Inspect(_fontModService.TexToolsModsDirectory);
+        var lines = new List<string>();
+
+        if (!diagnostics.ConfigFound)
+        {
+            lines.Add(LocalizationService.Translate(
+                "XivAlexander default runtime config was not found. Status is unknown; a custom config folder may be in use.",
+                _language));
+        }
+        else if (!diagnostics.ConfigReadable)
+        {
+            lines.Add(LocalizationService.Format(
+                "XivAlexander runtime config could not be read: {0}",
+                _language,
+                diagnostics.ErrorMessage ?? "Unknown error"));
+        }
+        else if (diagnostics.ClientConfigurations.Count == 0)
+        {
+            lines.Add(LocalizationService.Translate(
+                "No FFXIV client settings were found in config.runtime.json.",
+                _language));
+        }
+        else
+        {
+            lines.Add(LocalizationService.Format(
+                "XivAlexander Modding is enabled in {0}/{1} saved client configurations.",
+                _language,
+                diagnostics.ModdingEnabledClientCount,
+                diagnostics.ClientConfigurations.Count));
+            lines.Add(LocalizationService.Format(
+                "This TexToolsMods folder is enabled in {0}/{1} saved client configurations.",
+                _language,
+                diagnostics.TexToolsSearchPathEnabledClientCount,
+                diagnostics.ClientConfigurations.Count));
+        }
+
+        if (diagnostics.ActiveExternalModPacks.Count > 0)
+        {
+            lines.Add(LocalizationService.Format(
+                "Found {0} active TTMP pack(s) not managed by Enhancer. They may override font files in this profile.",
+                _language,
+                diagnostics.ActiveExternalModPacks.Count));
+        }
+
+        lines.Add(LocalizationService.Translate(
+            "An Enabled profile only removes its disable marker; it does not confirm that XivAlexander loaded the pack.",
+            _language));
+        lines.Add(LocalizationService.Translate(
+            "Disabling Dalamud does not disable XivAlexander. Closing its control window does not unload its DLL from a running game; fully exit FFXIV after changing settings.",
+            _language));
+
+        RuntimeStatusTextBlock.Text = string.Join(Environment.NewLine, lines);
     }
 
     private void RefreshFontGeneratorStatus()
@@ -142,6 +200,7 @@ public partial class FontManagerWindow : Window
             var profile = _fontModService.ImportModPack(dialog.FileName, profileName);
             ProfileNameTextBox.Clear();
             RefreshProfiles();
+            RefreshRuntimeStatus();
 
             StatusTextBlock.Text = LocalizationService.Format(
                 "Imported font profile '{0}'. It is disabled by default; enable it when ready.",
@@ -174,6 +233,7 @@ public partial class FontManagerWindow : Window
         {
             var updated = _fontModService.SetEnabled(row.Id, !row.IsEnabled);
             RefreshProfiles();
+            RefreshRuntimeStatus();
 
             StatusTextBlock.Text = LocalizationService.Format(
                 "Font profile '{0}' is now {1}. Restart the game to apply the change.",
@@ -218,6 +278,7 @@ public partial class FontManagerWindow : Window
         {
             _fontModService.DeleteProfile(row.Id);
             RefreshProfiles();
+            RefreshRuntimeStatus();
             StatusTextBlock.Text = LocalizationService.Format(
                 "Deleted font profile '{0}'.", _language, row.Name);
         }
@@ -225,6 +286,12 @@ public partial class FontManagerWindow : Window
         {
             ShowOperationError("Unable to delete font profile", ex);
         }
+    }
+
+    private void RefreshRuntimeStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshRuntimeStatus();
+        StatusTextBlock.Text = LocalizationService.Translate("XivAlexander font runtime status refreshed.", _language);
     }
 
     private void OpenModFolderButton_Click(object sender, RoutedEventArgs e)

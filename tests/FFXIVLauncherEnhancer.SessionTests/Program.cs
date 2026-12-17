@@ -681,6 +681,75 @@ static int RunStandaloneFontProfileTests()
             invalidIdRejected = true;
         }
         Check("profile operations reject non-GUID identifiers", invalidIdRejected);
+
+        // The official 0.0.0.13 release archive uses the XivRes package name.
+        var generatorDirectory = Path.Combine(root, "FontGenerator");
+        Directory.CreateDirectory(generatorDirectory);
+        var generatorExe = Path.Combine(generatorDirectory, "XivRes.FontGenerator64.exe");
+        WriteTestPe(generatorExe, 0x8664);
+        var generatorService = new FontGeneratorInstallerService(generatorDirectory);
+        Check("font generator discovery recognizes the official XivRes x64 executable name",
+            string.Equals(generatorService.FindExecutable(), generatorExe, StringComparison.OrdinalIgnoreCase));
+
+        var x86GeneratorDirectory = Path.Combine(root, "FontGenerator-x86");
+        Directory.CreateDirectory(x86GeneratorDirectory);
+        WriteTestPe(Path.Combine(x86GeneratorDirectory, "XivRes.FontGenerator64.exe"), 0x014C);
+        Check("font generator discovery rejects an executable with the wrong PE architecture",
+            new FontGeneratorInstallerService(x86GeneratorDirectory).FindExecutable() is null);
+
+        var runtimeConfigDirectory = Path.Combine(root, "XivAlexanderConfig");
+        Directory.CreateDirectory(runtimeConfigDirectory);
+        File.WriteAllText(Path.Combine(runtimeConfigDirectory, "config.runtime.json"), """
+        {
+          "C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe": {
+            "Modding": {
+              "Enabled": true,
+              "Ttmp": {
+                "SearchDirectories": [
+                  { "path": "<config>\\TexToolsMods", "enabled": true }
+                ]
+              }
+            }
+          },
+          "D:\\Games\\FFXIV\\game\\ffxiv_dx11.exe": {
+            "Modding": {
+              "Enabled": false,
+              "Ttmp": {
+                "SearchDirectories": [
+                  { "path": "<config>\\OtherMods", "enabled": true }
+                ]
+              }
+            }
+          }
+        }
+        """);
+
+        var activeExternalPack = Path.Combine(modDirectory, "Legacy_Font_Pack");
+        Directory.CreateDirectory(activeExternalPack);
+        File.WriteAllText(Path.Combine(activeExternalPack, "TTMPL.mpl"), "legacy manifest");
+        File.WriteAllText(Path.Combine(activeExternalPack, "TTMPD.mpd"), "legacy data");
+
+        var disabledExternalPack = Path.Combine(modDirectory, "Disabled_Legacy_Pack");
+        Directory.CreateDirectory(disabledExternalPack);
+        File.WriteAllText(Path.Combine(disabledExternalPack, "TTMPL.mpl"), "legacy manifest");
+        File.WriteAllText(Path.Combine(disabledExternalPack, "TTMPD.mpd"), "legacy data");
+        File.WriteAllText(Path.Combine(disabledExternalPack, "disable"), "disabled");
+
+        var diagnostics = new XivAlexanderFontRuntimeInspector(runtimeConfigDirectory).Inspect(modDirectory);
+        Check("runtime inspector reads the XivAlexander per-client runtime config",
+            diagnostics.ConfigFound && diagnostics.ConfigReadable && diagnostics.ClientConfigurations.Count == 2);
+        Check("runtime inspector reports the Modding enabled state per client",
+            diagnostics.ModdingEnabledClientCount == 1);
+        Check("runtime inspector detects whether TexToolsMods is in the enabled search paths",
+            diagnostics.TexToolsSearchPathEnabledClientCount == 1);
+        Check("runtime inspector detects active external TTMP packs but ignores disabled packs",
+            diagnostics.ActiveExternalModPacks.Count == 1 &&
+            diagnostics.ActiveExternalModPacks[0] == "Legacy_Font_Pack");
+
+        var missingConfigDiagnostics = new XivAlexanderFontRuntimeInspector(
+            Path.Combine(root, "MissingXivAlexanderConfig")).Inspect(modDirectory);
+        Check("runtime inspector marks a missing default config as unknown instead of assuming Modding is enabled",
+            !missingConfigDiagnostics.ConfigFound && missingConfigDiagnostics.ClientConfigurations.Count == 0);
     }
     catch (Exception ex)
     {
@@ -701,7 +770,7 @@ static int RunStandaloneFontProfileTests()
     }
 
     Console.WriteLine();
-    Console.WriteLine($"{11 - failures}/11 standalone font profile tests passed.");
+    Console.WriteLine($"{19 - failures}/19 standalone font manager and runtime tests passed.");
     return failures;
 
     void Check(string name, bool passed)
@@ -732,6 +801,17 @@ static int RunStandaloneFontProfileTests()
         WriteEntry(archive, "../escape.txt", "outside");
         WriteEntry(archive, "ExportedFont/TTMPL.mpl", "TTMPL placeholder");
         WriteEntry(archive, "ExportedFont/TTMPD.mpd", "TTMPD placeholder");
+    }
+
+    static void WriteTestPe(string path, ushort machine)
+    {
+        var bytes = new byte[0x46];
+        bytes[0] = (byte)'M';
+        bytes[1] = (byte)'Z';
+        Buffer.BlockCopy(BitConverter.GetBytes(0x40), 0, bytes, 0x3C, sizeof(int));
+        Buffer.BlockCopy(BitConverter.GetBytes(0x00004550u), 0, bytes, 0x40, sizeof(uint));
+        Buffer.BlockCopy(BitConverter.GetBytes(machine), 0, bytes, 0x44, sizeof(ushort));
+        File.WriteAllBytes(path, bytes);
     }
 
     static void WriteEntry(System.IO.Compression.ZipArchive archive, string path, string value)

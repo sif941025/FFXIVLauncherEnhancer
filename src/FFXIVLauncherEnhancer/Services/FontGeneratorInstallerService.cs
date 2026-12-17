@@ -22,6 +22,17 @@ public sealed class FontGeneratorInstallerService
     private const long MaximumExpandedBytes = 256L * 1024 * 1024;
     private const int MaximumArchiveEntries = 2_000;
 
+    // Release archives have used the package-style XivRes name rather than
+    // the Visual Studio project output name. Keep the allow-list explicit.
+    private static readonly HashSet<string> ExpectedExecutableNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "XivRes.FontGenerator64.exe",
+        "XivRes.FontGenerator.exe",
+        "FontChanger.FontEditor64.exe",
+        "FontChanger.FontEditorx64.exe",
+        "FontChanger.FontEditor.exe"
+    };
+
     private static readonly HttpClient HttpClient = new()
     {
         Timeout = TimeSpan.FromMinutes(2)
@@ -46,9 +57,7 @@ public sealed class FontGeneratorInstallerService
         if (!Directory.Exists(_installDirectory))
             return null;
 
-        return Directory.EnumerateFiles(_installDirectory, "FontChanger.FontEditor*.exe", SearchOption.AllDirectories)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .FirstOrDefault();
+        return FindExpectedX64Executable(_installDirectory);
     }
 
     public async Task<string> EnsureInstalledAsync(
@@ -108,13 +117,24 @@ public sealed class FontGeneratorInstallerService
             Directory.CreateDirectory(stagingDirectory);
             ExtractArchiveSafely(downloadPath, stagingDirectory);
 
-            var executable = Directory
-                .EnumerateFiles(stagingDirectory, "FontChanger.FontEditor*.exe", SearchOption.AllDirectories)
-                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault();
+            var executable = FindExpectedX64Executable(stagingDirectory);
 
             if (executable is null)
-                throw new InvalidDataException("The verified archive did not contain the expected x64 font editor.");
+            {
+                var foundExecutables = Directory
+                    .EnumerateFiles(stagingDirectory, "*.exe", SearchOption.AllDirectories)
+                    .Select(Path.GetFileName)
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .Take(20)
+                    .ToArray();
+                var detail = foundExecutables.Length == 0
+                    ? "No executable files were found."
+                    : "Executable files found: " + string.Join(", ", foundExecutables);
+                throw new InvalidDataException(
+                    "The SHA-256-verified archive did not contain a recognized x64 FontChanger executable. " + detail);
+            }
 
             if (Directory.Exists(_installDirectory))
                 Directory.Delete(_installDirectory, recursive: true);
@@ -129,6 +149,47 @@ public sealed class FontGeneratorInstallerService
         {
             TryDeleteFile(downloadPath);
             TryDeleteDirectory(stagingDirectory);
+        }
+    }
+
+    private static string? FindExpectedX64Executable(string directory)
+    {
+        if (!Directory.Exists(directory))
+            return null;
+
+        return Directory
+            .EnumerateFiles(directory, "*.exe", SearchOption.AllDirectories)
+            .Where(path => ExpectedExecutableNames.Contains(Path.GetFileName(path)))
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(IsX64PortableExecutable);
+    }
+
+    private static bool IsX64PortableExecutable(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length < 0x46)
+                return false;
+
+            using var reader = new BinaryReader(stream);
+            if (reader.ReadUInt16() != 0x5A4D) // MZ
+                return false;
+
+            stream.Position = 0x3C;
+            var peOffset = reader.ReadInt32();
+            if (peOffset < 0x40 || peOffset > stream.Length - 6)
+                return false;
+
+            stream.Position = peOffset;
+            if (reader.ReadUInt32() != 0x00004550) // PE\0\0
+                return false;
+
+            return reader.ReadUInt16() == 0x8664; // IMAGE_FILE_MACHINE_AMD64
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
         }
     }
 

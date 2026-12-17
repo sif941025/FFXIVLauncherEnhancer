@@ -1079,7 +1079,17 @@ public static class LocalizationService
         ("Unable to delete font profile", "無法刪除字體設定檔"),
         ("Unable to open the XivAlexander mod folder", "無法開啟 XivAlexander Mod 資料夾"),
         ("Unable to open the official XivAlexander releases page", "無法開啟 XivAlexander 官方下載頁面"),
-        ("Font profile is enabled", "字體設定檔已啟用")
+        ("Font profile is enabled", "字體設定檔已啟用"),
+        ("Refresh Status", "重新檢查狀態"),
+        ("XivAlexander default runtime config was not found. Status is unknown; a custom config folder may be in use.", "找不到 XivAlexander 預設執行設定檔，因此無法確認狀態；你可能使用了自訂設定資料夾。"),
+        ("XivAlexander runtime config could not be read: {0}", "無法讀取 XivAlexander 執行設定：{0}"),
+        ("No FFXIV client settings were found in config.runtime.json.", "config.runtime.json 中找不到 FFXIV 客戶端設定。"),
+        ("XivAlexander Modding is enabled in {0}/{1} saved client configurations.", "XivAlexander Modding 已在 {0}/{1} 個已儲存的客戶端設定中啟用。"),
+        ("This TexToolsMods folder is enabled in {0}/{1} saved client configurations.", "此 TexToolsMods 資料夾已在 {0}/{1} 個客戶端設定中啟用搜尋。"),
+        ("Found {0} active TTMP pack(s) not managed by Enhancer. They may override font files in this profile.", "發現 {0} 個非 Enhancer 管理且正在啟用的 TTMP 模組，可能會覆蓋此字體設定檔中的字體檔案。"),
+        ("An Enabled profile only removes its disable marker; it does not confirm that XivAlexander loaded the pack.", "設定檔顯示「已啟用」只代表已移除 disable 標記，並不代表 XivAlexander 已成功載入。"),
+        ("Disabling Dalamud does not disable XivAlexander. Closing its control window does not unload its DLL from a running game; fully exit FFXIV after changing settings.", "停用 Dalamud 不會停用 XivAlexander。關閉 XivAlexander 控制視窗也不會卸載遊戲中已載入的 DLL；調整設定後必須完全結束 FFXIV 再重新啟動。"),
+        ("XivAlexander font runtime status refreshed.", "已重新檢查 XivAlexander 字體執行狀態。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>

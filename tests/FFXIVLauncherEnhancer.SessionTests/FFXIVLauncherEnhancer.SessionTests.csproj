@@ -16,5 +16,7 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs" Link="Services/GameSessionTracker.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/StandaloneFontModService.cs" Link="Services/StandaloneFontModService.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/FontGeneratorInstallerService.cs" Link="Services/FontGeneratorInstallerService.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivAlexanderFontRuntimeInspector.cs" Link="Services/XivAlexanderFontRuntimeInspector.cs" />
   </ItemGroup>
 </Project>
