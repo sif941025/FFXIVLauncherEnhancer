@@ -14,20 +14,21 @@ public partial class FontManagerWindow : Window
 {
     private readonly string _language;
     private readonly SqPackFontPackageService _packageService = new();
-    private readonly SqPackFontApplyService _applyService = new();
+    private readonly TexToolsFontModService _texToolsService;
     private readonly FontGeneratorInstallerService _fontGeneratorInstaller = new();
     private readonly ObservableCollection<SqPackFontProfile> _profiles = [];
     private readonly ObservableCollection<OptionSelection> _options = [];
 
     private SqPackFontApplyPlan? _currentPlan;
+    private TexToolsFontInstallState _installState = new(false, false, null, null);
     private bool _isBusy;
-    private bool _hasRestorableBackup;
 
     public FontManagerWindow(string? language = null)
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
         _language = LocalizationService.Normalize(language);
+        _texToolsService = new TexToolsFontModService(_packageService);
 
         ProfilesListBox.ItemsSource = _profiles;
         FontOptionsItemsControl.ItemsSource = _options;
@@ -46,7 +47,7 @@ public partial class FontManagerWindow : Window
 
             RefreshProfiles();
             RefreshFontGeneratorStatus();
-            RefreshRestoreButtonState();
+            RefreshSelectedProfileState();
             UpdateActionButtons();
         };
     }
@@ -78,6 +79,7 @@ public partial class FontManagerWindow : Window
     private void ClearSelectedPackage()
     {
         _currentPlan = null;
+        _installState = new TexToolsFontInstallState(false, false, null, null);
         SelectedPackageNameTextBlock.Text = LocalizationService.Translate("Select a font package", _language);
         SelectedPackageSummaryTextBlock.Text = LocalizationService.Translate(
             "Import a TTMP2 package to inspect its font resources.", _language);
@@ -128,7 +130,8 @@ public partial class FontManagerWindow : Window
 
                     _currentPlan = null;
                     PlannedResourcesDataGrid.ItemsSource = null;
-                    PlanSummaryTextBlock.Text = LocalizationService.Translate("No plan preview yet", _language);
+                    PlanSummaryTextBlock.Text = LocalizationService.Translate(
+                        "No plan preview yet", _language);
                     UpdateActionButtons();
                 };
                 _options.Add(selection);
@@ -145,6 +148,7 @@ public partial class FontManagerWindow : Window
                 "Unable to inspect font package: {0}", _language, ex.Message);
         }
 
+        RefreshSelectedProfileState();
         UpdateActionButtons();
     }
 
@@ -233,18 +237,17 @@ public partial class FontManagerWindow : Window
                 plan.SelectedOptionKeys.Count);
 
             StatusTextBlock.Text = LocalizationService.Translate(
-                "SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.",
+                "Preview validated. TexTools will handle the game-file transaction when you install this profile.",
                 _language);
         }
         catch (Exception ex)
         {
             _currentPlan = null;
             PlannedResourcesDataGrid.ItemsSource = null;
-            PlanSummaryTextBlock.Text = LocalizationService.Translate(
-                "Plan preview failed.", _language);
+            PlanSummaryTextBlock.Text = LocalizationService.Translate("Plan preview failed.", _language);
             StatusTextBlock.Text = ex.Message;
             MessageBox.Show(this, ex.Message,
-                LocalizationService.Translate("Unable to Preview SqPack Plan", _language),
+                LocalizationService.Translate("Unable to Preview Font Package", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
@@ -264,11 +267,7 @@ public partial class FontManagerWindow : Window
     private async void ApplyFontButton_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilesListBox.SelectedItem is not SqPackFontProfile profile)
-        {
-            StatusTextBlock.Text = LocalizationService.Translate(
-                "Select a TTMP2 font package first.", _language);
             return;
-        }
 
         if (string.IsNullOrWhiteSpace(GameFolderTextBox.Text))
         {
@@ -288,95 +287,80 @@ public partial class FontManagerWindow : Window
         {
             StatusTextBlock.Text = ex.Message;
             MessageBox.Show(this, ex.Message,
-                LocalizationService.Translate("Unable to Build SqPack Plan", _language),
+                LocalizationService.Translate("Unable to Build Font Preview", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             UpdateActionButtons();
             return;
         }
 
-        var confirmation = LocalizationService.Format(
-            "Apply {0} font resource(s) from '{1}'? FFXIV must be fully closed. Enhancer backs up DAT0, INDEX and INDEX2 with SHA-256 before writing. This first writer supports only common/font in 000000.win32.dat0. Continue?",
-            _language,
-            plan.Resources.Count,
-            plan.ProfileName);
+        var action = _installState.IsInstalled ? "enable" : "install";
         var answer = MessageBox.Show(
             this,
-            confirmation,
-            LocalizationService.Translate("Apply Font Resources", _language),
+            LocalizationService.Format(
+                "TexTools will {0} {1} font resource(s) from '{2}' using its own mod transaction system. FFXIV must be fully closed. Only common/font FDT/TEX resources are passed to the framework. Continue?",
+                _language,
+                action,
+                plan.Resources.Count,
+                plan.ProfileName),
+            LocalizationService.Translate("Install Font Mod with TexTools", _language),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
+
         if (answer != MessageBoxResult.Yes)
             return;
 
         SetBusy(true);
         try
         {
-            StatusTextBlock.Text = LocalizationService.Translate(
-                "Reading and validating TTMP2 resource blocks...", _language);
-
-            var payloads = await Task.Run(() =>
-                _packageService.ReadResourcePayloads(profile.Id, plan));
-
-            var progress = new Progress<SqPackFontWriteProgress>(value =>
+            var progress = new Progress<TexToolsFontEngineProgress>(value =>
             {
                 StatusTextBlock.Text = LocalizationService.Format(
-                    "{0:P0} · {1}: {2}",
-                    _language,
-                    value.Percent,
-                    LocalizationService.Translate(value.Stage, _language),
-                    value.Message);
+                    "{0:P0} · {1}", _language, value.Percent, value.Message);
             });
 
-            var result = await _applyService.ApplyAsync(
+            var result = await _texToolsService.InstallOrEnableAsync(
                 GameFolderTextBox.Text,
+                profile,
                 plan,
-                payloads,
                 progress);
 
-            _currentPlan = null;
-            PlanSummaryTextBlock.Text = LocalizationService.Translate(
-                "Applied. Restore Original before applying another package.", _language);
-
+            RefreshSelectedProfileState();
             StatusTextBlock.Text = LocalizationService.Format(
-                "Applied {0} font resource(s). Backup: {1}. Fully restart FFXIV to load the new fonts.",
+                result.WasAlreadyInstalled
+                    ? "Font profile '{0}' was enabled through TexTools. Restart FFXIV to load it."
+                    : "Installed {1} font resource(s) from '{0}' through TexTools. Restart FFXIV to load them.",
                 _language,
-                result.ResourceCount,
-                result.BackupDirectory);
+                profile.Name,
+                result.ResourceCount);
 
-            SafetyTextBlock.Text = LocalizationService.Format(
-                "Applied {0} font resource(s). Original DAT0, INDEX and INDEX2 are backed up at: {1}",
-                _language,
-                result.ResourceCount,
-                result.BackupDirectory);
+            SafetyTextBlock.Text = LocalizationService.Translate(
+                "The font mod is managed by TexTools' mod list and transaction engine. Disable or uninstall it here to restore the previous resource offsets.",
+                _language);
 
-            MessageBox.Show(
-                this,
-                StatusTextBlock.Text,
-                LocalizationService.Translate("SqPack Font Apply Complete", _language),
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            MessageBox.Show(this, StatusTextBlock.Text,
+                LocalizationService.Translate("TexTools Font Operation Complete", _language),
+                MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
             StatusTextBlock.Text = LocalizationService.Format(
-                "SqPack font apply failed: {0}", _language, ex.Message);
-            MessageBox.Show(
-                this,
-                ex.Message,
-                LocalizationService.Translate("SqPack Font Apply Failed", _language),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+                "TexTools font operation failed: {0}", _language, ex.Message);
+            MessageBox.Show(this, ex.Message,
+                LocalizationService.Translate("TexTools Font Operation Failed", _language),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
             SetBusy(false);
-            RefreshRestoreButtonState();
+            RefreshSelectedProfileState();
             UpdateActionButtons();
         }
     }
 
     private async void RestoreOriginalFontsButton_Click(object sender, RoutedEventArgs e)
     {
+        if (ProfilesListBox.SelectedItem is not SqPackFontProfile profile)
+            return;
         if (string.IsNullOrWhiteSpace(GameFolderTextBox.Text))
         {
             StatusTextBlock.Text = LocalizationService.Translate(
@@ -384,21 +368,12 @@ public partial class FontManagerWindow : Window
             return;
         }
 
-        RefreshRestoreButtonState();
-        if (!_hasRestorableBackup)
-        {
-            StatusTextBlock.Text = LocalizationService.Translate(
-                "No verified SqPack font backup was found for this installation.", _language);
-            UpdateActionButtons();
-            return;
-        }
-
         var answer = MessageBox.Show(
             this,
             LocalizationService.Translate(
-                "Restore Original will replace DAT0, INDEX and INDEX2 with the last SHA-256-verified backup. This removes the font changes from that transaction. Close every FFXIV client before continuing. Restore now?",
+                "TexTools will disable this font mod and return the affected resource references to their previously recorded state. Other installed mods are not intentionally removed. Continue?",
                 _language),
-            LocalizationService.Translate("Restore Original Fonts", _language),
+            LocalizationService.Translate("Disable Font Mod", _language),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
@@ -407,60 +382,42 @@ public partial class FontManagerWindow : Window
         SetBusy(true);
         try
         {
-            var progress = new Progress<SqPackFontWriteProgress>(value =>
+            var progress = new Progress<TexToolsFontEngineProgress>(value =>
             {
                 StatusTextBlock.Text = LocalizationService.Format(
-                    "{0:P0} · {1}: {2}",
-                    _language,
-                    value.Percent,
-                    LocalizationService.Translate(value.Stage, _language),
-                    value.Message);
+                    "{0:P0} · {1}", _language, value.Percent, value.Message);
             });
 
-            var result = await _applyService.RestoreLatestAsync(
+            await _texToolsService.SetEnabledAsync(
                 GameFolderTextBox.Text,
+                profile,
+                enabled: false,
                 progress);
 
-            StatusTextBlock.Text = LocalizationService.Format(
-                "Original font resources restored from backup {0}. Fully restart FFXIV.",
-                _language,
-                result.BackupDirectory);
-            SafetyTextBlock.Text = LocalizationService.Translate(
-                "Original DAT0, INDEX and INDEX2 were restored and their SHA-256 hashes verified.",
+            RefreshSelectedProfileState();
+            StatusTextBlock.Text = LocalizationService.Translate(
+                "The font mod is disabled through TexTools. Restart FFXIV to load the previous font resources.",
                 _language);
-
-            MessageBox.Show(
-                this,
-                StatusTextBlock.Text,
-                LocalizationService.Translate("Restore Original Complete", _language),
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
             StatusTextBlock.Text = LocalizationService.Format(
-                "SqPack restore failed: {0}", _language, ex.Message);
-            MessageBox.Show(
-                this,
-                ex.Message,
-                LocalizationService.Translate("SqPack Restore Failed", _language),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+                "Unable to disable the font mod: {0}", _language, ex.Message);
+            MessageBox.Show(this, ex.Message,
+                LocalizationService.Translate("Disable Font Mod Failed", _language),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
             SetBusy(false);
-            RefreshRestoreButtonState();
+            RefreshSelectedProfileState();
             UpdateActionButtons();
         }
     }
 
     private void GameFolderTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        _currentPlan = null;
-        PlannedResourcesDataGrid.ItemsSource = null;
-        PlanSummaryTextBlock.Text = LocalizationService.Translate("No plan preview yet", _language);
-        RefreshRestoreButtonState();
+        RefreshSelectedProfileState();
         UpdateActionButtons();
     }
 
@@ -479,20 +436,21 @@ public partial class FontManagerWindow : Window
             GameFolderTextBox.Text = dialog.FolderName;
     }
 
-    private void RefreshRestoreButtonState()
+    private void RefreshSelectedProfileState()
     {
-        _hasRestorableBackup = false;
-        if (string.IsNullOrWhiteSpace(GameFolderTextBox.Text))
-            return;
+        _installState = ProfilesListBox.SelectedItem is SqPackFontProfile profile
+            ? _texToolsService.GetInstallState(profile)
+            : new TexToolsFontInstallState(false, false, null, null);
 
-        try
+        if (ProfilesListBox.SelectedItem is SqPackFontProfile selected)
         {
-            _hasRestorableBackup =
-                _applyService.GetLatestBackupDirectory(GameFolderTextBox.Text) is not null;
-        }
-        catch
-        {
-            _hasRestorableBackup = false;
+            var baseText = $"{selected.SourceFileName} · TTMP {selected.TtmpVersion} · {selected.FontResourceCount} font files";
+            var stateText = !_installState.IsInstalled
+                ? LocalizationService.Translate("Not installed in TexTools", _language)
+                : LocalizationService.Translate(
+                    _installState.IsEnabled ? "Installed · Enabled" : "Installed · Disabled",
+                    _language);
+            SelectedPackageSummaryTextBlock.Text = baseText + " · " + stateText;
         }
     }
 
@@ -506,8 +464,17 @@ public partial class FontManagerWindow : Window
         ProfilesListBox.IsEnabled = !_isBusy;
         PreviewPlanButton.IsEnabled = !_isBusy && hasProfile;
         DeleteProfileButton.IsEnabled = !_isBusy && hasProfile;
-        ApplyFontButton.IsEnabled = !_isBusy && hasProfile && hasGamePath && _currentPlan is not null;
-        RestoreOriginalFontsButton.IsEnabled = !_isBusy && hasGamePath && _hasRestorableBackup;
+        ApplyFontButton.IsEnabled = !_isBusy && hasProfile && hasGamePath && _currentPlan is not null &&
+                                    (!_installState.IsInstalled || !_installState.IsEnabled);
+        ApplyFontButton.Content = _installState.IsInstalled
+            ? LocalizationService.Translate("Enable Font Mod", _language)
+            : LocalizationService.Translate("Install Font Mod", _language);
+        RestoreOriginalFontsButton.IsEnabled = !_isBusy && hasProfile && hasGamePath &&
+                                               _installState.IsInstalled && _installState.IsEnabled;
+        RestoreOriginalFontsButton.Content = LocalizationService.Translate("Disable Font Mod", _language);
+        DeleteProfileButton.Content = _installState.IsInstalled
+            ? LocalizationService.Translate("Uninstall & Delete", _language)
+            : LocalizationService.Translate("Delete Package", _language);
         FontGeneratorButton.IsEnabled = !_isBusy;
     }
 
@@ -517,22 +484,34 @@ public partial class FontManagerWindow : Window
         UpdateActionButtons();
     }
 
-    private void DeleteProfileButton_Click(object sender, RoutedEventArgs e)
+    private async void DeleteProfileButton_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilesListBox.SelectedItem is not SqPackFontProfile profile)
             return;
 
-        var answer = MessageBox.Show(this,
-            LocalizationService.Format(
-                "Delete the stored TTMP2 font package '{0}'?", _language, profile.Name),
+        var needsUninstall = _texToolsService.GetInstallState(profile).IsInstalled;
+        var question = needsUninstall
+            ? LocalizationService.Format(
+                "Uninstall '{0}' from the selected FFXIV installation and delete its stored TTMP2 package?",
+                _language, profile.Name)
+            : LocalizationService.Format("Delete the stored TTMP2 package '{0}'?", _language, profile.Name);
+        var answer = MessageBox.Show(this, question,
             LocalizationService.Translate("Delete Font Package", _language),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
+            MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
+        SetBusy(true);
         try
         {
+            if (needsUninstall)
+            {
+                if (string.IsNullOrWhiteSpace(GameFolderTextBox.Text))
+                    throw new InvalidOperationException("Select the FFXIV installation where this font was installed.");
+
+                await _texToolsService.UninstallAsync(GameFolderTextBox.Text, profile);
+            }
+
             _packageService.DeleteProfile(profile.Id);
             RefreshProfiles();
             StatusTextBlock.Text = LocalizationService.Format(
@@ -541,6 +520,14 @@ public partial class FontManagerWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = ex.Message;
+            MessageBox.Show(this, ex.Message,
+                LocalizationService.Translate("Unable to Delete Font Package", _language),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+            UpdateActionButtons();
         }
     }
 
