@@ -395,7 +395,7 @@ jobs:
           }
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
           if (-not $project.Contains("xivModdingFramework.csproj")) { throw "The TexTools xivModdingFramework project reference is missing." }
-          foreach ($required in @("CopyTexToolsResourcesToBuildOutput", "CopyTexToolsResourcesToPublishOutput", "Resources\\SQL", "Resources\\DB", "item_sets.db")) {
+          foreach ($required in @("CopyTexToolsResourcesToBuildOutput", "CopyTexToolsResourcesToPublishOutput", "Resources\SQL", "Resources\DB", "item_sets.db")) {
             if (-not $project.Contains($required)) { throw "TexTools runtime resource deployment is missing: $required" }
           }
           $gitmodules = Get-Content ".gitmodules" -Raw
