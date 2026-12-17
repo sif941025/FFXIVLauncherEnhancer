@@ -996,8 +996,21 @@ public sealed class TexToolsFontModService
 
         foreach (var profile in _packageService.GetProfiles())
         {
-            var state = ReadInstallState(profile);
+            FontInstallMetadata? state;
+            try
+            {
+                state = ReadInstallState(profile);
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
+            {
+                // A damaged or inaccessible profile record is not safe to treat
+                // as an Enhancer-owned install, so leave it untouched.
+                continue;
+            }
+
             if (state is null ||
+                string.IsNullOrWhiteSpace(state.GameSqPackDirectory) ||
                 !string.Equals(state.ProfileId, profile.Id, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(
                     state.ModPackName,
@@ -1007,12 +1020,19 @@ public sealed class TexToolsFontModService
                 continue;
             }
 
-            if (string.Equals(
-                    NormalizeDirectoryPath(state.GameSqPackDirectory),
-                    targetDirectory,
-                    StringComparison.OrdinalIgnoreCase))
+            try
             {
-                installations.Add((profile, state));
+                if (string.Equals(
+                        NormalizeDirectoryPath(state.GameSqPackDirectory),
+                        targetDirectory,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    installations.Add((profile, state));
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+            {
+                // Invalid stored paths never authorize a game-file operation.
             }
         }
 
