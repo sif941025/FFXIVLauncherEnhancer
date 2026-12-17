@@ -70,6 +70,9 @@ failures += sqPackFontPackageFailures;
 var fontTextureCompatibilityFailures = FontTextureCompatibilityValidatorTests.Run();
 failures += fontTextureCompatibilityFailures;
 
+var sqliteSingleFileCompatibilityFailures = SQLiteSingleFileCompatibilityTests.Run();
+failures += sqliteSingleFileCompatibilityFailures;
+
 var injectionDiagnosticsFailures = DalamudInjectionDiagnosticsTests.Run();
 failures += injectionDiagnosticsFailures;
 

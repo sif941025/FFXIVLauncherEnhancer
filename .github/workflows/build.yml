@@ -432,6 +432,20 @@ jobs:
           if (-not $appStartup.Contains("Directory.SetCurrentDirectory(AppContext.BaseDirectory)")) {
             throw "The single-file app must set its working directory so xivModdingFramework can find Resources/SQL."
           }
+          if (-not $appStartup.Contains("SQLiteSingleFileCompatibility.Configure()")) {
+            throw "The SQLite single-file configure directory must be set before application startup can construct a database connection."
+          }
+          $sqliteCompatibility = Get-Content "src/FFXIVLauncherEnhancer/Services/SQLiteSingleFileCompatibility.cs" -Raw
+          foreach ($required in @("SQLite_ConfigureDirectory", "SQLite_NoConfigure", "Environment.SetEnvironmentVariable", "AppContext.BaseDirectory", "EnvironmentVariableTarget.Process")) {
+            if (-not $sqliteCompatibility.Contains($required)) { throw "SQLite single-file compatibility setup is missing: $required" }
+          }
+          if (-not (Test-Path "tests/FFXIVLauncherEnhancer.SessionTests/SQLiteSingleFileCompatibilityTests.cs")) {
+            throw "SQLite single-file compatibility regression tests are missing."
+          }
+          $sessionTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $sessionTests.Contains("SQLiteSingleFileCompatibilityTests.Run()")) {
+            throw "SQLite single-file compatibility regression tests are not executed."
+          }
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
           if (-not $project.Contains("xivModdingFramework.csproj")) { throw "The TexTools xivModdingFramework project reference is missing." }
           foreach ($required in @("CopyTexToolsResourcesToBuildOutput", "CopyTexToolsResourcesToPublishOutput", "Resources\SQL", "Resources\DB")) {

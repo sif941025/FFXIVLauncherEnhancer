@@ -949,6 +949,10 @@ public sealed class TexToolsFontModService
 
     private static void EnsureFrameworkTemporaryDirectory()
     {
+        // Repeat here as a defensive guard for direct Font Manager service use.
+        // App.OnStartup normally sets this before any SQLite access.
+        SQLiteSingleFileCompatibility.Configure();
+
         var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var tempBase = string.IsNullOrWhiteSpace(localApplicationData)
             ? Path.GetTempPath()
