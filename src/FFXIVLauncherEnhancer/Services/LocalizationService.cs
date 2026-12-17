@@ -1032,7 +1032,30 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "貼上 QR Code 圖片（Ctrl+V）"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "提示：複製 QR Code 圖片後，在此視窗任意位置按 Ctrl+V 即可貼上。"),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "剪貼簿中沒有 QR 圖片，請先複製 QR Code 圖片。"),
-        ("Unable to paste QR image: {0}", "無法貼上 QR 圖片：{0}")
+        ("Unable to paste QR image: {0}", "無法貼上 QR 圖片：{0}"),
+        ("Font Resources", "字型資源"),
+        ("Font Resource Manager", "字型資源管理員"),
+        ("Inspect a TTMP2 font package before any game resources are changed.", "在修改任何遊戲資源前，先檢查 TTMP2 字型套件。"),
+        ("Inspect Package", "檢查套件"),
+        ("Package", "套件"),
+        ("Format", "格式"),
+        ("Version", "版本"),
+        ("Resources", "資源數量"),
+        ("Font Files", "字型檔案"),
+        ("Resource Files", "資源檔案"),
+        ("Package Options", "套件選項"),
+        ("Warnings and Validation", "警告與驗證"),
+        ("Choose a TTMP2 package to inspect. This window is read-only.", "選擇要檢查的 TTMP2 套件。此視窗目前僅供唯讀檢查。"),
+        ("Select a TTMP2 font package", "選取 TTMP2 字型套件"),
+        ("Select a TTMP2 package first.", "請先選取 TTMP2 套件。"),
+        ("Inspecting package...", "正在檢查套件..."),
+        ("Inspection failed: {0}", "檢查失敗：{0}"),
+        ("Error: ", "錯誤："),
+        ("No validation warnings.", "沒有驗證警告。"),
+        ("Inspection completed: {0} resources, {1} font resources. No game files were changed.", "檢查完成：共 {0} 個資源，其中 {1} 個字型資源。未修改任何遊戲檔案。"),
+        ("Inspection found {0} issue(s). No game files were changed.", "檢查發現 {0} 個問題。未修改任何遊戲檔案。"),
+        ("Valid", "有效"),
+        ("Invalid", "無效")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
