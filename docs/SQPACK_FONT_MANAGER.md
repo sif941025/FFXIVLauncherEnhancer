@@ -58,3 +58,12 @@ TTMP2 1.3s Type 2 FDT and Type 4 TEX structures have been checked against the pa
 The most complete existing TTMP2 + transactional SqPack implementation found is TexTools xivModdingFramework 3.1.1.7. It is GPL-3.0 and targets netstandard2.0, but has a substantial dependency tree and directly writes live DAT/index files through its transaction system. It is not linked into this currently unlicensed repository; doing so would introduce GPL-3.0 licensing obligations for the distributed application. No third-party GPL implementation has been copied into this project.
 
 See RESOURCE_LOADER_PLAN.md for the remaining compatibility gate.
+
+
+## Windows administrator privileges
+
+The Windows application manifest requests `requireAdministrator`. Windows therefore displays a UAC consent/credential prompt every time Enhancer is launched. This is intentional because applying or restoring SqPack files under protected installation folders such as `Program Files (x86)` requires elevated access.
+
+The installer remains per-user (`PrivilegesRequired=lowest`); elevation is requested when the installed application starts, not while installing it.
+
+Processes started by an elevated Enhancer may inherit its elevated token. In particular, launching XIVLauncher from the Enhancer can launch XIVLauncher elevated as well. Users who need XIVLauncher to remain unelevated should start it separately from Windows Explorer.
