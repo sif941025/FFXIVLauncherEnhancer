@@ -62,7 +62,7 @@ jobs:
         shell: pwsh
         run: |
           $manifest = Get-Content "src/FFXIVLauncherEnhancer/app.manifest" -Raw
-          if ($manifest -notmatch '<requestedExecutionLevel\\s+level="requireAdministrator"\\s+uiAccess="false"\\s*/>') {
+          if ($manifest -notmatch '<requestedExecutionLevel\s+level="requireAdministrator"\s+uiAccess="false"\s*/>') {
             throw "The application manifest must request administrator privileges at launch."
           }
 
