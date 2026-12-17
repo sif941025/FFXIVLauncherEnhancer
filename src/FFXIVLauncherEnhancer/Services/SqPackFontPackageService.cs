@@ -25,7 +25,7 @@ public sealed class SqPackFontPackageService
     };
 
     private static readonly Regex DatFilePattern = new(
-        @"^[0-9A-Fa-f]{6}\.win32\.dat[0-7]$",
+        @"^[0-9A-Fa-f]{6}(?:\.win32\.dat0)?$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly string _profilesDirectory;
@@ -201,8 +201,18 @@ public sealed class SqPackFontPackageService
             .ToArray();
         if (invalidDatFiles.Length > 0)
             throw new InvalidDataException(
-                "The package contains unsupported or invalid Windows SqPack DAT identifiers: " +
+                "The package contains unsupported or invalid SqPack DAT identifiers: " +
                 string.Join(", ", invalidDatFiles));
+
+        var dataFileBases = resources
+            .Select(x => x.DatFile.EndsWith(".win32.dat0", StringComparison.OrdinalIgnoreCase)
+                ? x.DatFile[..6]
+                : x.DatFile)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (dataFileBases.Length != 1 || !dataFileBases[0].Equals("000000", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                "The first SqPack font writer supports only common/font resources stored in 000000.win32.dat0.");
 
         var duplicateTargets = resources
             .GroupBy(x => x.FullPath, StringComparer.OrdinalIgnoreCase)
@@ -235,6 +245,84 @@ public sealed class SqPackFontPackageService
             selected.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
             planEntries,
             inspection.Warnings);
+    }
+
+    public IReadOnlyDictionary<string, byte[]> ReadResourcePayloads(
+        string profileId,
+        SqPackFontApplyPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (!string.Equals(plan.ProfileId, profileId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The selected apply plan belongs to a different font package.");
+
+        var profileDirectory = GetOwnedProfileDirectory(profileId);
+        var metadata = ReadMetadata(profileDirectory)
+            ?? throw new InvalidDataException("The font package profile metadata is missing or invalid.");
+        var packagePath = Path.Combine(profileDirectory, PackageFileName);
+        var actualHash = ComputeSha256(packagePath);
+
+        if (!string.Equals(actualHash, metadata.Sha256, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(actualHash, plan.PackageSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("The TTMP2 package changed after the SqPack plan was created. Preview the plan again.");
+        }
+
+        var inspection = _inspector.Inspect(packagePath);
+        ValidateFontPackage(inspection);
+        var manifestResources = inspection.Resources
+            .Where(x => x.IsFontRelated && x.IsSafeCandidate)
+            .ToDictionary(x => x.FullPath, StringComparer.OrdinalIgnoreCase);
+
+        using var archive = ZipFile.OpenRead(packagePath);
+        var dataEntries = archive.Entries
+            .Where(x => string.Equals(Path.GetFileName(x.FullName), "TTMPD.mpd", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (dataEntries.Length != 1)
+            throw new InvalidDataException("The TTMP2 package must contain exactly one TTMPD.mpd data entry.");
+
+        var mpdEntry = dataEntries[0];
+        if (mpdEntry.Length <= 0 || mpdEntry.Length > 1024L * 1024 * 1024 || mpdEntry.Length > int.MaxValue)
+            throw new InvalidDataException("The TTMP2 MPD data entry exceeds the supported size.");
+
+        var mpd = new byte[(int)mpdEntry.Length];
+        using (var stream = mpdEntry.Open())
+            stream.ReadExactly(mpd);
+
+        var payloads = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var ranges = new Dictionary<(long Offset, long Size), byte[]>();
+
+        foreach (var item in plan.Resources)
+        {
+            if (!manifestResources.TryGetValue(item.FullPath, out var manifestResource) ||
+                manifestResource.ModOffset != item.ModOffset ||
+                manifestResource.ModSize != item.ModSize ||
+                !string.Equals(manifestResource.DatFile, item.DatFile, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException(
+                    $"The resource plan no longer matches the TTMP2 manifest entry '{item.FullPath}'. Preview the plan again.");
+            }
+
+            if (item.ModOffset < 0 || item.ModSize <= 0 ||
+                item.ModOffset > mpd.LongLength ||
+                item.ModSize > mpd.LongLength - item.ModOffset ||
+                item.ModSize > int.MaxValue)
+            {
+                throw new InvalidDataException($"The MPD payload range is invalid for '{item.FullPath}'.");
+            }
+
+            var range = (item.ModOffset, item.ModSize);
+            if (!ranges.TryGetValue(range, out var payload))
+            {
+                payload = mpd.AsSpan(
+                    checked((int)item.ModOffset),
+                    checked((int)item.ModSize)).ToArray();
+                ranges.Add(range, payload);
+            }
+
+            payloads.Add(item.FullPath, payload);
+        }
+
+        return payloads;
     }
 
     public void DeleteProfile(string profileId)
