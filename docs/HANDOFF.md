@@ -14,7 +14,7 @@
 - Added a read-only Font Resource Manager window to select and inspect TTMP2 packages. It shows package metadata, resource entries, wizard options, and validation warnings; it has no apply/write action.
 - Inspected the user's `Untitled.ttmp2`: `TTMPVersion=1.3s`, 86 entries (54 FDT / 32 TEX), all `IsDefault=true`; archive ranges fit the MPD entry. This validates container/manifest structure only, not binary font validity.
 - Evaluated `TexTools/xivModdingFramework` v3.1.1.7 (netstandard2.0, GPL-3.0) as the SqPack writer candidate. Do not reference it directly from the WPF app; resolve worker packaging/licensing before distribution.
-- No SqPack writes, backups, worker binary, or UI integration have been enabled yet.
+- No SqPack writes or backups are enabled yet. Worker licensing and the write/restore implementation remain pending.
 
 ## Current documented baseline
 
