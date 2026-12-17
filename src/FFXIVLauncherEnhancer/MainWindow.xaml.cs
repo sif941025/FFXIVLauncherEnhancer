@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
 using FFXIVLauncherEnhancer.Services;
 
@@ -28,6 +29,8 @@ public partial class MainWindow : Window
     private readonly LauncherWindowRetirementManager _launcherWindowRetirementManager = new();
     private readonly DalamudProfileService _dalamudProfileService = new();
     private readonly DalamudInjectionService _dalamudInjectionService = new();
+    private readonly XivLauncherGamePathReader _gamePathReader = new();
+    private bool _isFakeLaunchRunning;
     private readonly ObservableCollection<XivLauncherAccount> _accounts = [];
 
     private readonly DispatcherTimer _otpTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -907,6 +910,123 @@ public partial class MainWindow : Window
             StatusTextBlock.Text = LocalizationService.Format("Unable to open XIVLauncher: {0}", _settings.Language, ex.Message);
             MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to open XIVLauncher", _settings.Language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void FakeLaunchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isFakeLaunchRunning)
+            return;
+
+        if (DalamudProfileService.IsAnyGameRunning())
+        {
+            MessageBox.Show(this,
+                LocalizationService.Translate(
+                    "Close every FFXIV game process before starting a separate Fake Launch test session.",
+                    _settings.Language),
+                LocalizationService.Translate("Fake Launch", _settings.Language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var gameExecutablePath = File.Exists(_settings.TestGameExecutablePath)
+            ? Path.GetFullPath(_settings.TestGameExecutablePath!)
+            : _gamePathReader.ReadGameExecutablePath();
+
+        if (string.IsNullOrWhiteSpace(gameExecutablePath) || !File.Exists(gameExecutablePath))
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = LocalizationService.Translate("Select FFXIV DirectX 11 executable", _settings.Language),
+                Filter = "FFXIV DirectX 11 executable (ffxiv_dx11.exe)|ffxiv_dx11.exe|Executable files (*.exe)|*.exe",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            gameExecutablePath = Path.GetFullPath(dialog.FileName);
+        }
+
+        if (!Path.GetFileName(gameExecutablePath).Equals("ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this,
+                LocalizationService.Translate(
+                    "Select the installed FFXIV DirectX 11 executable (game\\ffxiv_dx11.exe).",
+                    _settings.Language),
+                LocalizationService.Translate("Invalid FFXIV path", _settings.Language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        _settings.TestGameExecutablePath = gameExecutablePath;
+        SaveSettings();
+
+        var pluginChoice = MessageBox.Show(this,
+            LocalizationService.Translate(
+                "This uses the official Dalamud Injector Fake Launch mode with local development arguments. It does not read or submit XIVLauncher account credentials, does not create an authenticated online session, and cannot enter online characters or servers.\n\nChoose Yes to load plugins from the shared Dalamud profile, No to load Dalamud only, or Cancel to abort.",
+                _settings.Language),
+            LocalizationService.Translate("Fake Launch (Test)", _settings.Language),
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+
+        if (pluginChoice == MessageBoxResult.Cancel)
+            return;
+
+        var loadPlugins = pluginChoice == MessageBoxResult.Yes;
+        _isFakeLaunchRunning = true;
+        FakeLaunchButton.IsEnabled = false;
+
+        try
+        {
+            StatusTextBlock.Text = LocalizationService.Translate(
+                "Preparing the official Dalamud Fake Launch test session...",
+                _settings.Language);
+
+            var sharedProfilePaths = _dalamudProfileService.ResolvePaths(profileId: null);
+            _dalamudProfileService.EnsureProfileDirectories(sharedProfilePaths);
+
+            var progress = new Progress<string>(message =>
+                StatusTextBlock.Text = LocalizationService.Translate(message, _settings.Language));
+
+            var result = await _dalamudInjectionService.LaunchFakeTestSessionAsync(
+                gameExecutablePath,
+                sharedProfilePaths,
+                loadPlugins,
+                progress);
+
+            StatusTextBlock.Text = result.GameProcessId.HasValue
+                ? LocalizationService.Format(
+                    "Fake Launch started (FFXIV PID {0}). No online account was signed in. Log folder: {1}",
+                    _settings.Language,
+                    result.GameProcessId.Value,
+                    result.LogDirectory)
+                : LocalizationService.Format(
+                    "The Fake Launch injector completed. Check the game window. Log folder: {0}",
+                    _settings.Language,
+                    result.LogDirectory);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Fake Launch failed: {0}", _settings.Language, ex.Message);
+            MessageBox.Show(this,
+                LocalizationService.Format(
+                    "Unable to start the Fake Launch test session.\n\n{0}",
+                    _settings.Language,
+                    ex.Message),
+                LocalizationService.Translate("Fake Launch failed", _settings.Language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _isFakeLaunchRunning = false;
+            FakeLaunchButton.IsEnabled = true;
         }
     }
 

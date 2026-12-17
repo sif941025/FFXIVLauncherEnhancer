@@ -20,5 +20,7 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivAlexanderFontRuntimeInspector.cs" Link="Services/XivAlexanderFontRuntimeInspector.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivAlexanderClientConfigStore.cs" Link="Services/XivAlexanderClientConfigStore.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivAlexanderFontResetService.cs" Link="Services/XivAlexanderFontResetService.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudFakeLaunchCommand.cs" Link="Services/DalamudFakeLaunchCommand.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivLauncherGamePathReader.cs" Link="Services/XivLauncherGamePathReader.cs" />
   </ItemGroup>
 </Project>

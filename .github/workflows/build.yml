@@ -358,6 +358,49 @@ jobs:
             throw "Beta development application version is not 1.1.0."
           }
 
+      - name: Verify complete TTMP inventory and official Fake Launch test mode
+        shell: pwsh
+        run: |
+          $fontXaml = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml" -Raw
+          foreach ($required in @('x:Name="FontProfilesScrollViewer"', 'VerticalScrollBarVisibility="Visible"', 'CanContentScroll="False"', 'x:Name="FontProfilesItemsControl"')) {
+            if (-not $fontXaml.Contains($required)) { throw "Font pack list scrolling is missing: $required" }
+          }
+          $fontCode = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml.cs" -Raw
+          foreach ($required in @("FontProfilesScrollViewer.AddHandler(", "handledEventsToo: true", "ScrollToVerticalOffset(", "GetAllModPacks()", "IsManagedByEnhancer")) {
+            if (-not $fontCode.Contains($required)) { throw "Font pack inventory/scroll behavior is missing: $required" }
+          }
+          $fontService = Get-Content "src/FFXIVLauncherEnhancer/Services/StandaloneFontModService.cs" -Raw
+          foreach ($required in @("GetAllModPacks()", "ReadModPackName(", "IsManagedByEnhancer: false")) {
+            if (-not $fontService.Contains($required)) { throw "External TTMP inventory support is missing: $required" }
+          }
+
+          $fakeLaunch = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionService.cs" -Raw
+          if (-not $fakeLaunch.Contains("LaunchFakeTestSessionAsync(")) { throw "Official Dalamud Fake Launch service is missing." }
+          $command = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudFakeLaunchCommand.cs" -Raw
+          foreach ($required in @('"launch"', '"-f"', '"-m"', '"inject"', '"--no-plugin"')) {
+            if (-not $command.Contains($required)) { throw "Official Fake Launch command contract is missing: $required" }
+          }
+          $pathReader = Get-Content "src/FFXIVLauncherEnhancer/Services/XivLauncherGamePathReader.cs" -Raw
+          foreach ($required in @("launcherConfigV3.json", '"GamePath"', "ffxiv_dx11.exe")) {
+            if (-not $pathReader.Contains($required)) { throw "Read-only XIVLauncher game path detection is missing: $required" }
+          }
+
+          $mainXaml = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
+          if (-not $mainXaml.Contains('x:Name="FakeLaunchButton"')) { throw "Main window Fake Launch test button is missing." }
+          $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          foreach ($required in @("FakeLaunchButton_Click", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session")) {
+            if (-not $mainCode.Contains($required)) { throw "Fake Launch guard or UI flow is missing: $required" }
+          }
+
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          foreach ($required in @("RunFakeLaunchCommandTests()", "RunXivLauncherGamePathReaderTests()", "Fake Launch does not include account, password, OTP, or session-token arguments")) {
+            if (-not $tests.Contains($required)) { throw "Fake Launch safety tests are missing: $required" }
+          }
+          $testProject = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/FFXIVLauncherEnhancer.SessionTests.csproj" -Raw
+          foreach ($required in @("DalamudFakeLaunchCommand.cs", "XivLauncherGamePathReader.cs")) {
+            if (-not $testProject.Contains($required)) { throw "Fake Launch test source is not linked: $required" }
+          }
+
       - name: Publish Windows x64
         shell: pwsh
         run: |

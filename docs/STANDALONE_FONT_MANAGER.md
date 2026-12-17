@@ -9,7 +9,7 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 ## Recommended architecture
 
 1. **Font authoring:** use the standalone `Soreepeong/FFXIV-FontChanger` Windows font generator. Its documented export format is a TexTools `.ttmp2` mod pack. It can create font replacements and add glyph coverage for scripts not present in a regional client.
-2. **Pack management:** Enhancer imports `.ttmp` / `.ttmp2` archives or a standalone `TTMPL.mpl` with its companion `TTMPD.mpd` into an Enhancer-owned directory under XivAlexander's user-level `TexToolsMods` folder. It can enable, disable, list, and remove only the profiles it owns.
+2. **Pack management:** Enhancer imports `.ttmp` / `.ttmp2` archives or a standalone `TTMPL.mpl` with its companion `TTMPD.mpd` into an Enhancer-owned directory under XivAlexander's user-level `TexToolsMods` folder. It lists all recognized packs in that directory, while only enabling, disabling, and deleting profiles it owns.
 3. **Runtime overlay:** XivAlexander remains an optional external runtime dependency. Its TTMP overlay presents replacement resources to the game process without editing the original game data files. The manager must not silently install its native DLL or turn on global auto-loading.
 4. **Dalamud:** no Dalamud API or plugin is used by this feature. The `FontChanger.DalamudPlugin` project is explicitly not the runtime path for this requirement.
 
@@ -26,7 +26,8 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 - Added `StandaloneFontModService`.
 - Supports importing `.ttmp2` files exported by the official font generator into Enhancer-owned XivAlexander mod folders.
 - Newly imported profiles are disabled by default.
-- Supports listing, enabling, disabling, and deleting profiles.
+- Supports listing, enabling, disabling, and deleting Enhancer-owned profiles.
+- Lists other valid TTMP folders already present in XivAlexander's `TexToolsMods` directory as read-only external packs; their `disable` marker is reflected in the status.
 - Uses a staging directory and validates archive paths, symbolic links, entry count, expanded size, and the required TTMP manifest/data pair.
 - Copies only `TTMPL.mpl`, `TTMPD.mpd`, and optional `choices.json` into the managed folder.
 - Does not edit FFXIV game data, inject a DLL, launch XivAlexander, or manipulate game processes.
@@ -40,7 +41,8 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 - The default XivAlexander 1.14.9.3 TTMP folder is `%APPDATA%\\XivAlexander\\TexToolsMods`; the version's own `VirtualSqPacks` code always includes `ResolveConfigStorageDirectoryPath()\\TexToolsMods` and then appends any `AdditionalTexToolsModPackSearchDirectories`. The UI checks these paths before enabling a profile.
 - When FFXIV is running, the Font Manager inspects its loaded modules for `XivAlexander64.dll` / `XivAlexander32.dll` or a proxy DLL whose version metadata identifies XivAlexander. If Windows denies module inspection, the state is reported as unknown rather than "not injected".
 - XivAlexander's native `FontReplacement` feature is independent of its TTMP `Modding` feature. It can continue applying an older font configuration even when all Enhancer-managed TTMP profiles are disabled. Turn it off in XivAlexander's Font Replacement settings when testing TTMP font packs.
-- The manager's "Enabled" label only reflects the presence or absence of the TTMP `disable` marker. The separate process-level injection check confirms whether XivAlexander is loaded in a running FFXIV process, but the pack itself is only scanned on game startup.
+- The manager's "Enabled" label only reflects the presence or absence of the TTMP `disable` marker. For external packs, the entry is read-only and the marker is only observed. The separate process-level injection check confirms whether XivAlexander is loaded in a running FFXIV process, but the pack itself is only scanned on game startup.
+- Fake Launch is a local development/test session only. It uses the official Injector's fake arguments and does not read or submit account credentials, create an authenticated online session, or grant access to online characters or servers. It is not a login bypass.
 - **Restore Original Fonts** disables every Enhancer-managed font profile and sets `FontReplacement.Enabled=false` in each saved game section that currently enables XivAlexander's native font replacement. It creates a timestamped backup of `config.runtime.json` before changing it.
 - The reset action does not disable or modify third-party TTMP packs, other XivAlexander features, or FFXIV game data. Other active font packs can still override fonts and must be reviewed separately.
 - Fonts must contain the glyphs required by the target language. Selecting a font without Chinese glyph coverage cannot make missing Chinese characters appear.
@@ -51,8 +53,10 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 - Added a **Fonts** button on the main window and a separate Font Manager window; it does not reuse the Dalamud profile selector.
 - Shows the XivAlexander user-level `TexToolsMods` directory and can open it in Explorer.
 - Imports `.ttmp`, `.ttmp2`, or standalone `TTMPL.mpl` plus its sibling `TTMPD.mpd`, assigns an optional display name, and adds it as a disabled profile. Files and folders can also be dragged onto the window; multiple supported files are imported independently with per-file errors shown.
-- Lists Enhancer-owned profiles with a visible vertical scrollbar and supports enable, disable, and delete.
+- Lists every valid TTMP pack in the configured XivAlexander `TexToolsMods` directory, including packs installed by other tools. External packs are read-only; Enhancer-owned profiles support enable, disable, and delete.
+- Uses a dedicated outer ScrollViewer with explicit mouse-wheel routing so the list scrolls reliably even when the pointer is over action buttons.
 - Uses readable custom button styles for default, accent, danger, hover, pressed, and disabled states.
+- Adds **Fake Launch (Test)** to the main window. It invokes the official Dalamud Injector `launch -f` development mode using the configured XIVLauncher game path (or lets the user select `ffxiv_dx11.exe`). It offers a choice to load the shared plugins or Dalamud only.
 - Shows a compact XivAlexander runtime summary with expandable details; enlarges the font profile list and improves text legibility.
 - Adds **Restore Original Fonts**, with a confirmation prompt, pre-change config backup, and explicit reporting of third-party packs left untouched.
 - Downloads the official standalone FontChanger v0.0.0.13 generator on demand, verifies the exact upstream SHA-256, recognizes the release's `XivRes.FontGenerator64.exe` package name, checks that the executable is AMD64, extracts it into the Enhancer tools folder, and opens it.
@@ -69,3 +73,10 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 ## Release target
 
 Treat this as a new feature milestone, tentatively `v1.2.0`. Do not change the Stable version metadata or publish a release until CI, compatibility checks, Beta testing, and Windows manual validation are complete.
+
+## Dalamud Fake Launch test mode
+
+- The main-window **Fake Launch (Test)** action reads `GamePath` from `%APPDATA%\\XIVLauncher\\launcherConfigV3.json`. If no valid game executable is found, the user can select `game\\ffxiv_dx11.exe`; that path is stored in Enhancer settings for later tests.
+- The service starts the installed official `Dalamud.Injector.exe` with the upstream `launch -f -g <ffxiv_dx11.exe> -m inject` command. It provides the shared Dalamud configuration, plugin, asset, runtime, temp, and log paths.
+- At launch, the user chooses whether to load the shared installed plugins or start with Dalamud only (`--no-plugin`). All existing FFXIV game processes must be closed first.
+- The official Fake Launch command supplies local development arguments. It does not read or submit XIVLauncher credentials, OTP secrets, or account session tokens, and it cannot create a valid online login or enter online characters/servers.
