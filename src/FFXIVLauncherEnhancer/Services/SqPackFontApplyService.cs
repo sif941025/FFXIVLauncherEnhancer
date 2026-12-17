@@ -447,7 +447,7 @@ public sealed class SqPackFontApplyService
             CreateManifestFile(DataFileName, targets.Data, backupDirectory),
             CreateManifestFile(Index1FileName, targets.Index1, backupDirectory),
             CreateManifestFile(Index2FileName, targets.Index2, backupDirectory)
-        };
+        }.ToList();
 
         return new SqPackFontTransactionManifest
         {
