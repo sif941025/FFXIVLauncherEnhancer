@@ -15,7 +15,9 @@ public partial class FontManagerWindow : Window
     private readonly StandaloneFontModService _fontModService = new();
     private readonly FontGeneratorInstallerService _fontGeneratorInstaller = new();
     private readonly XivAlexanderFontRuntimeInspector _runtimeInspector = new();
+    private readonly XivAlexanderFontResetService _fontResetService;
     private readonly ObservableCollection<FontProfileRow> _profiles = [];
+    private bool _runtimeDetailsExpanded;
 
     public FontManagerWindow(string? language = null)
     {
@@ -23,6 +25,7 @@ public partial class FontManagerWindow : Window
         WindowIconHelper.TryApply(this);
 
         _language = LocalizationService.Normalize(language);
+        _fontResetService = new XivAlexanderFontResetService(_fontModService);
         FontProfilesListBox.ItemsSource = _profiles;
 
         Loaded += (_, _) =>
@@ -66,15 +69,22 @@ public partial class FontManagerWindow : Window
     {
         var diagnostics = _runtimeInspector.Inspect(_fontModService.TexToolsModsDirectory);
         var lines = new List<string>();
+        var profileCount = _fontModService.GetProfiles().Count;
 
         if (!diagnostics.ConfigFound)
         {
+            RuntimeSummaryTextBlock.Text = LocalizationService.Translate(
+                "Runtime status unavailable. Default XivAlexander config was not found.",
+                _language);
             lines.Add(LocalizationService.Translate(
-                "XivAlexander default runtime config was not found. Status is unknown; a custom config folder may be in use.",
+                "A custom config directory may be in use. This reset button will only change Enhancer-managed profiles unless the default config is present.",
                 _language));
         }
         else if (!diagnostics.ConfigReadable)
         {
+            RuntimeSummaryTextBlock.Text = LocalizationService.Translate(
+                "XivAlexander config could not be read. Check the details before resetting fonts.",
+                _language);
             lines.Add(LocalizationService.Format(
                 "XivAlexander runtime config could not be read: {0}",
                 _language,
@@ -82,12 +92,24 @@ public partial class FontManagerWindow : Window
         }
         else if (diagnostics.ClientConfigurations.Count == 0)
         {
+            RuntimeSummaryTextBlock.Text = LocalizationService.Translate(
+                "No FFXIV client settings were found in the XivAlexander config.",
+                _language);
             lines.Add(LocalizationService.Translate(
                 "No FFXIV client settings were found in config.runtime.json.",
                 _language));
         }
         else
         {
+            RuntimeSummaryTextBlock.Text = LocalizationService.Format(
+                "Modding {0}/{3}  ·  TTMP paths {1}/{3}  ·  Native fonts {2}/{3}  ·  Enhancer profiles {4}",
+                _language,
+                diagnostics.ModdingEnabledClientCount,
+                diagnostics.TexToolsSearchPathEnabledClientCount,
+                diagnostics.FontReplacementEnabledClientCount,
+                diagnostics.ClientConfigurations.Count,
+                profileCount);
+
             lines.Add(LocalizationService.Format(
                 "XivAlexander Modding is enabled in {0}/{1} saved client configurations.",
                 _language,
@@ -103,31 +125,27 @@ public partial class FontManagerWindow : Window
                 _language,
                 diagnostics.FontReplacementEnabledClientCount,
                 diagnostics.ClientConfigurations.Count));
-
-            if (diagnostics.FontReplacementEnabledClientCount > 0)
-            {
-                lines.Add(LocalizationService.Translate(
-                    "Native Font Replacement is separate from TTMP profiles and can keep an older font replacement active.",
-                    _language));
-            }
         }
 
         if (diagnostics.ActiveExternalModPacks.Count > 0)
         {
             lines.Add(LocalizationService.Format(
-                "Found {0} active TTMP pack(s) not managed by Enhancer. They may override font files in this profile.",
+                "Found {0} active TTMP pack(s) outside Enhancer. These are left untouched by Restore Original Fonts and may still change fonts.",
                 _language,
                 diagnostics.ActiveExternalModPacks.Count));
         }
 
         lines.Add(LocalizationService.Translate(
-            "An Enabled profile only removes its disable marker; it does not confirm that XivAlexander loaded the pack.",
+            "Restore Original Fonts disables Enhancer-managed profiles and XivAlexander native Font Replacement only. Other TTMP packs and game files are not changed.",
             _language));
         lines.Add(LocalizationService.Translate(
-            "Disabling Dalamud does not disable XivAlexander. Closing its control window does not unload its DLL from a running game; fully exit FFXIV after changing settings.",
+            "Disabling Dalamud does not unload XivAlexander. Fully exit FFXIV after changing settings, then relaunch the game.",
             _language));
 
         RuntimeStatusTextBlock.Text = string.Join(Environment.NewLine, lines);
+        RuntimeStatusTextBlock.Visibility = _runtimeDetailsExpanded ? Visibility.Visible : Visibility.Collapsed;
+        RuntimeDetailsButton.Content = LocalizationService.Translate(
+            _runtimeDetailsExpanded ? "Hide details" : "Show details", _language);
     }
 
     private void RefreshFontGeneratorStatus()
@@ -304,6 +322,76 @@ public partial class FontManagerWindow : Window
     {
         RefreshRuntimeStatus();
         StatusTextBlock.Text = LocalizationService.Translate("XivAlexander font runtime status refreshed.", _language);
+    }
+
+    private void RuntimeDetailsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _runtimeDetailsExpanded = !_runtimeDetailsExpanded;
+        RefreshRuntimeStatus();
+    }
+
+    private void RestoreOriginalFontsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (IsGameRunning())
+        {
+            ShowGameRunningWarning();
+            return;
+        }
+
+        var confirmation = LocalizationService.Translate(
+            "This will disable every font profile imported by Enhancer and turn off XivAlexander native Font Replacement. A backup of config.runtime.json will be created before it is changed. Third-party TTMP packs and original game files will not be modified; other active font mods may still affect the result. Continue?",
+            _language);
+        var answer = MessageBox.Show(this, confirmation,
+            LocalizationService.Translate("Restore Original Fonts", _language),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        RestoreOriginalFontsButton.IsEnabled = false;
+        try
+        {
+            var result = _fontResetService.RestoreOriginalFonts();
+            RefreshProfiles();
+            RefreshRuntimeStatus();
+
+            var message = LocalizationService.Format(
+                "Original font reset complete. Disabled {0} Enhancer profile(s) and {1} native Font Replacement setting(s).",
+                _language,
+                result.DisabledEnhancerProfileCount,
+                result.DisabledNativeFontReplacementCount);
+
+            if (!string.IsNullOrWhiteSpace(result.BackupPath))
+            {
+                message += Environment.NewLine + LocalizationService.Format(
+                    "XivAlexander config backup: {0}", _language, result.BackupPath);
+            }
+
+            var remainingExternalPacks = _runtimeInspector
+                .Inspect(_fontModService.TexToolsModsDirectory)
+                .ActiveExternalModPacks.Count;
+            if (remainingExternalPacks > 0)
+            {
+                message += Environment.NewLine + LocalizationService.Format(
+                    "{0} active third-party TTMP pack(s) were left unchanged and may still replace fonts.",
+                    _language,
+                    remainingExternalPacks);
+            }
+
+            StatusTextBlock.Text = message;
+            MessageBox.Show(this, message,
+                LocalizationService.Translate("Restore Original Fonts", _language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            ShowOperationError("Unable to restore original fonts", ex);
+        }
+        finally
+        {
+            RestoreOriginalFontsButton.IsEnabled = true;
+        }
     }
 
     private void OpenModFolderButton_Click(object sender, RoutedEventArgs e)

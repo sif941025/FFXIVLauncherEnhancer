@@ -39,6 +39,8 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 - The Font Manager now inspects the default `%APPDATA%\\XivAlexander\\config.runtime.json` file, reports per-client `Modding.Enabled`, TTMP search-path, and the separate `FontReplacement.Enabled` switch, and warns about active TTMP packs outside Enhancer that may conflict with font files. A custom XivAlexander configuration directory is not automatically discovered.
 - XivAlexander's native `FontReplacement` feature is independent of its TTMP `Modding` feature. It can continue applying an older font configuration even when all Enhancer-managed TTMP profiles are disabled. Turn it off in XivAlexander's Font Replacement settings when testing TTMP font packs.
 - The manager's "Enabled" label only reflects the presence or absence of the TTMP `disable` marker. It cannot prove that XivAlexander injected its DLL or loaded that pack into a particular client.
+- **Restore Original Fonts** disables every Enhancer-managed font profile and sets `FontReplacement.Enabled=false` in each saved game section that currently enables XivAlexander's native font replacement. It creates a timestamped backup of `config.runtime.json` before changing it.
+- The reset action does not disable or modify third-party TTMP packs, other XivAlexander features, or FFXIV game data. Other active font packs can still override fonts and must be reviewed separately.
 - Fonts must contain the glyphs required by the target language. Selecting a font without Chinese glyph coverage cannot make missing Chinese characters appear.
 - Some in-game text uses fonts outside the standard AXIS / Jupiter / Meidinger / TrumpGothic families. The font generator documents these unaffected areas.
 
@@ -48,6 +50,8 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 - Shows the XivAlexander user-level `TexToolsMods` directory and can open it in Explorer.
 - Imports the official FontChanger-generated `.ttmp2` package, assigns an optional display name, and adds it as a disabled profile.
 - Lists Enhancer-owned profiles and supports enable, disable, and delete.
+- Shows a compact XivAlexander runtime summary with expandable details; enlarges the font profile list and improves text legibility.
+- Adds **Restore Original Fonts**, with a confirmation prompt, pre-change config backup, and explicit reporting of third-party packs left untouched.
 - Downloads the official standalone FontChanger v0.0.0.13 generator on demand, verifies the exact upstream SHA-256, recognizes the release's `XivRes.FontGenerator64.exe` package name, checks that the executable is AMD64, extracts it into the Enhancer tools folder, and opens it.
 - Does not yet detect every possible XivAlexander portable/custom installation or allow changing the TexToolsMods directory. Users must confirm their XivAlexander installation and Modding setting themselves.
 - Does not automatically close, restart, or hot-reload a game. Importing a new pack leaves it disabled; enabling, disabling, or deleting profiles is blocked while any detected FFXIV game process is running.
