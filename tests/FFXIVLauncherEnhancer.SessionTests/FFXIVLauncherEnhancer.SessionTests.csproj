@@ -21,5 +21,7 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/Ttmp2InspectionResult.cs" Link="Models/Ttmp2InspectionResult.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/Ttmp2Inspector.cs" Link="Services/Ttmp2Inspector.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SqPackFontPackageService.cs" Link="Services/SqPackFontPackageService.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SqPackIndexEditor.cs" Link="Services/SqPackIndexEditor.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SqPackFontApplyService.cs" Link="Services/SqPackFontApplyService.cs" />
   </ItemGroup>
 </Project>
