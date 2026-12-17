@@ -90,13 +90,12 @@ Custom dev-plugin paths outside the standard profile folder remain external refe
 
 ## Standalone Font Manager (Beta testing preview)
 
-- The **Fonts** button opens a separate font manager that works without Dalamud or Penumbra.
-- Enhancer can download the official standalone FFXIV-FontChanger generator and verifies the GitHub release SHA-256 before extracting or opening it.
-- Export a generated font pack as `.ttmp2`, then import it into Enhancer. New profiles start disabled.
-- Profiles are stored under `%APPDATA%\\XivAlexander\\TexToolsMods`; Enhancer can list, enable, disable and remove only profiles it created.
-- **XivAlexander is required at runtime** to apply the in-game font overlay. Install it separately and enable `Modding → Enable`; Enhancer does not inject its DLL or enable automatic loading.
-- Profiles are shared by game clients using the same XivAlexander data folder. Enable/disable/delete are blocked while a detected FFXIV client is running.
-- For Chinese glyph coverage in the International client, use FontChanger's `ChnAXIS` option and a Windows font containing the glyphs you need. `TCAXIS` is intended for the Userjoy regional client.
+- The **Fonts** button opens the SqPack Font Manager. XivAlexander is not used by this font workflow.
+- Create/export a font package with the standalone Font Generator as .ttmp2, then import the package into Enhancer.
+- TTMP2 packages are stored under %APPDATA%\\FFXIVLauncherEnhancer\\FontProfiles with SHA-256 integrity verification. Legacy .ttmp archives and loose TTMPL.mpl imports are no longer accepted; TTMP2 manifests such as 1.3s remain supported.
+- The manager preserves Wizard option metadata and builds an explicit preview containing only selected font FDT/TEX resources. It also preserves IsDefault entries and reports conflicting target paths.
+- Live SqPack writes are not enabled yet. The transactional DAT/INDEX writer, game-process guard, backup journal, restore path, and interruption-recovery tests must pass before the Apply operation is exposed.
+- For Chinese glyph coverage in the International client, FontChanger's ChnAXIS preset can add Chinese glyphs. The chosen Windows font must contain the required glyphs.
 - This is available only in Beta test builds; it is not part of the Stable release.
 
 The session test suite covers profile copying, blank profile creation, installed and dev plugin isolation, configuration-path rebasing, account assignment, deletion fallback, and duplicate-name validation.
