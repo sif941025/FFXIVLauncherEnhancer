@@ -380,6 +380,15 @@ public partial class MainWindow : Window
         await OpenSettingsAsync(focusQuickLinks: false);
     }
 
+    private void FontsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new FontManagerWindow(_settings.Language)
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+    }
+
     private async void BetaUpdateButton_Click(object sender, RoutedEventArgs e)
     {
         if (!AppBuildChannel.IsBeta)
