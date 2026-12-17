@@ -368,6 +368,91 @@ public static class SqPackFontApplyServiceTests
                 newResourceRestored.Status == "Restored" &&
                 FilesEqual(newResourceFixture, newResourceOriginal));
 
+            // Match the second uploaded TTMP2 package: four paths are absent
+            // from both original indexes and must be inserted sequentially in
+            // one transaction (FDT + three TEX files).
+            var multiMissingFixture = CreateFixture(
+                Path.Combine(root, "multiple-missing-font-resources"),
+                includeIndex2FdtSynonym: true,
+                markDat0Modded: true);
+            var multiMissingOriginal = CaptureTargets(multiMissingFixture);
+            var multiMissingBasePlan = CreatePlan();
+            var multiMissingEntries = new[]
+            {
+                new SqPackFontApplyPlanEntry(
+                    "Lobby Axis Font",
+                    "common/font/axis_96_lobby.fdt",
+                    "000000",
+                    512,
+                    256,
+                    true,
+                    null,
+                    null,
+                    null),
+                new SqPackFontApplyPlanEntry(
+                    "Font Page 8",
+                    "common/font/font8.tex",
+                    "000000",
+                    512,
+                    256,
+                    true,
+                    null,
+                    null,
+                    null),
+                new SqPackFontApplyPlanEntry(
+                    "Lobby Font Page 7",
+                    "common/font/font_lobby7.tex",
+                    "000000",
+                    512,
+                    256,
+                    true,
+                    null,
+                    null,
+                    null),
+                new SqPackFontApplyPlanEntry(
+                    "Lobby Font Page 8",
+                    "common/font/font_lobby8.tex",
+                    "000000",
+                    512,
+                    256,
+                    true,
+                    null,
+                    null,
+                    null)
+            };
+            var multiMissingPlan = multiMissingBasePlan with
+            {
+                Resources = multiMissingBasePlan.Resources.Concat(multiMissingEntries).ToArray()
+            };
+            var multiMissingPayloads = CreatePayloads().ToDictionary(
+                x => x.Key,
+                x => x.Value,
+                StringComparer.OrdinalIgnoreCase);
+            multiMissingPayloads["common/font/axis_96_lobby.fdt"] = BuildFdtBlock();
+            multiMissingPayloads["common/font/font8.tex"] = BuildTexBlock();
+            multiMissingPayloads["common/font/font_lobby7.tex"] = BuildTexBlock();
+            multiMissingPayloads["common/font/font_lobby8.tex"] = BuildTexBlock();
+
+            var multiMissingApplied = service.Apply(
+                multiMissingFixture.GameDirectory,
+                multiMissingPlan,
+                multiMissingPayloads);
+            var multiMissingIndex1 = SqPackIndexEditor.Load(multiMissingFixture.Index1, isIndex2: false);
+            var multiMissingIndex2 = SqPackIndexEditor.Load(multiMissingFixture.Index2, isIndex2: true);
+            var multiMissingPaths = multiMissingEntries.Select(x => x.FullPath).ToArray();
+            Check("one transaction can add four previously absent FDT/TEX paths sequentially to INDEX1 and INDEX2",
+                multiMissingApplied.Status == "Committed" &&
+                multiMissingPaths.All(p =>
+                    multiMissingIndex1.TryGetDataOffset(p, out var offset1) &&
+                    multiMissingIndex2.TryGetDataOffset(p, out var offset2) &&
+                    offset1 == offset2 &&
+                    multiMissingIndex1.GetDataFileId(p) == 0 &&
+                    multiMissingIndex2.GetDataFileId(p) == 0));
+            var multiMissingRestored = service.RestoreLatest(multiMissingFixture.GameDirectory);
+            Check("Restore Original removes all four newly inserted paths and restores DAT/index files byte-identically",
+                multiMissingRestored.Status == "Restored" &&
+                FilesEqual(multiMissingFixture, multiMissingOriginal));
+
             var restored = service.RestoreLatest(successfulFixture.GameDirectory);
             Check("Restore Original returns a Committed transaction to Restored",
                 restored.Status == "Restored");
