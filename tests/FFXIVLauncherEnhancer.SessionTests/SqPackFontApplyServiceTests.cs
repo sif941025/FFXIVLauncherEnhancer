@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using FFXIVLauncherEnhancer.Services;
@@ -247,7 +248,7 @@ public static class SqPackFontApplyServiceTests
                         emptyTexturePath,
                         "000000",
                         0,
-                        256,
+                        BuildTexBlock().Length,
                         true,
                         null,
                         null,
@@ -277,6 +278,46 @@ public static class SqPackFontApplyServiceTests
             Check("Restore Original returns the Type 1 Empty Placeholder TEX and indexes byte-identically",
                 emptyType1Restored.Status == "Restored" &&
                 FilesEqual(emptyType1Fixture, emptyType1Original));
+
+            var corruptFdtFixture = CreateFixture(
+                Path.Combine(root, "corrupt-fdt-zlib"),
+                includeIndex2FdtSynonym: true,
+                markDat0Modded: true);
+            var corruptFdtOriginal = CaptureTargets(corruptFdtFixture);
+            var corruptFdtPayloads = CreatePayloads().ToDictionary(
+                x => x.Key, x => (byte[])x.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+            corruptFdtPayloads["common/font/axis_12.fdt"][144] ^= 0xFF;
+            var corruptFdtRejected = false;
+            try
+            {
+                _ = service.Apply(corruptFdtFixture.GameDirectory, CreatePlan(), corruptFdtPayloads);
+            }
+            catch (InvalidDataException)
+            {
+                corruptFdtRejected = true;
+            }
+            Check("Apply rejects an FDT block with a broken zlib stream before any SqPack write",
+                corruptFdtRejected && FilesEqual(corruptFdtFixture, corruptFdtOriginal));
+
+            var corruptTexFixture = CreateFixture(
+                Path.Combine(root, "corrupt-tex-zlib"),
+                includeIndex2FdtSynonym: true,
+                markDat0Modded: true);
+            var corruptTexOriginal = CaptureTargets(corruptTexFixture);
+            var corruptTexPayloads = CreatePayloads().ToDictionary(
+                x => x.Key, x => (byte[])x.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+            corruptTexPayloads["common/font/font1.tex"][224] ^= 0xFF;
+            var corruptTexRejected = false;
+            try
+            {
+                _ = service.Apply(corruptTexFixture.GameDirectory, CreatePlan(), corruptTexPayloads);
+            }
+            catch (InvalidDataException)
+            {
+                corruptTexRejected = true;
+            }
+            Check("Apply rejects a TEX part with a broken zlib stream before any SqPack write",
+                corruptTexRejected && FilesEqual(corruptTexFixture, corruptTexOriginal));
 
             var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true, markDat0Modded: true);
             var originalFiles = CaptureTargets(successfulFixture);
@@ -339,7 +380,7 @@ public static class SqPackFontApplyServiceTests
                         "common/font/axis_96_lobby.fdt",
                         "000000",
                         512,
-                        256,
+                        BuildFdtBlock().Length,
                         true,
                         null,
                         null,
@@ -949,7 +990,7 @@ public static class SqPackFontApplyServiceTests
                     "common/font/axis_12.fdt",
                     "000000",
                     0,
-                    256,
+                    BuildFdtBlock().Length,
                     true,
                     null,
                     null,
@@ -959,7 +1000,7 @@ public static class SqPackFontApplyServiceTests
                     "common/font/font1.tex",
                     "000000",
                     256,
-                    256,
+                    BuildTexBlock().Length,
                     true,
                     null,
                     null,
@@ -976,46 +1017,60 @@ public static class SqPackFontApplyServiceTests
 
     private static byte[] BuildFdtBlock()
     {
+        var uncompressed = Enumerable.Repeat((byte)0x46, 16_000).ToArray();
+        var compressed = CompressSqPackBlock(uncompressed);
         var bytes = new byte[256];
         WriteUInt32(bytes, 0, 128);
         WriteUInt32(bytes, 4, 2);
-        WriteUInt32(bytes, 8, 32000);
-        WriteUInt32(bytes, 20, 2);
+        WriteUInt32(bytes, 8, (uint)uncompressed.Length);
+        WriteUInt32(bytes, 20, 1);
 
-        // Type 2 file block table stores the relative offset to each block.
+        // One real zlib-compressed Type 2 block, padded to the resource boundary.
         WriteUInt32(bytes, 24, 0);
-        WriteUInt32(bytes, 32, 32);
-
-        // Each Type 2 data block has a 16-byte header followed by compressed data.
         WriteUInt32(bytes, 128, 16);
         WriteUInt32(bytes, 132, 0);
-        WriteUInt32(bytes, 136, 4);
-        WriteUInt32(bytes, 140, 16000);
-        Encoding.ASCII.GetBytes("FDT1").CopyTo(bytes, 144);
-
-        WriteUInt32(bytes, 160, 16);
-        WriteUInt32(bytes, 164, 0);
-        WriteUInt32(bytes, 168, 4);
-        WriteUInt32(bytes, 172, 16000);
-        Encoding.ASCII.GetBytes("FDT2").CopyTo(bytes, 176);
+        WriteUInt32(bytes, 136, (uint)compressed.Length);
+        WriteUInt32(bytes, 140, (uint)uncompressed.Length);
+        compressed.CopyTo(bytes, 144);
         return bytes;
     }
 
     private static byte[] BuildTexBlock()
     {
-        var bytes = new byte[256];
-        WriteUInt32(bytes, 0, 128);
+        const int headerLength = 128;
+        const int mipDataOffset = 80;
+        const int paddedPartSize = 128;
+        const int partOffset = headerLength + mipDataOffset;
+        var uncompressed = Enumerable.Repeat((byte)0x54, 16_000).ToArray();
+        var compressed = CompressSqPackBlock(uncompressed);
+        var bytes = new byte[384];
+
+        WriteUInt32(bytes, 0, headerLength);
         WriteUInt32(bytes, 4, 4);
-        WriteUInt32(bytes, 8, 84);
+        WriteUInt32(bytes, 8, (uint)uncompressed.Length);
         WriteUInt32(bytes, 20, 1);
-        WriteUInt32(bytes, 24, 80);
-        WriteUInt32(bytes, 28, 4);
-        WriteUInt32(bytes, 32, 4);
+        WriteUInt32(bytes, 24, mipDataOffset);
+        WriteUInt32(bytes, 28, paddedPartSize);
+        WriteUInt32(bytes, 32, (uint)uncompressed.Length);
         WriteUInt32(bytes, 36, 0);
         WriteUInt32(bytes, 40, 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(44, 2), 4);
-        Encoding.ASCII.GetBytes("TEX!").CopyTo(bytes, 208);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(44, 2), paddedPartSize);
+
+        // Each TEX part has its own 16-byte SqPack block header and zlib stream.
+        WriteUInt32(bytes, partOffset, 16);
+        WriteUInt32(bytes, partOffset + 4, 0);
+        WriteUInt32(bytes, partOffset + 8, (uint)compressed.Length);
+        WriteUInt32(bytes, partOffset + 12, (uint)uncompressed.Length);
+        compressed.CopyTo(bytes, partOffset + 16);
         return bytes;
+    }
+
+    private static byte[] CompressSqPackBlock(byte[] data)
+    {
+        using var output = new MemoryStream();
+        using (var compressor = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+            compressor.Write(data);
+        return output.ToArray();
     }
 
     private static Dictionary<string, byte[]> CaptureTargets(TestFixture fixture) =>
