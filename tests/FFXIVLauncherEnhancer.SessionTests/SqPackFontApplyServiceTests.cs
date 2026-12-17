@@ -262,23 +262,37 @@ public static class SqPackFontApplyServiceTests
     private static byte[] BuildIndex1()
     {
         const int fileSegmentOffset = 0x800;
-        const int folderSegmentOffset = 0x810;
-        var bytes = BuildIndexHeader(isIndex2: false, length: 0x820, fileSegmentOffset, 16, folderSegmentOffset, 16);
+        const int folderSegmentOffset = 0x820;
+        const int fileSegmentSize = 32;
+        var bytes = BuildIndexHeader(
+            isIndex2: false,
+            length: 0x830,
+            fileSegmentOffset,
+            fileSegmentSize,
+            folderSegmentOffset,
+            16);
+
         var folderHash = SqPackIndexEditor.ComputePathHash("common/font");
-        var fileHash = SqPackIndexEditor.ComputePathHash("axis_12.fdt");
+        var fdtHash = SqPackIndexEditor.ComputePathHash("axis_12.fdt");
+        var texHash = SqPackIndexEditor.ComputePathHash("font1.tex");
 
         // INDEX1 file entries store FileNameHash first, then FolderPathHash.
-        WriteUInt32(bytes, fileSegmentOffset, fileHash);
+        WriteUInt32(bytes, fileSegmentOffset, fdtHash);
         WriteUInt32(bytes, fileSegmentOffset + 4, folderHash);
         WriteUInt32(bytes, fileSegmentOffset + 8, 256);
         WriteUInt32(bytes, fileSegmentOffset + 12, 0);
 
+        WriteUInt32(bytes, fileSegmentOffset + 16, texHash);
+        WriteUInt32(bytes, fileSegmentOffset + 20, folderHash);
+        WriteUInt32(bytes, fileSegmentOffset + 24, 256);
+        WriteUInt32(bytes, fileSegmentOffset + 28, 0);
+
         WriteUInt32(bytes, folderSegmentOffset, folderHash);
         WriteUInt32(bytes, folderSegmentOffset + 4, fileSegmentOffset);
-        WriteUInt32(bytes, folderSegmentOffset + 8, 16);
+        WriteUInt32(bytes, folderSegmentOffset + 8, fileSegmentSize);
         WriteUInt32(bytes, folderSegmentOffset + 12, 0);
 
-        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, 16);
+        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, fileSegmentSize);
         WriteSegmentDigest(bytes, 0x4EC, folderSegmentOffset, 16);
         WriteIndexHeaderDigest(bytes);
         return bytes;
@@ -287,13 +301,24 @@ public static class SqPackFontApplyServiceTests
     private static byte[] BuildIndex2()
     {
         const int fileSegmentOffset = 0x800;
-        var bytes = BuildIndexHeader(isIndex2: true, length: 0x808, fileSegmentOffset, 8, 0, 0);
-        var fullPathHash = SqPackIndexEditor.ComputePathHash("common/font/axis_12.fdt");
+        const int fileSegmentSize = 16;
+        var bytes = BuildIndexHeader(
+            isIndex2: true,
+            length: 0x810,
+            fileSegmentOffset,
+            fileSegmentSize,
+            0,
+            0);
 
-        WriteUInt32(bytes, fileSegmentOffset, fullPathHash);
+        var fdtHash = SqPackIndexEditor.ComputePathHash("common/font/axis_12.fdt");
+        var texHash = SqPackIndexEditor.ComputePathHash("common/font/font1.tex");
+
+        WriteUInt32(bytes, fileSegmentOffset, fdtHash);
         WriteUInt32(bytes, fileSegmentOffset + 4, 256);
+        WriteUInt32(bytes, fileSegmentOffset + 8, texHash);
+        WriteUInt32(bytes, fileSegmentOffset + 12, 256);
 
-        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, 8);
+        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, fileSegmentSize);
         WriteIndexHeaderDigest(bytes);
         return bytes;
     }
