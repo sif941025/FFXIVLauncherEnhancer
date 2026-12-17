@@ -6,7 +6,8 @@ namespace FFXIVLauncherEnhancer.Services;
 public sealed record XivAlexanderClientFontRuntimeStatus(
     string ClientExecutablePath,
     bool ModdingEnabled,
-    bool TexToolsSearchPathEnabled);
+    bool TexToolsSearchPathEnabled,
+    bool FontReplacementEnabled);
 
 public sealed record XivAlexanderFontRuntimeDiagnostics(
     string RuntimeConfigPath,
@@ -18,6 +19,7 @@ public sealed record XivAlexanderFontRuntimeDiagnostics(
 {
     public int ModdingEnabledClientCount => ClientConfigurations.Count(x => x.ModdingEnabled);
     public int TexToolsSearchPathEnabledClientCount => ClientConfigurations.Count(x => x.TexToolsSearchPathEnabled);
+    public int FontReplacementEnabledClientCount => ClientConfigurations.Count(x => x.FontReplacementEnabled);
 }
 
 /// <summary>
@@ -73,6 +75,9 @@ public sealed class XivAlexanderFontRuntimeInspector
 
                     var moddingEnabled = moddingExists &&
                         TryGetBoolean(modding, "Enabled", defaultValue: false);
+                    var fontReplacementEnabled =
+                        TryGetProperty(section.Value, "FontReplacement", out var fontReplacement) &&
+                        TryGetBoolean(fontReplacement, "Enabled", defaultValue: false);
 
                     // XivAlexander seeds <config>\\TexToolsMods as an enabled
                     // default when SearchDirectories has not been customized.
@@ -82,7 +87,8 @@ public sealed class XivAlexanderFontRuntimeInspector
                     clients.Add(new XivAlexanderClientFontRuntimeStatus(
                         section.Name,
                         moddingEnabled,
-                        searchPathEnabled));
+                        searchPathEnabled,
+                        fontReplacementEnabled));
                 }
 
                 configReadable = true;

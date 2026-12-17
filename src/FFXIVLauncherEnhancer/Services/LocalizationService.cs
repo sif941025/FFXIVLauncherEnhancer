@@ -1089,6 +1089,8 @@ public static class LocalizationService
         ("Found {0} active TTMP pack(s) not managed by Enhancer. They may override font files in this profile.", "發現 {0} 個非 Enhancer 管理且正在啟用的 TTMP 模組，可能會覆蓋此字體設定檔中的字體檔案。"),
         ("An Enabled profile only removes its disable marker; it does not confirm that XivAlexander loaded the pack.", "設定檔顯示「已啟用」只代表已移除 disable 標記，並不代表 XivAlexander 已成功載入。"),
         ("Disabling Dalamud does not disable XivAlexander. Closing its control window does not unload its DLL from a running game; fully exit FFXIV after changing settings.", "停用 Dalamud 不會停用 XivAlexander。關閉 XivAlexander 控制視窗也不會卸載遊戲中已載入的 DLL；調整設定後必須完全結束 FFXIV 再重新啟動。"),
+        ("Native Font Replacement is separate from TTMP profiles and can keep an older font replacement active.", "XivAlexander 原生 Font Replacement 與 TTMP 設定檔彼此獨立；若它仍啟用，舊字體替換就可能持續生效。"),
+        ("XivAlexander native Font Replacement is enabled in {0}/{1} saved client configurations.", "XivAlexander 原生 Font Replacement 已在 {0}/{1} 個已儲存的客戶端設定中啟用。"),
         ("XivAlexander font runtime status refreshed.", "已重新檢查 XivAlexander 字體執行狀態。")
     );
 

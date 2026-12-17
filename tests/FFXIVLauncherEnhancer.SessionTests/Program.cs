@@ -702,6 +702,7 @@ static int RunStandaloneFontProfileTests()
         File.WriteAllText(Path.Combine(runtimeConfigDirectory, "config.runtime.json"), """
         {
           "C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe": {
+            "FontReplacement": { "Enabled": true },
             "Modding": {
               "Enabled": true,
               "Ttmp": {
@@ -712,6 +713,7 @@ static int RunStandaloneFontProfileTests()
             }
           },
           "D:\\Games\\FFXIV\\game\\ffxiv_dx11.exe": {
+            "FontReplacement": { "Enabled": false },
             "Modding": {
               "Enabled": false,
               "Ttmp": {
@@ -740,6 +742,8 @@ static int RunStandaloneFontProfileTests()
             diagnostics.ConfigFound && diagnostics.ConfigReadable && diagnostics.ClientConfigurations.Count == 2);
         Check("runtime inspector reports the Modding enabled state per client",
             diagnostics.ModdingEnabledClientCount == 1);
+        Check("runtime inspector detects the separate native Font Replacement switch",
+            diagnostics.FontReplacementEnabledClientCount == 1);
         Check("runtime inspector detects whether TexToolsMods is in the enabled search paths",
             diagnostics.TexToolsSearchPathEnabledClientCount == 1);
         Check("runtime inspector detects active external TTMP packs but ignores disabled packs",

@@ -98,6 +98,18 @@ public partial class FontManagerWindow : Window
                 _language,
                 diagnostics.TexToolsSearchPathEnabledClientCount,
                 diagnostics.ClientConfigurations.Count));
+            lines.Add(LocalizationService.Format(
+                "XivAlexander native Font Replacement is enabled in {0}/{1} saved client configurations.",
+                _language,
+                diagnostics.FontReplacementEnabledClientCount,
+                diagnostics.ClientConfigurations.Count));
+
+            if (diagnostics.FontReplacementEnabledClientCount > 0)
+            {
+                lines.Add(LocalizationService.Translate(
+                    "Native Font Replacement is separate from TTMP profiles and can keep an older font replacement active.",
+                    _language));
+            }
         }
 
         if (diagnostics.ActiveExternalModPacks.Count > 0)
