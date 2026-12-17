@@ -38,6 +38,11 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Patch TexTools for .NET single-file application paths
+        shell: pwsh
+        run: |
+          ./scripts/ApplyTexToolsSingleFileCompatibility.ps1
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
@@ -383,6 +388,16 @@ jobs:
             if (-not $fontCode.Contains($required)) { throw "TexTools-backed font UI flow is missing: $required" }
           }
           $fontEngine = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsFontModService.cs" -Raw
+          $singleFilePatch = Get-Content "scripts/ApplyTexToolsSingleFileCompatibility.ps1" -Raw
+          foreach ($required in @("AppDomain.CurrentDomain.BaseDirectory", "xivModdingFramework", "Cache/XivCache.cs", "Cache/ConsoleConfig.cs", "Models/FileTypes/Sklb.cs", "Models/FileTypes/PDB.cs", "Models/FileTypes/Mdl.cs", "Textures/FileTypes/DDS.cs")) {
+            if (-not $singleFilePatch.Contains($required)) { throw "TexTools single-file compatibility patch is incomplete: $required" }
+          }
+          $frameworkRoot = "external/xivModdingFramework/xivModdingFramework"
+          foreach ($relativePath in @("Cache/XivCache.cs", "Cache/ConsoleConfig.cs", "Models/FileTypes/Sklb.cs", "Models/FileTypes/PDB.cs", "Models/FileTypes/Mdl.cs", "Textures/FileTypes/DDS.cs")) {
+            $frameworkSource = Get-Content (Join-Path $frameworkRoot $relativePath) -Raw
+            if ($frameworkSource.Contains("Assembly.GetEntryAssembly().Location")) { throw "Unpatched single-file path lookup remains in TexTools: $relativePath" }
+            if (-not $frameworkSource.Contains("AppDomain.CurrentDomain.BaseDirectory")) { throw "TexTools base-directory compatibility patch was not applied: $relativePath" }
+          }
           foreach ($required in @("TTMP.GetModpackList(", "TTMP.ImportModPackAsync(", "ModTransaction.BeginTransaction(", "ModTransaction.CommitTransaction(", "Modding.SetModpackState(", "Modding.DeleteModPack(", "EnsureNoGameClientProcesses(", "common/font/")) {
             if (-not $fontEngine.Contains($required)) { throw "TexTools font engine integration is missing: $required" }
           }

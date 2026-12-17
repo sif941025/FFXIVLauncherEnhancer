@@ -61,6 +61,14 @@ Before starting a write transaction, Enhancer reads each selected font path's ba
 
 The UI reports each conflicting resource and any owning TexTools mod pack. A recorded, safe base can be freed by uninstalling the overlapping font pack in TexTools. If the stored base itself points to a modified DAT, merely disabling/uninstalling the overlay cannot recreate an official base; the game resource must be repaired through the launcher or restored from a verified clean source. Enhancer never bypasses TexTools' `AssertOriginalOffsetIsSafe` guard.
 
+## .NET single-file application path compatibility
+
+The pinned upstream framework originally derives its application directory from `Path.GetDirectoryName(Assembly.GetEntryAssembly().Location)`. In a .NET single-file deployment, the entry assembly's `Location` is an empty string, so `GetDirectoryName` returns null. During `XivCache` rebuild, the framework then calls `Path.Combine(cwd, "Resources", ...)`, which throws `ArgumentNullException` with parameter `path1`.
+
+The Beta and Stable build workflow applies `scripts/ApplyTexToolsSingleFileCompatibility.ps1` immediately after recursively checking out the pinned submodule. It replaces all 17 instances of the single-file-incompatible entry-assembly path expression across the framework's cache, console-config, skeleton, model and texture helpers with `AppDomain.CurrentDomain.BaseDirectory`. This is the process application directory and remains valid when managed assemblies are bundled into the single-file EXE.
+
+The patch is intentionally applied to the checked-out submodule during the build rather than modifying upstream history. The script checks the expected occurrence count in every pinned source file and fails closed if the upstream source changes unexpectedly. CI verifies that no old `Assembly.GetEntryAssembly().Location` lookup remains in the targeted files after patching. Anyone building this source manually must run the same script after `git clone --recurse-submodules` and before `dotnet build/publish`.
+
 ## Current limitations and release gates
 
 - The first integration targets the Windows International client and font resource paths under `common/font`.
@@ -80,7 +88,8 @@ The UI reports each conflicting resource and any owning TexTools mod pack. A rec
 - [x] Add pre-initialization checks/repair for missing TexTools cache tables with sidecar backups.
 - [x] Ensure the framework SQL schema and root cache DB are deployed beside the single-file application.
 - [x] Add preflight detection for overlapping TexTools mod records and base offsets in modified DAT files.
-- [ ] Pass Windows x64 CI with the framework restored from the submodule.
+- [x] Patch upstream entry-assembly directory lookups for .NET single-file EXE deployments.
+- [ ] Pass Windows x64 CI with the framework restored from the submodule and compatibility patch applied.
 - [ ] Verify cache repair against a real International installation containing an incomplete cache.
 - [ ] Test install → launch FFXIV → disable → launch → uninstall on a disposable complete game installation.
 - [ ] Verify that unrelated existing TexTools/Penumbra mods remain unaffected.
