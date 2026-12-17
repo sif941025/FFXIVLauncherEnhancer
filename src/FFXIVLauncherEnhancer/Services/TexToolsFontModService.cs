@@ -1,0 +1,580 @@
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using xivModdingFramework;
+using xivModdingFramework.Cache;
+using xivModdingFramework.General.Enums;
+using xivModdingFramework.Mods;
+using xivModdingFramework.Mods.DataContainers;
+using xivModdingFramework.Mods.Enums;
+using xivModdingFramework.Mods.FileTypes;
+
+namespace FFXIVLauncherEnhancer.Services;
+
+/// <summary>
+/// Installs font-only TTMP2 selections through TexTools' transaction engine.
+/// This class deliberately contains no SqPack DAT or INDEX writer.
+/// </summary>
+public sealed class TexToolsFontModService
+{
+    private const string StateFileName = "texTools-font-install.json";
+    private const string ModPackNamePrefix = "FFXIV Launcher Enhancer Font";
+    private const string SourceApplication = "FFXIV Launcher Enhancer";
+    private static readonly SemaphoreSlim OperationGate = new(1, 1);
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
+
+    private readonly SqPackFontPackageService _packageService;
+
+    public TexToolsFontModService(SqPackFontPackageService? packageService = null)
+    {
+        _packageService = packageService ?? new SqPackFontPackageService();
+    }
+
+    public TexToolsFontInstallState GetInstallState(SqPackFontProfile profile)
+    {
+        var state = ReadInstallState(profile);
+        if (state is null)
+            return new TexToolsFontInstallState(false, false, null, null);
+
+        return new TexToolsFontInstallState(
+            true,
+            state.IsEnabled,
+            state.GameSqPackDirectory,
+            state.ModPackName);
+    }
+
+    public async Task<TexToolsFontInstallResult> InstallOrEnableAsync(
+        string gameFolderPath,
+        SqPackFontProfile profile,
+        SqPackFontApplyPlan plan,
+        IProgress<TexToolsFontEngineProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (!string.Equals(profile.Id, plan.ProfileId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The selected font plan belongs to a different TTMP2 package.");
+
+        await OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureNoGameClientProcesses();
+
+            var sqPackDirectory = ResolveSqPackDirectory(gameFolderPath);
+            await EnsureFrameworkInitializedAsync(sqPackDirectory, cancellationToken).ConfigureAwait(false);
+
+            var selectionFingerprint = CreateSelectionFingerprint(plan);
+            var existing = ReadInstallState(profile);
+            if (existing is not null)
+            {
+                EnsureSameGameInstallation(existing, sqPackDirectory);
+                if (!string.Equals(existing.PackageSha256, plan.PackageSha256, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(existing.SelectionFingerprint, selectionFingerprint, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        "This font package is already installed with a different option selection. Disable and uninstall it before installing a different selection.");
+                }
+
+                if (!await ModPackExistsAsync(existing.ModPackName).ConfigureAwait(false))
+                    throw new InvalidOperationException(
+                        "Enhancer has an installation record, but TexTools no longer has the corresponding mod pack in its mod list. Remove this stale Enhancer profile record and import the package again.");
+
+                var oldWriteState = XivCache.GameWriteEnabled;
+                try
+                {
+                    XivCache.GameWriteEnabled = true;
+                    progress?.Report(new TexToolsFontEngineProgress(0.1, "Enabling the font mod through TexTools..."));
+                    await Modding.SetModpackState(EModState.Enabled, existing.ModPackName).ConfigureAwait(false);
+                    var enabled = existing with { IsEnabled = true, UpdatedAtUtc = DateTimeOffset.UtcNow };
+                    WriteInstallState(profile, enabled);
+                    progress?.Report(new TexToolsFontEngineProgress(1.0, "Font mod enabled. Restart FFXIV to load it."));
+                    return new TexToolsFontInstallResult(existing.ModPackName, plan.Resources.Count, true);
+                }
+                finally
+                {
+                    XivCache.GameWriteEnabled = oldWriteState;
+                }
+            }
+
+            progress?.Report(new TexToolsFontEngineProgress(0.05, "Reading TTMP2 through TexTools..."));
+            var manifest = await TTMP.GetModpackList(profile.PackagePath).ConfigureAwait(false);
+            var fontResources = SelectFontResources(manifest, plan);
+            if (fontResources.Count == 0)
+                throw new InvalidDataException("The selected TTMP2 options contain no common/font FDT or TEX resources.");
+
+            var uniqueModPackName = $"{ModPackNamePrefix} {profile.Id}";
+            var modPack = new ModPack(new HashSet<string>())
+            {
+                Name = uniqueModPackName,
+                Author = string.IsNullOrWhiteSpace(manifest.Author) ? "SIF Shifts" : manifest.Author,
+                Version = string.IsNullOrWhiteSpace(manifest.Version) ? "1.0" : manifest.Version,
+                Url = manifest.Url ?? string.Empty
+            };
+
+            foreach (var entry in fontResources)
+                entry.ModPackEntry = modPack;
+
+            var importSettings = new ModPackImportSettings
+            {
+                SourceApplication = SourceApplication,
+                AutoAssignSkinMaterials = false,
+                UpdateEndwalkerFiles = false,
+                UpdatePartialEndwalkerFiles = false,
+                ProgressReporter = new Progress<(int current, int total, string message)>(value =>
+                {
+                    var percent = value.total <= 0 ? 0 : Math.Clamp((double)value.current / value.total, 0, 1);
+                    progress?.Report(new TexToolsFontEngineProgress(
+                        0.1 + percent * 0.75,
+                        string.IsNullOrWhiteSpace(value.message) ? "TexTools is importing font resources..." : value.message));
+                })
+            };
+
+            var oldGameWriteState = XivCache.GameWriteEnabled;
+            ModTransaction? transaction = null;
+            try
+            {
+                XivCache.GameWriteEnabled = true;
+                progress?.Report(new TexToolsFontEngineProgress(
+                    0.1, $"Starting a TexTools transaction for {fontResources.Count} font resource(s)..."));
+
+                transaction = await ModTransaction.BeginTransaction(
+                    writeEnabled: true,
+                    modpack: modPack).ConfigureAwait(false);
+
+                var importResult = await TTMP.ImportModPackAsync(
+                    profile.PackagePath,
+                    fontResources,
+                    importSettings,
+                    transaction).ConfigureAwait(false);
+
+                if (importResult.Imported is null || importResult.Imported.Count != fontResources.Count ||
+                    (importResult.NotImported?.Count ?? 0) != 0)
+                {
+                    var importedCount = importResult.Imported?.Count ?? 0;
+                    throw new InvalidDataException(
+                        $"TexTools imported {importedCount} of {fontResources.Count} selected font resources. The transaction will be cancelled.");
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(new TexToolsFontEngineProgress(0.9, "Committing TexTools transaction..."));
+                await ModTransaction.CommitTransaction(transaction).ConfigureAwait(false);
+                transaction = null;
+
+                var state = new FontInstallMetadata(
+                    profile.Id,
+                    uniqueModPackName,
+                    sqPackDirectory,
+                    plan.PackageSha256,
+                    selectionFingerprint,
+                    DateTimeOffset.UtcNow,
+                    DateTimeOffset.UtcNow,
+                    true,
+                    1);
+                WriteInstallState(profile, state);
+
+                progress?.Report(new TexToolsFontEngineProgress(1.0, "TexTools font transaction committed. Restart FFXIV to load the font."));
+                return new TexToolsFontInstallResult(uniqueModPackName, fontResources.Count, false);
+            }
+            catch
+            {
+                if (transaction is not null && ModTransaction.ActiveTransaction == transaction)
+                {
+                    try
+                    {
+                        await ModTransaction.CancelTransaction(transaction, graceful: true).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // Preserve the original import/commit exception.
+                    }
+                }
+                throw;
+            }
+            finally
+            {
+                transaction?.Dispose();
+                XivCache.GameWriteEnabled = oldGameWriteState;
+            }
+        }
+        finally
+        {
+            OperationGate.Release();
+        }
+    }
+
+    public async Task SetEnabledAsync(
+        string gameFolderPath,
+        SqPackFontProfile profile,
+        bool enabled,
+        IProgress<TexToolsFontEngineProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        await OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EnsureNoGameClientProcesses();
+            var sqPackDirectory = ResolveSqPackDirectory(gameFolderPath);
+            await EnsureFrameworkInitializedAsync(sqPackDirectory, cancellationToken).ConfigureAwait(false);
+
+            var state = ReadInstallState(profile)
+                ?? throw new InvalidOperationException("This font package has not been installed through TexTools yet.");
+            EnsureSameGameInstallation(state, sqPackDirectory);
+
+            if (!await ModPackExistsAsync(state.ModPackName).ConfigureAwait(false))
+                throw new InvalidOperationException("The font mod is missing from the TexTools mod list. Re-import this font package.");
+
+            var oldWriteState = XivCache.GameWriteEnabled;
+            try
+            {
+                XivCache.GameWriteEnabled = true;
+                progress?.Report(new TexToolsFontEngineProgress(
+                    0.2, enabled ? "Enabling font mod through TexTools..." : "Disabling font mod through TexTools..."));
+                await Modding.SetModpackState(
+                    enabled ? EModState.Enabled : EModState.Disabled,
+                    state.ModPackName).ConfigureAwait(false);
+
+                WriteInstallState(profile, state with
+                {
+                    IsEnabled = enabled,
+                    UpdatedAtUtc = DateTimeOffset.UtcNow
+                });
+                progress?.Report(new TexToolsFontEngineProgress(
+                    1.0, enabled ? "Font mod enabled." : "Font mod disabled."));
+            }
+            finally
+            {
+                XivCache.GameWriteEnabled = oldWriteState;
+            }
+        }
+        finally
+        {
+            OperationGate.Release();
+        }
+    }
+
+    public async Task UninstallAsync(
+        string gameFolderPath,
+        SqPackFontProfile profile,
+        IProgress<TexToolsFontEngineProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        await OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EnsureNoGameClientProcesses();
+            var state = ReadInstallState(profile);
+            if (state is null)
+                return;
+
+            var sqPackDirectory = ResolveSqPackDirectory(gameFolderPath);
+            EnsureSameGameInstallation(state, sqPackDirectory);
+            await EnsureFrameworkInitializedAsync(sqPackDirectory, cancellationToken).ConfigureAwait(false);
+
+            var oldWriteState = XivCache.GameWriteEnabled;
+            try
+            {
+                XivCache.GameWriteEnabled = true;
+                progress?.Report(new TexToolsFontEngineProgress(0.2, "Removing the font mod and restoring its previous resource offsets..."));
+
+                if (await ModPackExistsAsync(state.ModPackName).ConfigureAwait(false))
+                    await Modding.DeleteModPack(state.ModPackName).ConfigureAwait(false);
+
+                DeleteInstallState(profile);
+                progress?.Report(new TexToolsFontEngineProgress(
+                    1.0, "TexTools removed the font mod. The resource offsets have been returned to their previous state."));
+            }
+            finally
+            {
+                XivCache.GameWriteEnabled = oldWriteState;
+            }
+        }
+        finally
+        {
+            OperationGate.Release();
+        }
+    }
+
+    private static List<ModsJson> SelectFontResources(
+        ModPackJson manifest,
+        SqPackFontApplyPlan plan)
+    {
+        var selectedKeys = new HashSet<string>(
+            plan.SelectedOptionKeys,
+            StringComparer.OrdinalIgnoreCase);
+        var selected = new List<ModsJson>();
+
+        if (manifest.SimpleModsList is { Count: > 0 })
+        {
+            if (selectedKeys.Count > 0)
+                throw new InvalidDataException("A simple TTMP2 package cannot have wizard option selections.");
+            selected.AddRange(manifest.SimpleModsList);
+        }
+        else if (manifest.ModPackPages is { Count: > 0 })
+        {
+            var recognizedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var page in manifest.ModPackPages)
+            {
+                foreach (var group in page.ModGroups ?? [])
+                {
+                    var selectedInGroup = (group.OptionList ?? [])
+                        .Where(option => selectedKeys.Contains(
+                            SqPackFontPackageService.CreateOptionKey(
+                                page.PageIndex, group.GroupName ?? string.Empty, option.Name ?? string.Empty)))
+                        .ToArray();
+
+                    if (string.IsNullOrWhiteSpace(group.SelectionType) ||
+                        group.SelectionType.Contains("single", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (selectedInGroup.Length > 1)
+                            throw new InvalidOperationException(
+                                $"The '{group.GroupName}' option group allows only one selection.");
+                    }
+
+                    foreach (var option in selectedInGroup)
+                    {
+                        recognizedKeys.Add(SqPackFontPackageService.CreateOptionKey(
+                            page.PageIndex, group.GroupName ?? string.Empty, option.Name ?? string.Empty));
+                        if (option.ModsJsons is not null)
+                            selected.AddRange(option.ModsJsons);
+                    }
+                }
+            }
+
+            if (recognizedKeys.Count != selectedKeys.Count)
+                throw new InvalidDataException("The selected TTMP2 wizard options no longer match the package manifest.");
+        }
+        else
+        {
+            throw new InvalidDataException("The TTMP2 package contains no supported simple or wizard resource list.");
+        }
+
+        var fonts = selected.Where(IsSupportedFontResource).ToList();
+        if (fonts.Count != plan.Resources.Count)
+            throw new InvalidDataException(
+                $"TexTools found {fonts.Count} font resource(s), but the validated preview contains {plan.Resources.Count}. Reopen the package and preview it again.");
+
+        var expected = plan.Resources.ToDictionary(x => x.FullPath, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in fonts)
+        {
+            if (!seen.Add(entry.FullPath))
+                throw new InvalidDataException($"The selected options contain duplicate font resource '{entry.FullPath}'.");
+
+            if (!expected.TryGetValue(entry.FullPath, out var item) ||
+                item.ModOffset != entry.ModOffset ||
+                item.ModSize != entry.ModSize ||
+                !string.Equals(item.DatFile, entry.DatFile, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException(
+                    $"TexTools' TTMP2 manifest data does not match the validated font preview for '{entry.FullPath}'.");
+            }
+        }
+
+        return fonts;
+    }
+
+    private static bool IsSupportedFontResource(ModsJson entry)
+    {
+        if (entry is null || string.IsNullOrWhiteSpace(entry.FullPath))
+            return false;
+
+        var path = entry.FullPath.Replace('\\', '/').TrimStart('/');
+        if (!path.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (path.Split('/').Any(part => part is "." or ".."))
+            throw new InvalidDataException($"The TTMP2 package contains an unsafe font resource path: {entry.FullPath}");
+
+        var extension = Path.GetExtension(path);
+        if (!extension.Equals(".fdt", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".tex", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var datBase = (entry.DatFile ?? string.Empty).Split('.')[0];
+        if (!datBase.Equals("000000", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                $"The font package references an unsupported SqPack repository '{entry.DatFile}' for '{entry.FullPath}'.");
+
+        if (entry.ModOffset < 0 || entry.ModSize <= 0)
+            throw new InvalidDataException($"The TTMP2 payload range is invalid for '{entry.FullPath}'.");
+
+        return true;
+    }
+
+    private static async Task EnsureFrameworkInitializedAsync(
+        string sqPackDirectory,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!XivCache.Initialized ||
+            !string.Equals(
+                Path.GetFullPath(XivCache.GameInfo.GameDirectory.FullName),
+                Path.GetFullPath(sqPackDirectory),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            if (ModTransaction.ActiveTransaction is not null)
+                throw new InvalidOperationException("A TexTools transaction is already active; close it before switching game installations.");
+
+            var gameInfo = new GameInfo(new DirectoryInfo(sqPackDirectory), XivLanguage.English);
+            await XivCache.SetGameInfo(gameInfo, enableCacheWorker: false).ConfigureAwait(false);
+        }
+
+        await XivCache.SetCacheWorkerState(false).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> ModPackExistsAsync(string modPackName)
+    {
+        using var readOnlyTransaction = ModTransaction.BeginReadonlyTransaction();
+        var modList = await readOnlyTransaction.GetModList().ConfigureAwait(false);
+        return modList.GetModPack(modPackName) is not null;
+    }
+
+    private static string ResolveSqPackDirectory(string gameFolderPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(gameFolderPath);
+        var selected = Path.GetFullPath(gameFolderPath.Trim());
+        string? candidate = null;
+
+        if (Path.GetFileName(selected).Equals("ffxiv", StringComparison.OrdinalIgnoreCase) &&
+            Path.GetFileName(Path.GetDirectoryName(selected) ?? string.Empty).Equals("sqpack", StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = selected;
+        }
+        else if (Path.GetFileName(selected).Equals("sqpack", StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = Path.Combine(selected, "ffxiv");
+        }
+        else if (File.Exists(Path.Combine(selected, "ffxiv_dx11.exe")) ||
+                 File.Exists(Path.Combine(selected, "ffxivgame.exe")))
+        {
+            candidate = Path.Combine(selected, "sqpack", "ffxiv");
+        }
+        else if (Directory.Exists(Path.Combine(selected, "game", "sqpack", "ffxiv")))
+        {
+            candidate = Path.Combine(selected, "game", "sqpack", "ffxiv");
+        }
+
+        if (candidate is null || !Directory.Exists(candidate))
+            throw new DirectoryNotFoundException(
+                "Select the FFXIV game folder containing ffxiv_dx11.exe, or the game\\sqpack\\ffxiv folder.");
+
+        var gameDirectory = Path.GetFullPath(Path.Combine(candidate, "..", ".."));
+        if (!File.Exists(Path.Combine(gameDirectory, "ffxivgame.ver")))
+            throw new FileNotFoundException(
+                "The selected folder does not contain the FFXIV version file ffxivgame.ver.",
+                Path.Combine(gameDirectory, "ffxivgame.ver"));
+
+        return Path.GetFullPath(candidate);
+    }
+
+    private static void EnsureNoGameClientProcesses()
+    {
+        foreach (var processName in new[] { "ffxiv_dx11", "ffxiv" })
+        {
+            var processes = Process.GetProcessesByName(processName);
+            try
+            {
+                if (processes.Length > 0)
+                    throw new InvalidOperationException(
+                        "Close every FFXIV game client before importing, enabling, disabling or removing a font mod. TexTools writes resources as part of a transaction.");
+            }
+            finally
+            {
+                foreach (var process in processes)
+                    process.Dispose();
+            }
+        }
+    }
+
+    private static string CreateSelectionFingerprint(SqPackFontApplyPlan plan)
+    {
+        var value = string.Join("\n", plan.SelectedOptionKeys
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    }
+
+    private static void EnsureSameGameInstallation(FontInstallMetadata state, string sqPackDirectory)
+    {
+        if (!string.Equals(
+                Path.GetFullPath(state.GameSqPackDirectory),
+                Path.GetFullPath(sqPackDirectory),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "This font profile is installed in a different FFXIV installation. Select that installation and uninstall the font before moving the profile.");
+        }
+    }
+
+    private FontInstallMetadata? ReadInstallState(SqPackFontProfile profile)
+    {
+        var directory = GetProfileDirectory(profile);
+        var path = Path.Combine(directory, StateFileName);
+        if (!File.Exists(path))
+            return null;
+
+        return JsonSerializer.Deserialize<FontInstallMetadata>(
+            File.ReadAllText(path), JsonOptions)
+            ?? throw new InvalidDataException("The TexTools font installation record is invalid.");
+    }
+
+    private void WriteInstallState(SqPackFontProfile profile, FontInstallMetadata state)
+    {
+        var directory = GetProfileDirectory(profile);
+        var path = Path.Combine(directory, StateFileName);
+        var temporary = path + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(state, JsonOptions));
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    private void DeleteInstallState(SqPackFontProfile profile)
+    {
+        var path = Path.Combine(GetProfileDirectory(profile), StateFileName);
+        if (File.Exists(path))
+            File.Delete(path);
+    }
+
+    private string GetProfileDirectory(SqPackFontProfile profile)
+    {
+        var directory = Path.GetFullPath(
+            Path.GetDirectoryName(profile.PackagePath)
+            ?? throw new InvalidOperationException("The stored TTMP2 package directory is unavailable."));
+        var root = Path.GetFullPath(_packageService.ProfilesDirectory);
+        var prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+        if (!directory.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The font profile is outside the Enhancer-managed package directory.");
+        return directory;
+    }
+
+    private sealed record FontInstallMetadata(
+        string ProfileId,
+        string ModPackName,
+        string GameSqPackDirectory,
+        string PackageSha256,
+        string SelectionFingerprint,
+        DateTimeOffset InstalledAtUtc,
+        DateTimeOffset UpdatedAtUtc,
+        bool IsEnabled,
+        int FormatVersion);
+}
+
+public sealed record TexToolsFontInstallState(
+    bool IsInstalled,
+    bool IsEnabled,
+    string? GameSqPackDirectory,
+    string? ModPackName);
+
+public sealed record TexToolsFontInstallResult(
+    string ModPackName,
+    int ResourceCount,
+    bool WasAlreadyInstalled);
+
+public sealed record TexToolsFontEngineProgress(
+    double Percent,
+    string Message);
