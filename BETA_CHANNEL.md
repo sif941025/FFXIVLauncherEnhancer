@@ -28,16 +28,20 @@ Stable currently uses `v1.0.4`. The next major development line uses Beta prerel
 
 ## SqPack Font Manager Beta test
 
-The Fonts window now stages TTMP2 font packages and previews the exact FDT/TEX resources that would be applied to SqPack. No external runtime-hook DLL is required by this workflow.
+The Fonts window can import TTMP2 font packs, preview their resources, apply a constrained set of FDT/TEX resources to SqPack, and restore the pre-transaction files. No XivAlexander or runtime-hook DLL is used.
 
 1. Open **Fonts** in Enhancer.
 2. Use **Download Font Generator** to install the official FontChanger generator (the download is checked against its published SHA-256).
-3. Create a font pack and export it as `.ttmp2`.
-4. Import the TTMP2 package into Enhancer. The app verifies the package and stores it under its own FontProfiles directory.
-5. For Wizard packages, select the exact options to include, then choose **Preview SqPack Plan** to review the target paths and MPD offsets.
+3. Create a font pack and export it as .ttmp2.
+4. Import the TTMP2 package into Enhancer. The app verifies the archive and stores it under its own FontProfiles directory.
+5. For Wizard packages, select the exact options, then choose **Preview SqPack Plan**.
+6. Select the FFXIV game folder, review the paths and resource count, fully close every FFXIV game process, then choose **Apply to SqPack**.
+7. Keep the generated backup. **Restore Original** returns DAT0, INDEX and INDEX2 to the transaction's pre-apply state.
 
-Legacy `.ttmp` imports and loose `.mpl` imports have been removed. TTMP2 manifest version `1.3s` remains supported.
+Legacy .ttmp imports and loose .mpl imports have been removed. TTMP2 manifest version 1.3s remains supported.
 
-Important: the current build only stages packages and prepares a validated apply plan. It does not yet write live `.dat`, `.index`, or `.index2` files. The transactional writer, backup/restore journal, game-process guard, and recovery tests must pass before live Apply is enabled.
+**Scope limitation:** this first writer only handles existing resources under common/font with FDT/TEX files in the Windows International client's 000000.win32.dat0 repository. It updates 000000.win32.index and 000000.win32.index2; it does not add new resource paths, support other DAT numbers, or apply general game mods. It refuses to write while FFXIV is running. It creates SHA-256-verified backups of all three repository files, stages and validates the updated DAT/index files, journals each commit stage, and attempts automatic rollback after a failed commit. Restore is blocked when the FFXIV game version no longer matches the backup version.
 
-For the International client, choose the `ChnAXIS` font preset for Chinese glyph coverage. The selected Windows font must contain the required glyphs.
+The writer has passed synthetic INDEX/INDEX2, DAT0, backup, restore and interruption-recovery tests, and the TTMP2 1.3s FDT/TEX block layouts have been checked. It has **not yet been integration-tested against a complete copied FFXIV installation**. Treat Apply as an experimental Beta feature, make a separate game backup before first use, and restore fonts before allowing the game to update.
+
+For the International client, choose the ChnAXIS font preset for Chinese glyph coverage. The selected Windows font must contain the required glyphs.
