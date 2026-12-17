@@ -34,7 +34,7 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 ## Important limitations for the first milestone
 
 - The first milestone uses the XivAlexander user-level mod directory and therefore treats font packs as a **shared profile set**, not per-XIVLauncher-account settings. Multiple game clients using the same XivAlexander data directory can see the same enabled packs.
-- Importing or toggling a pack does not hot-reload the game. The user should restart the game unless the installed runtime and the specific mod explicitly support a safe reload.
+- Importing a pack does not hot-reload the game. Enabling, disabling, or deleting profiles is blocked while a detected FFXIV game process is running; close all game clients first, then restart after changing a profile.
 - The user must have XivAlexander installed and its Modding feature enabled for the overlay to be active. Enhancer will not enable global automatic loading or modify the game folder as a side effect.
 - Fonts must contain the glyphs required by the target language. Selecting a font without Chinese glyph coverage cannot make missing Chinese characters appear.
 - Some in-game text uses fonts outside the standard AXIS / Jupiter / Meidinger / TrumpGothic families. The font generator documents these unaffected areas.
@@ -47,7 +47,7 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 - Lists Enhancer-owned profiles and supports enable, disable, and delete.
 - Downloads the official standalone FontChanger v0.0.0.13 generator on demand, verifies the exact upstream SHA-256, extracts it into the Enhancer tools folder, and opens it.
 - Does not yet detect every possible XivAlexander portable/custom installation or allow changing the TexToolsMods directory. Users must confirm their XivAlexander installation and Modding setting themselves.
-- Does not automatically close, restart, or hot-reload a game. When it sees a running `ffxiv_dx11` process, it reminds the user that the change requires a restart.
+- Does not automatically close, restart, or hot-reload a game. Importing a new pack leaves it disabled; enabling, disabling, or deleting profiles is blocked while any detected FFXIV game process is running.
 
 ## Chinese glyph coverage
 
