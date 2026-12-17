@@ -367,8 +367,7 @@ public static class SqPackFontApplyServiceTests
 
     private static TestFixture CreateFixture(
         string root,
-        bool includeIndex2FdtSynonym = false,
-        int dataSizeUnitBytes = 128)
+        bool includeIndex2FdtSynonym = false)
     {
         var game = Path.Combine(root, "game");
         var sqPack = Path.Combine(game, "sqpack", "ffxiv");
@@ -380,18 +379,15 @@ public static class SqPackFontApplyServiceTests
         var data = Path.Combine(sqPack, "000000.win32.dat0");
         var index1 = Path.Combine(sqPack, "000000.win32.index");
         var index2 = Path.Combine(sqPack, "000000.win32.index2");
-        File.WriteAllBytes(data, BuildDat0(dataSizeUnitBytes));
+        File.WriteAllBytes(data, BuildDat0());
         File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 384u : 256u));
         File.WriteAllBytes(index2, includeIndex2FdtSynonym ? BuildIndex2WithSynonym() : BuildIndex2());
 
         return new TestFixture(root, game, data, index1, index2);
     }
 
-    private static byte[] BuildDat0(int dataSizeUnitBytes = 128)
+    private static byte[] BuildDat0()
     {
-        if (dataSizeUnitBytes is not (128 or 8))
-            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
-
         var bytes = new byte[4096];
         "SqPack"u8.CopyTo(bytes);
         WriteUInt32(bytes, 0x0C, 1024);
@@ -401,7 +397,7 @@ public static class SqPackFontApplyServiceTests
             bytes[i] = (byte)(i % 251);
 
         WriteUInt32(bytes, 1024, 1024);
-        WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / dataSizeUnitBytes));
+        WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / 128));
         WriteUInt32(bytes, 1024 + 0x10, 1);
         WriteDigest(bytes, 1024 + 0x20, SHA1.HashData(bytes.AsSpan(2048)));
         WriteHeaderDigest(bytes, 1024);
