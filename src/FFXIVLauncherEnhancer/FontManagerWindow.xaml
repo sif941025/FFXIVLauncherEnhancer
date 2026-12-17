@@ -139,7 +139,7 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                     <StackPanel Grid.Row="3" Margin="0,10,0,0">
-                        <Button Content="Import TTMP2" Style="{StaticResource AccentButton}"
+                        <Button x:Name="ImportFontButton" Content="Import TTMP2" Style="{StaticResource AccentButton}"
                                 Click="ImportFontPackButton_Click" HorizontalAlignment="Stretch"/>
                         <Button Content="Open Package Folder" Click="OpenPackageFolderButton_Click"
                                 HorizontalAlignment="Stretch" Margin="0,7,0,0"/>
@@ -152,6 +152,7 @@
                     CornerRadius="10" Padding="16">
                 <Grid>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -183,6 +184,26 @@
 
                     <Border Grid.Row="1" Background="{DynamicResource ThemeBrush_111722}"
                             BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1"
+                            CornerRadius="7" Padding="9" Margin="0,10,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="FFXIV game folder" FontSize="11" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBox x:Name="GameFolderTextBox" Grid.Column="1" Height="32"
+                                     VerticalContentAlignment="Center" Padding="8,4"
+                                     TextChanged="GameFolderTextBox_TextChanged"
+                                     ToolTip="Folder containing ffxiv_dx11.exe or its parent installation folder"/>
+                            <Button Grid.Column="2" Content="Browse" Click="BrowseGameFolderButton_Click"
+                                    Margin="8,0,0,0" Padding="10,5"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="2" Background="{DynamicResource ThemeBrush_111722}"
+                            BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1"
                             CornerRadius="7" Padding="10" Margin="0,12,0,10">
                         <StackPanel>
                             <TextBlock Text="Wizard package options" FontWeight="SemiBold" FontSize="12"/>
@@ -204,7 +225,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Grid Grid.Row="2" Margin="0,0,0,8">
+                    <Grid Grid.Row="3" Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -217,7 +238,7 @@
                                    VerticalAlignment="Center"/>
                     </Grid>
 
-                    <DataGrid Grid.Row="3" x:Name="PlannedResourcesDataGrid"
+                    <DataGrid Grid.Row="4" x:Name="PlannedResourcesDataGrid"
                               AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" CanUserDeleteRows="False"
                               HeadersVisibility="Column"
@@ -234,10 +255,23 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <TextBlock Grid.Row="4" x:Name="SafetyTextBlock"
-                               Text="Preview only. Live SqPack writes are disabled until the transactional writer, backup and restore verification are complete."
-                               FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
-                               TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    <Grid Grid.Row="5" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="SafetyTextBlock"
+                                   Text="Only common/font FDT/TEX resources in 000000 DAT0 are supported. A verified backup is created before applying."
+                                   FontSize="10" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Button x:Name="ApplyFontButton" Grid.Column="1" Content="Apply to SqPack"
+                                Style="{StaticResource AccentButton}" Click="ApplyFontButton_Click"
+                                IsEnabled="False" Margin="4,0" Padding="12,7"/>
+                        <Button x:Name="RestoreOriginalFontsButton" Grid.Column="2" Content="Restore Original"
+                                Style="{StaticResource DangerButton}" Click="RestoreOriginalFontsButton_Click"
+                                IsEnabled="False" Margin="4,0,0,0" Padding="12,7"/>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
