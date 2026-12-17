@@ -23,5 +23,6 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/Ttmp2Inspector.cs" Link="Services/Ttmp2Inspector.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SqPackFontPackageService.cs" Link="Services/SqPackFontPackageService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/FdtTextureCompatibilityValidator.cs" Link="Services/FdtTextureCompatibilityValidator.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SQLiteSingleFileCompatibility.cs" Link="Services/SQLiteSingleFileCompatibility.cs" />
   </ItemGroup>
 </Project>
