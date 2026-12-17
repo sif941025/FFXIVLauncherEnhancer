@@ -73,6 +73,9 @@ failures += fakeLaunchFailures;
 var gamePathReaderFailures = RunXivLauncherGamePathReaderTests();
 failures += gamePathReaderFailures;
 
+var ttmp2InspectorFailures = Ttmp2InspectorTests.Run();
+failures += ttmp2InspectorFailures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
