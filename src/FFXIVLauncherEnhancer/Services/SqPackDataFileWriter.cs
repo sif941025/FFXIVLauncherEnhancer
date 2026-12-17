@@ -143,7 +143,7 @@ internal static class SqPackDataFileWriter
         BinaryPrimitives.WriteUInt32LittleEndian(sqPackHeader.AsSpan(0x20, 4), uint.MaxValue);
         BinaryPrimitives.WriteUInt32LittleEndian(sqPackHeader.AsSpan(ModMarkerOffset, 4), ModifiedFullMarker);
         BinaryPrimitives.WriteUInt32LittleEndian(sqPackHeader.AsSpan(ModMarkerOffset + 4, 4), ModifiedFullMarker);
-        WriteDigest(sqPackHeader, 960, SHA1.HashData(sqPackHeader.AsSpan(0, 960)));
+        WriteDigest(sqPackHeader, 960, SHA1.HashData(sqPackHeader.AsSpan(0, 959)));
 
         var dataHeader = new byte[DataHeaderSize];
         BinaryPrimitives.WriteUInt32LittleEndian(dataHeader.AsSpan(0, 4), DataHeaderSize);
@@ -199,7 +199,7 @@ internal static class SqPackDataFileWriter
 
         BinaryPrimitives.WriteUInt32LittleEndian(sqPackHeader.AsSpan(ModMarkerOffset, 4), ModifiedFullMarker);
         BinaryPrimitives.WriteUInt32LittleEndian(sqPackHeader.AsSpan(ModMarkerOffset + 4, 4), ModifiedFullMarker);
-        var sqPackDigest = SHA1.HashData(sqPackHeader.AsSpan(0, 960));
+        var sqPackDigest = SHA1.HashData(sqPackHeader.AsSpan(0, 959));
         sqPackHeader.AsSpan(960, 64).Clear();
         sqPackDigest.CopyTo(sqPackHeader.AsSpan(960, sqPackDigest.Length));
 
