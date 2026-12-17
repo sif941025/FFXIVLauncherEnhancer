@@ -282,49 +282,55 @@ public static class SqPackFontApplyServiceTests
             Check("a retried restore completes successfully",
                 retry.Status == "Restored" && FilesEqual(restoreRollbackFixture, restoreRollbackOriginal));
 
+            void VerifySourceDatIsRehomed(string scenario, TestFixture fixture)
+            {
+                var originalFiles = CaptureTargets(fixture);
+                var originalData = originalFiles[Path.GetFileName(fixture.Data)];
+                var newDat1 = Path.Combine(
+                    Path.GetDirectoryName(fixture.Data)!,
+                    "000000.win32.dat1");
+
+                var applied = service.Apply(
+                    fixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+
+                var appliedIndex1 = SqPackIndexEditor.Load(fixture.Index1, isIndex2: false);
+                var appliedIndex2 = SqPackIndexEditor.Load(fixture.Index2, isIndex2: true);
+                Check(
+                    scenario + ": readable font resources are moved to a new DAT1 while the source DAT0 remains byte-identical",
+                    applied.Status == "Committed" &&
+                    File.Exists(newDat1) &&
+                    File.ReadAllBytes(fixture.Data).AsSpan().SequenceEqual(originalData));
+
+                Check(
+                    scenario + ": INDEX and INDEX2 both resolve font resources to DAT1",
+                    appliedIndex1.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                    appliedIndex2.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                    appliedIndex1.GetDataFileId("common/font/font1.tex") == 1 &&
+                    appliedIndex2.GetDataFileId("common/font/font1.tex") == 1 &&
+                    appliedIndex1.GetDataFileCount() == 2 &&
+                    appliedIndex2.GetDataFileCount() == 2);
+
+                var restored = service.RestoreLatest(fixture.GameDirectory);
+                Check(
+                    scenario + ": Restore Original removes DAT1 and returns DAT0/INDEX/INDEX2 byte-identically",
+                    restored.Status == "Restored" &&
+                    !File.Exists(newDat1) &&
+                    FilesEqual(fixture, originalFiles));
+            }
+
             var invalidDatDigestFixture = CreateFixture(Path.Combine(root, "invalid-dat-digest"));
             var invalidDatDigestBytes = File.ReadAllBytes(invalidDatDigestFixture.Data);
             invalidDatDigestBytes[2048 + 17] ^= 0x5A;
             File.WriteAllBytes(invalidDatDigestFixture.Data, invalidDatDigestBytes);
-            var invalidDatDigestSnapshot = CaptureTargets(invalidDatDigestFixture);
-            var invalidDatDigestRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    invalidDatDigestFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
-            {
-                invalidDatDigestRejected = true;
-            }
-            Check("DAT0 data-area SHA-1 mismatch is rejected before any live write",
-                invalidDatDigestRejected && FilesEqual(invalidDatDigestFixture, invalidDatDigestSnapshot));
+            VerifySourceDatIsRehomed("DAT0 data SHA-1 mismatch", invalidDatDigestFixture);
 
             var trailingDatFixture = CreateFixture(Path.Combine(root, "trailing-dat-bytes"));
             var trailingDatBytes = File.ReadAllBytes(trailingDatFixture.Data);
             var trailingData = Enumerable.Repeat((byte)0xA5, 256).ToArray();
-            var trailingDatExpanded = trailingDatBytes.Concat(trailingData).ToArray();
-            File.WriteAllBytes(trailingDatFixture.Data, trailingDatExpanded);
-            var trailingDatSnapshot = CaptureTargets(trailingDatFixture);
-            var trailingDatRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    trailingDatFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("trailing bytes beyond the declared DAT0 data region", StringComparison.Ordinal) &&
-                ex.Message.Contains("Data SHA-1: mismatch", StringComparison.Ordinal))
-            {
-                trailingDatRejected = true;
-            }
-            Check("DAT0 trailing data with a stale header is rejected before any live write",
-                trailingDatRejected && FilesEqual(trailingDatFixture, trailingDatSnapshot));
+            File.WriteAllBytes(trailingDatFixture.Data, trailingDatBytes.Concat(trailingData).ToArray());
+            VerifySourceDatIsRehomed("DAT0 has unindexed trailing bytes and a stale size header", trailingDatFixture);
 
             var eightByteUnitFixture = CreateFixture(Path.Combine(root, "unsupported-8-byte-unit"));
             var eightByteUnitBytes = File.ReadAllBytes(eightByteUnitFixture.Data);
@@ -334,47 +340,14 @@ public static class SqPackFontApplyServiceTests
                 (uint)((eightByteUnitBytes.Length - 2048) / 8));
             WriteHeaderDigest(eightByteUnitBytes, 1024);
             File.WriteAllBytes(eightByteUnitFixture.Data, eightByteUnitBytes);
-            var eightByteUnitSnapshot = CaptureTargets(eightByteUnitFixture);
-            var eightByteUnitRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    eightByteUnitFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("128-byte units", StringComparison.Ordinal) &&
-                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal))
-            {
-                eightByteUnitRejected = true;
-            }
-            Check("DAT0 size fields using the legacy 8-byte interpretation are rejected",
-                eightByteUnitRejected && FilesEqual(eightByteUnitFixture, eightByteUnitSnapshot));
+            VerifySourceDatIsRehomed("DAT0 uses a legacy 8-byte size interpretation", eightByteUnitFixture);
 
             var invalidDatSizeFixture = CreateFixture(Path.Combine(root, "invalid-dat-size"));
             var invalidDatBytes = File.ReadAllBytes(invalidDatSizeFixture.Data);
             WriteUInt32(invalidDatBytes, 1024 + 0x0C, 1u);
             WriteHeaderDigest(invalidDatBytes, 1024);
             File.WriteAllBytes(invalidDatSizeFixture.Data, invalidDatBytes);
-            var invalidDatSnapshot = CaptureTargets(invalidDatSizeFixture);
-            var invalidDatSizeRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    invalidDatSizeFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
-                ex.Message.Contains("Data SHA-1: verified", StringComparison.Ordinal) &&
-                ex.Message.Contains("header[0x08]", StringComparison.Ordinal))
-            {
-                invalidDatSizeRejected = true;
-            }
-            Check("unrecognized DAT0 size values are rejected using the 128-byte field definition",
-                invalidDatSizeRejected && FilesEqual(invalidDatSizeFixture, invalidDatSnapshot));
+            VerifySourceDatIsRehomed("DAT0 has an invalid declared size", invalidDatSizeFixture);
 
             var invalidDatCombinedFixture = CreateFixture(
                 Path.Combine(root, "invalid-dat-size-and-digest"));
@@ -383,24 +356,7 @@ public static class SqPackFontApplyServiceTests
             invalidDatCombinedBytes[2048 + 17] ^= 0x5A;
             WriteHeaderDigest(invalidDatCombinedBytes, 1024);
             File.WriteAllBytes(invalidDatCombinedFixture.Data, invalidDatCombinedBytes);
-            var invalidDatCombinedSnapshot = CaptureTargets(invalidDatCombinedFixture);
-            var invalidDatCombinedRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    invalidDatCombinedFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
-                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
-            {
-                invalidDatCombinedRejected = true;
-            }
-            Check("DAT0 size and data-digest failures are reported together without modifying files",
-                invalidDatCombinedRejected &&
-                FilesEqual(invalidDatCombinedFixture, invalidDatCombinedSnapshot));
+            VerifySourceDatIsRehomed("DAT0 has both size-header and data-digest mismatches", invalidDatCombinedFixture);
 
             var invalidPlanFixture = CreateFixture(Path.Combine(root, "invalid-plan"));
             var beforeInvalidPlan = CaptureTargets(invalidPlanFixture);
