@@ -295,7 +295,7 @@ public sealed class SqPackFontApplyService
             .Where(x => x is not null)
             .Cast<SqPackFontTransactionManifest>()
             .Where(x => string.Equals(x.GameDirectory, gameDirectory, StringComparison.OrdinalIgnoreCase))
-            .Where(x => x.Status is "Committed" or "RollbackFailed" or "Applying" or "DataCommitted" or "Index1Committed" or "Index2Committed" or "RestoreRolledBack" or "RestoreRollbackFailed")
+            .Where(x => IsRestorableStatus(x.Status))
             .OrderByDescending(x => x.CreatedAtUtc)
             .ToArray();
 
@@ -379,7 +379,9 @@ public sealed class SqPackFontApplyService
             {
                 try
                 {
-                    foreach (var rollback in rollbackFiles.Where(x => restored.Contains(x.TargetPath, StringComparer.OrdinalIgnoreCase)))
+                    // Restore the complete snapshot taken immediately before this restore attempt.
+                    // This also repairs a previous restore attempt that was interrupted between files.
+                    foreach (var rollback in rollbackFiles)
                     {
                         var temp = rollback.TargetPath + "." + manifest.TransactionId + ".rollback";
                         File.Copy(rollback.BackupPath, temp, overwrite: true);
@@ -429,7 +431,7 @@ public sealed class SqPackFontApplyService
             .Select(TryReadManifest)
             .Where(x => x is not null &&
                         string.Equals(x.GameDirectory, gameDirectory, StringComparison.OrdinalIgnoreCase) &&
-                        x.Status is "Committed" or "RollbackFailed" or "Applying" or "DataCommitted" or "Index1Committed" or "Index2Committed")
+                        IsRestorableStatus(x.Status))
             .OrderByDescending(x => x!.CreatedAtUtc)
             .FirstOrDefault()?.BackupDirectory;
     }
@@ -1232,6 +1234,20 @@ public sealed class SqPackFontApplyService
 
     private static ushort ReadUInt16(byte[] data, int offset) =>
         BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+
+    private static bool IsRestorableStatus(string status) =>
+        status is "Committed" or
+            "RollbackFailed" or
+            "RollingBack" or
+            "Applying" or
+            "DataCommitted" or
+            "Index1Committed" or
+            "Index2Committed" or
+            "RestoreFailed" or
+            "Restoring" or
+            "RestoreProgress" or
+            "RestoreRolledBack" or
+            "RestoreRollbackFailed";
 
     private static int RestoreOrder(string name) =>
         name.Equals(DataFileName, StringComparison.OrdinalIgnoreCase) ? 0 :
