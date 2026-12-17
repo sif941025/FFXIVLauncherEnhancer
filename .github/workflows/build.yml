@@ -389,6 +389,18 @@ jobs:
           foreach ($required in @("EnsureFrameworkCacheSchema(", "FindUnsafeFontBaseResourcesAsync(", "Dat.IsOriginalDat(", "CREATE TABLE IF NOT EXISTS", "TexToolsCacheBackups")) {
             if (-not $fontEngine.Contains($required)) { throw "TexTools cache validation or safe-base preflight is missing: $required" }
           }
+          foreach ($required in @("EnsureFrameworkModListExists(", "CreateModlist", "BindingFlags.NonPublic", "XivMods.json")) {
+            if (-not $fontEngine.Contains($required)) { throw "TexTools mod-list bootstrap is missing: $required" }
+          }
+
+          $betaInstaller = Get-Content "installer/FFXIVLauncherEnhancer.Beta.iss" -Raw
+          foreach ($required in @("PrivilegesRequired=lowest", "CloseApplications=yes", "PrepareToInstall", "CloseEnhancerBeforeInstall.ps1", "ShellExec('runas'", "ewWaitUntilTerminated")) {
+            if (-not $betaInstaller.Contains($required)) { throw "Beta in-place update protection is missing: $required" }
+          }
+          $betaInstallerHelper = Get-Content "installer/CloseEnhancerBeforeInstall.ps1" -Raw
+          foreach ($required in @("FFXIVLauncherEnhancer.exe", "ExecutablePath", "OrdinalIgnoreCase", "CloseMainWindow()", "WaitForExit", "NativeErrorCode -eq 5", "exit 10")) {
+            if (-not $betaInstallerHelper.Contains($required)) { throw "Beta exact-path process shutdown helper is missing: $required" }
+          }
           $appStartup = Get-Content "src/FFXIVLauncherEnhancer/App.xaml.cs" -Raw
           if (-not $appStartup.Contains("Directory.SetCurrentDirectory(AppContext.BaseDirectory)")) {
             throw "The single-file app must set its working directory so xivModdingFramework can find Resources/SQL."
