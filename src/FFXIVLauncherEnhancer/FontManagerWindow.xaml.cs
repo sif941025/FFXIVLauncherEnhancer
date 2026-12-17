@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using FFXIVLauncherEnhancer.Services;
 using Microsoft.Win32;
 
@@ -29,7 +30,11 @@ public partial class FontManagerWindow : Window
 
         _language = LocalizationService.Normalize(language);
         _fontResetService = new XivAlexanderFontResetService(_fontModService);
-        FontProfilesListBox.ItemsSource = _profiles;
+        FontProfilesItemsControl.ItemsSource = _profiles;
+        FontProfilesScrollViewer.AddHandler(
+            UIElement.PreviewMouseWheelEvent,
+            new MouseWheelEventHandler(FontProfilesScrollViewer_PreviewMouseWheel),
+            handledEventsToo: true);
 
         Loaded += (_, _) =>
         {
@@ -45,36 +50,59 @@ public partial class FontManagerWindow : Window
     private void RefreshProfiles()
     {
         _profiles.Clear();
-        foreach (var profile in _fontModService.GetProfiles())
+        var packs = _fontModService.GetAllModPacks();
+
+        foreach (var pack in packs)
         {
-            var enabledText = profile.IsEnabled
+            var enabledText = pack.IsEnabled
                 ? LocalizationService.Translate("Enabled", _language)
                 : LocalizationService.Translate("Disabled", _language);
-            var statusText = LocalizationService.Format(
-                "{0} · Imported {1}",
-                _language,
-                enabledText,
-                profile.ImportedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm"));
+
+            var statusText = pack.IsManagedByEnhancer
+                ? LocalizationService.Format(
+                    "{0} · Imported {1}",
+                    _language,
+                    enabledText,
+                    pack.ImportedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm"))
+                : LocalizationService.Format(
+                    "{0} · External TTMP pack · Folder: {1}",
+                    _language,
+                    enabledText,
+                    pack.SourceFileName);
 
             _profiles.Add(new FontProfileRow(
-                profile.Id,
-                profile.Name,
-                profile.SourceFileName,
-                profile.IsEnabled,
+                pack.Id,
+                pack.Name,
+                pack.SourceFileName,
+                pack.IsEnabled,
                 statusText,
-                LocalizationService.Translate(profile.IsEnabled ? "Disable" : "Enable", _language)));
+                pack.IsManagedByEnhancer
+                    ? LocalizationService.Translate(pack.IsEnabled ? "Disable" : "Enable", _language)
+                    : LocalizationService.Translate("External", _language),
+                pack.IsManagedByEnhancer
+                    ? LocalizationService.Translate("Delete", _language)
+                    : LocalizationService.Translate("Read-only", _language),
+                pack.IsManagedByEnhancer));
         }
 
         EmptyProfilesTextBlock.Visibility = _profiles.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+        var managedCount = packs.Count(pack => pack.IsManagedByEnhancer);
+        var externalCount = packs.Count - managedCount;
+        ProfilesCountTextBlock.Text = LocalizationService.Format(
+            "{0} TTMP pack(s) · {1} managed · {2} external",
+            _language,
+            packs.Count,
+            managedCount,
+            externalCount);
     }
 
     private void RefreshRuntimeStatus()
     {
         var diagnostics = _runtimeInspector.Inspect(_fontModService.TexToolsModsDirectory);
         var injection = _injectionDetector.Inspect();
-        var profileCount = _fontModService.GetProfiles().Count;
+        var profileCount = _fontModService.GetAllModPacks().Count;
 
         if (!injection.GameRunning)
         {
@@ -253,6 +281,24 @@ public partial class FontManagerWindow : Window
             ImportFontFiles(dialog.FileNames);
     }
 
+    private void FontProfilesScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer scrollViewer || scrollViewer.ScrollableHeight <= 0)
+            return;
+
+        var configuredLines = SystemParameters.WheelScrollLines;
+        var scrollAmount = configuredLines == -1
+            ? scrollViewer.ViewportHeight
+            : Math.Max(1, configuredLines) * 42d;
+        var direction = Math.Sign(e.Delta);
+        scrollViewer.ScrollToVerticalOffset(Math.Clamp(
+            scrollViewer.VerticalOffset - direction * scrollAmount,
+            0,
+            scrollViewer.ScrollableHeight));
+
+        e.Handled = true;
+    }
+
     private void FontManager_PreviewDragOver(object sender, DragEventArgs e)
     {
         if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
@@ -350,12 +396,8 @@ public partial class FontManagerWindow : Window
             RefreshProfiles();
             RefreshRuntimeStatus();
 
-            var mostRecent = _profiles.LastOrDefault();
-            if (mostRecent is not null)
-            {
-                FontProfilesListBox.SelectedItem = mostRecent;
-                FontProfilesListBox.ScrollIntoView(mostRecent);
-            }
+            FontProfilesScrollViewer.UpdateLayout();
+            FontProfilesScrollViewer.ScrollToEnd();
         }
 
         if (errors.Count == 0)
@@ -387,7 +429,7 @@ public partial class FontManagerWindow : Window
 
     private void ToggleProfileButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: FontProfileRow row })
+        if (sender is not Button { Tag: FontProfileRow row } || !row.IsManagedByEnhancer)
             return;
 
         if (IsGameRunning())
@@ -475,7 +517,7 @@ public partial class FontManagerWindow : Window
 
     private void DeleteProfileButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: FontProfileRow row })
+        if (sender is not Button { Tag: FontProfileRow row } || !row.IsManagedByEnhancer)
             return;
 
         if (IsGameRunning())
@@ -680,5 +722,7 @@ public partial class FontManagerWindow : Window
         string SourceFileName,
         bool IsEnabled,
         string StatusText,
-        string ToggleText);
+        string ToggleText,
+        string DeleteText,
+        bool IsManagedByEnhancer);
 }

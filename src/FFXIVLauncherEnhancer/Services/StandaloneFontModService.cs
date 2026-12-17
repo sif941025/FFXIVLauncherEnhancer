@@ -171,6 +171,97 @@ public sealed class StandaloneFontModService
             .ToArray();
     }
 
+    /// <summary>
+    /// Lists every valid TTMP mod-pack folder in XivAlexander's search directory.
+    /// Enhancer-owned packs are manageable; packs installed by other tools are
+    /// displayed read-only so users can see what XivAlexander may load.
+    /// </summary>
+    public IReadOnlyList<StandaloneFontModPack> GetAllModPacks()
+    {
+        if (!Directory.Exists(_texToolsModsDirectory))
+            return [];
+
+        var packs = new List<StandaloneFontModPack>();
+        var managedProfiles = GetProfiles();
+        var managedDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var profile in managedProfiles)
+        {
+            var directory = Path.GetFullPath(profile.DirectoryPath);
+            managedDirectories.Add(directory);
+            packs.Add(new StandaloneFontModPack(
+                profile.Id,
+                profile.Name,
+                profile.SourceFileName,
+                profile.ImportedAtUtc,
+                profile.IsEnabled,
+                directory,
+                IsManagedByEnhancer: true));
+        }
+
+        try
+        {
+            foreach (var directory in Directory.EnumerateDirectories(
+                         _texToolsModsDirectory, "*", SearchOption.TopDirectoryOnly))
+            {
+                var fullDirectory = Path.GetFullPath(directory);
+                if (managedDirectories.Contains(fullDirectory) || !HasModPackFiles(fullDirectory))
+                    continue;
+
+                var isEnabled = !File.Exists(Path.Combine(fullDirectory, DisableFileName));
+                var directoryName = Path.GetFileName(fullDirectory);
+                packs.Add(new StandaloneFontModPack(
+                    Id: directoryName,
+                    Name: ReadModPackName(fullDirectory) ?? directoryName,
+                    SourceFileName: directoryName,
+                    ImportedAtUtc: new DateTimeOffset(Directory.GetCreationTimeUtc(fullDirectory), TimeSpan.Zero),
+                    IsEnabled: isEnabled,
+                    DirectoryPath: fullDirectory,
+                    IsManagedByEnhancer: false));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Preserve any Enhancer-owned entries already discovered; external
+            // folders that cannot be inspected are simply omitted.
+        }
+
+        return packs
+            .OrderBy(pack => pack.ImportedAtUtc)
+            .ThenBy(pack => pack.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static string? ReadModPackName(string directory)
+    {
+        var manifestPath = FindSiblingFile(directory, "TTMPL.mpl");
+        if (manifestPath is null)
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return null;
+
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (property.Name.Equals("Name", StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.String)
+                {
+                    var name = property.Value.GetString()?.Trim();
+                    return string.IsNullOrWhiteSpace(name) ? null : name;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // External packs may have a non-JSON manifest from an older tool.
+        }
+
+        return null;
+    }
+
     public StandaloneFontProfile SetEnabled(string profileId, bool enabled)
     {
         var directory = GetOwnedProfileDirectory(profileId);
@@ -403,3 +494,12 @@ public sealed record StandaloneFontProfile(
     DateTimeOffset ImportedAtUtc,
     bool IsEnabled,
     string DirectoryPath);
+
+public sealed record StandaloneFontModPack(
+    string Id,
+    string Name,
+    string SourceFileName,
+    DateTimeOffset ImportedAtUtc,
+    bool IsEnabled,
+    string DirectoryPath,
+    bool IsManagedByEnhancer);

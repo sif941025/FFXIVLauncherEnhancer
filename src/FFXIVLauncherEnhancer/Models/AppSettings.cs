@@ -39,4 +39,7 @@ public sealed class AppSettings
 
     // Stable users can opt in to the separately installed Beta channel.
     public bool EnableBetaChannel { get; set; }
+
+    // Optional local FFXIV executable used by Dalamud Fake Launch test sessions.
+    public string? TestGameExecutablePath { get; set; }
 }

@@ -67,6 +67,12 @@ failures += backupFailures;
 var fontProfileFailures = RunStandaloneFontProfileTests();
 failures += fontProfileFailures;
 
+var fakeLaunchFailures = RunFakeLaunchCommandTests();
+failures += fakeLaunchFailures;
+
+var gamePathReaderFailures = RunXivLauncherGamePathReaderTests();
+failures += gamePathReaderFailures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
@@ -803,6 +809,16 @@ static int RunStandaloneFontProfileTests()
             diagnostics.ActiveExternalModPacks.Count == 1 &&
             diagnostics.ActiveExternalModPacks[0] == "Legacy_Font_Pack");
 
+        var allModPacks = service.GetAllModPacks();
+        Check("font manager inventory lists Enhancer-owned and external XivAlexander TTMP packs",
+            allModPacks.Count == service.GetProfiles().Count + 2 &&
+            allModPacks.Any(pack => pack.SourceFileName == "Legacy_Font_Pack" && !pack.IsManagedByEnhancer) &&
+            allModPacks.Any(pack => pack.SourceFileName == "Disabled_Legacy_Pack" && !pack.IsManagedByEnhancer));
+        Check("external TTMP pack inventory preserves enabled and disabled markers without claiming ownership",
+            allModPacks.Single(pack => pack.SourceFileName == "Legacy_Font_Pack").IsEnabled &&
+            !allModPacks.Single(pack => pack.SourceFileName == "Disabled_Legacy_Pack").IsEnabled &&
+            allModPacks.Where(pack => !pack.IsManagedByEnhancer).All(pack => !Guid.TryParseExact(pack.Id, "N", out _)));
+
         var legacyConfigDirectory = Path.Combine(root, "LegacyXivAlexander");
         Directory.CreateDirectory(legacyConfigDirectory);
         var legacyConfigPath = Path.Combine(legacyConfigDirectory, "game.JP.2026.11.25.0000.0000.json");
@@ -936,7 +952,7 @@ static int RunStandaloneFontProfileTests()
     }
 
     Console.WriteLine();
-    Console.WriteLine($"{37 - failures}/37 standalone font manager, import, and config tests passed.");
+    Console.WriteLine($"{39 - failures}/39 standalone font inventory, import, and config tests passed.");
     return failures;
 
     void Check(string name, bool passed)
@@ -985,5 +1001,165 @@ static int RunStandaloneFontProfileTests()
         var entry = archive.CreateEntry(path);
         using var writer = new StreamWriter(entry.Open());
         writer.Write(value);
+    }
+}
+
+static int RunFakeLaunchCommandTests()
+{
+    var failures = 0;
+    var profilePaths = new DalamudProfilePaths(
+        Root: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher",
+        ConfigurationPath: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\dalamudConfig.json",
+        PluginDirectory: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\installedPlugins",
+        DevPluginDirectory: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\devPlugins",
+        PluginConfigsDirectory: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\pluginConfigs",
+        UiConfigurationPath: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\dalamudUI.ini",
+        VfsDatabasePath: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\dalamudVfs.db",
+        LogsDirectory: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\logs",
+        TempDirectory: @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\temp",
+        IsShared: true);
+
+    var gamePath = @"D:\\Games\\FINAL FANTASY XIV\\game\\ffxiv_dx11.exe";
+    var argumentsWithoutPlugins = DalamudFakeLaunchCommand.BuildArguments(
+        gamePath,
+        @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\addon\\Hooks\\1.0.0",
+        profilePaths.ConfigurationPath,
+        profilePaths.PluginDirectory,
+        @"C:\\Users\\Tester\\AppData\\Roaming\\XIVLauncher\\dalamudAssets\\123",
+        profilePaths.TempDirectory,
+        profilePaths.LogsDirectory,
+        "english",
+        delayInitializeMs: 60000,
+        loadPlugins: false);
+
+    Check("Fake Launch invokes the official launch -f command with the selected FFXIV executable",
+        argumentsWithoutPlugins.Take(6).SequenceEqual(new[] { "launch", "-f", "-g", Path.GetFullPath(gamePath), "-m", "inject" }));
+    Check("Fake Launch passes the selected Dalamud shared profile paths",
+        argumentsWithoutPlugins.Contains($"--dalamud-configuration-path={Path.GetFullPath(profilePaths.ConfigurationPath)}") &&
+        argumentsWithoutPlugins.Contains($"--dalamud-plugin-directory={Path.GetFullPath(profilePaths.PluginDirectory)}"));
+    Check("Fake Launch disables plugins when the user chooses Dalamud-only mode",
+        argumentsWithoutPlugins.Contains("--no-plugin"));
+    Check("Fake Launch clamps its initialization delay to the supported maximum",
+        argumentsWithoutPlugins.Contains("--dalamud-delay-initialize=30000"));
+    Check("Fake Launch does not include account, password, OTP, or session-token arguments",
+        !argumentsWithoutPlugins.Any(argument =>
+            argument.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+            argument.Contains("otp", StringComparison.OrdinalIgnoreCase) ||
+            argument.Contains("token", StringComparison.OrdinalIgnoreCase) ||
+            argument.Equals("--account", StringComparison.OrdinalIgnoreCase) ||
+            argument.Contains("session", StringComparison.OrdinalIgnoreCase)));
+
+    var argumentsWithPlugins = DalamudFakeLaunchCommand.BuildArguments(
+        gamePath,
+        @"C:\\Dalamud\\Injector",
+        profilePaths.ConfigurationPath,
+        profilePaths.PluginDirectory,
+        @"C:\\Dalamud\\Assets",
+        profilePaths.TempDirectory,
+        profilePaths.LogsDirectory,
+        "english",
+        delayInitializeMs: 0,
+        loadPlugins: true);
+    Check("Fake Launch leaves plugin loading enabled only when explicitly selected",
+        !argumentsWithPlugins.Contains("--no-plugin"));
+
+    var invalidGamePathRejected = false;
+    try
+    {
+        _ = DalamudFakeLaunchCommand.BuildArguments(
+            @"D:\\Games\\FFXIV\\game\\launcher.exe",
+            @"C:\\Dalamud\\Injector",
+            profilePaths.ConfigurationPath,
+            profilePaths.PluginDirectory,
+            @"C:\\Dalamud\\Assets",
+            profilePaths.TempDirectory,
+            profilePaths.LogsDirectory,
+            "english",
+            delayInitializeMs: 0,
+            loadPlugins: false);
+    }
+    catch (ArgumentException)
+    {
+        invalidGamePathRejected = true;
+    }
+    Check("Fake Launch rejects a non-FFXIV executable", invalidGamePathRejected);
+
+    Console.WriteLine();
+    Console.WriteLine($"{7 - failures}/7 Fake Launch command tests passed.");
+    return failures;
+
+    void Check(string name, bool passed)
+    {
+        Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+        if (!passed)
+            failures++;
+    }
+}
+
+static int RunXivLauncherGamePathReaderTests()
+{
+    var failures = 0;
+    var root = Path.Combine(Path.GetTempPath(), "FFXIVLauncherEnhancer-GamePathTests", Guid.NewGuid().ToString("N"));
+
+    try
+    {
+        var installRoot = Path.Combine(root, "Final Fantasy XIV");
+        var gameDirectory = Path.Combine(installRoot, "game");
+        Directory.CreateDirectory(gameDirectory);
+        var executable = Path.Combine(gameDirectory, "ffxiv_dx11.exe");
+        File.WriteAllText(executable, "test");
+        File.WriteAllText(Path.Combine(gameDirectory, "ffxivgame.ver"), "2026.12.17.0000.0000");
+
+        var configPath = Path.Combine(root, "launcherConfigV3.json");
+        File.WriteAllText(configPath, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            GamePath = installRoot
+        }));
+
+        var reader = new XivLauncherGamePathReader(configPath);
+        Check("XIVLauncher GamePath is resolved to game\\ffxiv_dx11.exe",
+            string.Equals(reader.ReadGameExecutablePath(), Path.GetFullPath(executable), StringComparison.OrdinalIgnoreCase));
+        Check("XIVLauncher game path reader is read-only",
+            System.Text.Json.JsonDocument.Parse(File.ReadAllText(configPath)).RootElement.TryGetProperty("GamePath", out _));
+
+        var gameDirectoryReader = new XivLauncherGamePathReader(configPath);
+        File.WriteAllText(configPath, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            GamePath = gameDirectory
+        }));
+        Check("XIVLauncher GamePath also accepts a path that already points to the game folder",
+            string.Equals(gameDirectoryReader.ReadGameExecutablePath(), Path.GetFullPath(executable), StringComparison.OrdinalIgnoreCase));
+
+        File.WriteAllText(configPath, "{ invalid json");
+        Check("invalid XIVLauncher config safely returns no game path",
+            new XivLauncherGamePathReader(configPath).ReadGameExecutablePath() is null);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"FAIL  XIVLauncher game path reader test setup: {ex}");
+        failures++;
+    }
+    finally
+    {
+        try
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+        catch
+        {
+            // Best-effort cleanup of test files.
+        }
+    }
+
+    Console.WriteLine();
+    Console.WriteLine($"{4 - failures}/4 XIVLauncher game path tests passed.");
+    return failures;
+
+    void Check(string name, bool passed)
+    {
+        Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+        if (!passed)
+            failures++;
     }
 }

@@ -394,6 +394,12 @@
                         Background="#0F766E" BorderBrush="#0D9488"
                         Foreground="{DynamicResource AccentForegroundBrush}"
                         ToolTip="Open the official XIVLauncher without auto-login to manage its settings and accounts."/>
+                <Button x:Name="FakeLaunchButton"
+                        Content="Fake Launch (Test)" Click="FakeLaunchButton_Click"
+                        Padding="13,10" Margin="0,0,8,8" Height="38"
+                        Background="{DynamicResource ThemeBrush_5140A5}" BorderBrush="{DynamicResource ThemeBrush_8069E8}"
+                        Foreground="{DynamicResource AccentForegroundBrush}"
+                        ToolTip="Start FFXIV with the official Dalamud local Fake Launch test arguments. This does not sign in to online services."/>
                 <ItemsControl x:Name="CustomQuickLinksItemsControl" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

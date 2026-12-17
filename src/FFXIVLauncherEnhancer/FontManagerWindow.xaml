@@ -210,54 +210,65 @@
                     <TextBlock Text="Drop .ttmp, .ttmp2 or TTMPL.mpl files anywhere in this window to import."
                                FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
                                Margin="0,7,0,0"/>
+                    <TextBlock x:Name="ProfilesCountTextBlock" Text="0 TTMP packs"
+                               FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
+                               Margin="0,5,0,0"/>
                 </StackPanel>
 
                 <Grid Grid.Row="2">
-                    <ListBox x:Name="FontProfilesListBox" MinHeight="300"
-                             Background="{DynamicResource ThemeBrush_111722}"
-                             BorderBrush="{DynamicResource ThemeBrush_4A5670}"
-                             Foreground="{DynamicResource ThemeBrush_F3F4F6}"
-                             FontSize="14"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.VerticalScrollBarVisibility="Visible"
-                             HorizontalContentAlignment="Stretch">
-                        <ListBox.Resources>
+                    <ScrollViewer x:Name="FontProfilesScrollViewer"
+                                  VerticalScrollBarVisibility="Visible"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  CanContentScroll="False"
+                                  PanningMode="VerticalOnly"
+                                  Focusable="True"
+                                  Background="{DynamicResource ThemeBrush_111722}"
+                                  BorderBrush="{DynamicResource ThemeBrush_4A5670}"
+                                  BorderThickness="1">
+                        <ScrollViewer.Resources>
                             <Style TargetType="{x:Type ScrollBar}">
                                 <Setter Property="Width" Value="14"/>
                                 <Setter Property="MinWidth" Value="14"/>
                             </Style>
-                        </ListBox.Resources>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="{DynamicResource ThemeBrush_191F2B}"
-                                        BorderBrush="{DynamicResource ThemeBrush_30394A}"
-                                        BorderThickness="0,0,0,1" Padding="14,12">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource ThemeBrush_F3F4F6}"/>
-                                            <TextBlock Text="{Binding SourceFileName}" FontSize="12"
-                                                       Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,4,0,0"/>
-                                            <TextBlock Text="{Binding StatusText}" FontSize="12"
-                                                       Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Content="{Binding ToggleText}" Tag="{Binding}"
-                                                Click="ToggleProfileButton_Click" Padding="14,8"
-                                                FontSize="12" Margin="8,0" MinWidth="92"/>
-                                        <Button Grid.Column="2" Content="Delete" Tag="{Binding}"
-                                                Style="{StaticResource FontManagerDangerButtonStyle}"
-                                                Click="DeleteProfileButton_Click" Padding="14,8"
-                                                FontSize="12" Margin="4,0,0,0"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                        </ScrollViewer.Resources>
+                        <ItemsControl x:Name="FontProfilesItemsControl" FontSize="14">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource ThemeBrush_191F2B}"
+                                            BorderBrush="{DynamicResource ThemeBrush_30394A}"
+                                            BorderThickness="0,0,0,1"
+                                            Padding="14,12"
+                                            Margin="0,0,0,1"
+                                            HorizontalAlignment="Stretch">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource ThemeBrush_F3F4F6}"/>
+                                                <TextBlock Text="{Binding SourceFileName}" FontSize="12"
+                                                           Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,4,0,0"/>
+                                                <TextBlock Text="{Binding StatusText}" FontSize="12"
+                                                           Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="{Binding ToggleText}" Tag="{Binding}"
+                                                    Click="ToggleProfileButton_Click" Padding="14,8"
+                                                    FontSize="12" Margin="8,0" MinWidth="92"
+                                                    IsEnabled="{Binding IsManagedByEnhancer}"/>
+                                            <Button Grid.Column="2" Content="{Binding DeleteText}" Tag="{Binding}"
+                                                    Style="{StaticResource FontManagerDangerButtonStyle}"
+                                                    Click="DeleteProfileButton_Click" Padding="14,8"
+                                                    FontSize="12" Margin="4,0,0,0"
+                                                    IsEnabled="{Binding IsManagedByEnhancer}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                     <TextBlock x:Name="EmptyProfilesTextBlock"
                                Text="No font profiles imported yet."
                                Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="14"

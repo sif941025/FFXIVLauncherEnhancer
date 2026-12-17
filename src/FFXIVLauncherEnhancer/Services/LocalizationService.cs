@@ -273,7 +273,28 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "QR画像を貼り付け（Ctrl+V）"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "QR画像をコピーして、このウィンドウ内のどこかでCtrl+Vを押してください。"),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "クリップボードにQR画像がありません。先にQRコード画像をコピーしてください。"),
-        ("Unable to paste QR image: {0}", "QR画像を貼り付けられません：{0}")
+        ("Unable to paste QR image: {0}", "QR画像を貼り付けられません：{0}"),
+        ("Fake Launch (Test)", "Fake Launch（テスト）"),
+        ("Fake Launch", "Fake Launch"),
+        ("Start FFXIV with the official Dalamud local Fake Launch test arguments. This does not sign in to online services.", "公式DalamudのFake Launchテスト引数でFFXIVを起動します。オンラインサービスにはログインしません。"),
+        ("Close every FFXIV game process before starting a separate Fake Launch test session.", "別のFake Launchテストセッションを開始する前に、すべてのFFXIVゲームプロセスを終了してください。"),
+        ("Select FFXIV DirectX 11 executable", "FFXIV DirectX 11実行ファイルを選択"),
+        ("Select the installed FFXIV DirectX 11 executable (game\\ffxiv_dx11.exe).", "インストール済みのFFXIV DirectX 11実行ファイル（game\\ffxiv_dx11.exe）を選択してください。"),
+        ("Invalid FFXIV path", "FFXIVパスが無効です"),
+        ("This uses the official Dalamud Injector Fake Launch mode with local development arguments. It does not read or submit XIVLauncher account credentials, does not create an authenticated online session, and cannot enter online characters or servers.\n\nChoose Yes to load plugins from the shared Dalamud profile, No to load Dalamud only, or Cancel to abort.", "公式Dalamud InjectorのFake Launchモードをローカル開発用引数で使用します。XIVLauncherのアカウント情報を読み取ったり送信したりせず、認証済みオンラインセッションも作成しません。オンラインキャラクターやサーバーには接続できません。\n\n「はい」で共有Dalamudプロファイルのプラグインを読み込み、「いいえ」でDalamudのみを読み込みます。「キャンセル」で中止します。"),
+        ("Preparing the official Dalamud Fake Launch test session...", "公式Dalamud Fake Launchテストセッションを準備しています..."),
+        ("Fake Launch started (FFXIV PID {0}). No online account was signed in. Log folder: {1}", "Fake Launchを開始しました（FFXIV PID {0}）。オンラインアカウントにはログインしていません。ログフォルダー：{1}"),
+        ("The Fake Launch injector completed. Check the game window. Log folder: {0}", "Fake Launch Injectorが完了しました。ゲームウィンドウを確認してください。ログフォルダー：{0}"),
+        ("Fake Launch failed: {0}", "Fake Launchに失敗しました：{0}"),
+        ("Unable to start the Fake Launch test session.\n\n{0}", "Fake Launchテストセッションを開始できません。\n\n{0}"),
+        ("Fake Launch failed", "Fake Launchに失敗しました"),
+        ("{0} font profile(s)", "{0}個のフォントプロファイル"),
+        ("External TTMP pack · Folder: {1}", "外部TTMPパック · フォルダー：{1}"),
+        ("External", "外部"),
+        ("Read-only", "読み取り専用"),
+        ("{0} TTMP pack(s) · {1} managed · {2} external", "フォントパック {0} 件 · Enhancer管理 {1} 件 · 外部 {2} 件"),
+        ("Starting the official Dalamud Fake Launch test session with the shared installed plugins...", "共有済みプラグインを使って公式Dalamud Fake Launchテストセッションを開始しています..."),
+        ("Starting the official Dalamud Fake Launch test session without loading plugins...", "プラグインを読み込まずに公式Dalamud Fake Launchテストセッションを開始しています...")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -526,7 +547,28 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "QR-Bild einfügen (Strg+V)"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Tipp: Kopiere ein QR-Bild und drücke Strg+V an einer beliebigen Stelle in diesem Fenster."),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "Kein QR-Bild in der Zwischenablage. Kopiere zuerst ein QR-Code-Bild."),
-        ("Unable to paste QR image: {0}", "QR-Bild konnte nicht eingefügt werden: {0}")
+        ("Unable to paste QR image: {0}", "QR-Bild konnte nicht eingefügt werden: {0}"),
+        ("Fake Launch (Test)", "Fake Launch (Test)"),
+        ("Fake Launch", "Fake Launch"),
+        ("Start FFXIV with the official Dalamud local Fake Launch test arguments. This does not sign in to online services.", "Startet FFXIV mit den offiziellen lokalen Dalamud-Fake-Launch-Testargumenten. Es erfolgt keine Anmeldung bei Onlinediensten."),
+        ("Close every FFXIV game process before starting a separate Fake Launch test session.", "Schließe alle FFXIV-Spielprozesse, bevor du eine separate Fake-Launch-Testsitzung startest."),
+        ("Select FFXIV DirectX 11 executable", "FFXIV-DirectX-11-Programm auswählen"),
+        ("Select the installed FFXIV DirectX 11 executable (game\\ffxiv_dx11.exe).", "Wähle die installierte FFXIV-DirectX-11-Datei (game\\ffxiv_dx11.exe) aus."),
+        ("Invalid FFXIV path", "Ungültiger FFXIV-Pfad"),
+        ("This uses the official Dalamud Injector Fake Launch mode with local development arguments. It does not read or submit XIVLauncher account credentials, does not create an authenticated online session, and cannot enter online characters or servers.\n\nChoose Yes to load plugins from the shared Dalamud profile, No to load Dalamud only, or Cancel to abort.", "Dies verwendet den offiziellen Fake-Launch-Modus des Dalamud Injectors mit lokalen Entwicklungsargumenten. Es liest oder übermittelt keine XIVLauncher-Kontodaten, erstellt keine authentifizierte Online-Sitzung und kann keine Online-Charaktere oder Server betreten.\n\nJa lädt Plugins aus dem gemeinsamen Dalamud-Profil, Nein lädt nur Dalamud, Abbrechen beendet den Vorgang."),
+        ("Preparing the official Dalamud Fake Launch test session...", "Die offizielle Dalamud-Fake-Launch-Testsitzung wird vorbereitet..."),
+        ("Fake Launch started (FFXIV PID {0}). No online account was signed in. Log folder: {1}", "Fake Launch gestartet (FFXIV-PID {0}). Es wurde kein Onlinekonto angemeldet. Protokollordner: {1}"),
+        ("The Fake Launch injector completed. Check the game window. Log folder: {0}", "Der Fake-Launch-Injektor wurde abgeschlossen. Prüfe das Spielfenster. Protokollordner: {0}"),
+        ("Fake Launch failed: {0}", "Fake Launch fehlgeschlagen: {0}"),
+        ("Unable to start the Fake Launch test session.\n\n{0}", "Die Fake-Launch-Testsitzung konnte nicht gestartet werden.\n\n{0}"),
+        ("Fake Launch failed", "Fake Launch fehlgeschlagen"),
+        ("{0} font profile(s)", "{0} Schriftprofile"),
+        ("External TTMP pack · Folder: {1}", "Externes TTMP-Paket · Ordner: {1}"),
+        ("External", "Extern"),
+        ("Read-only", "Schreibgeschützt"),
+        ("{0} TTMP pack(s) · {1} managed · {2} external", "{0} Schriftpaket(e) · {1} verwaltet · {2} extern"),
+        ("Starting the official Dalamud Fake Launch test session with the shared installed plugins...", "Die offizielle Dalamud-Fake-Launch-Testsitzung mit den gemeinsam installierten Plugins wird gestartet..."),
+        ("Starting the official Dalamud Fake Launch test session without loading plugins...", "Die offizielle Dalamud-Fake-Launch-Testsitzung ohne Plugins wird gestartet...")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -779,7 +821,28 @@ public static class LocalizationService
         ("Paste QR Image (Ctrl+V)", "Coller l’image QR (Ctrl+V)"),
         ("Tip: Copy a QR image and press Ctrl+V anywhere in this window.", "Conseil : copiez une image QR et appuyez sur Ctrl+V n’importe où dans cette fenêtre."),
         ("No QR image is available in the clipboard. Copy a QR Code image first.", "Aucune image QR dans le presse-papiers. Copiez d’abord une image QR Code."),
-        ("Unable to paste QR image: {0}", "Impossible de coller l’image QR : {0}")
+        ("Unable to paste QR image: {0}", "Impossible de coller l’image QR : {0}"),
+        ("Fake Launch (Test)", "Fake Launch (test)"),
+        ("Fake Launch", "Fake Launch"),
+        ("Start FFXIV with the official Dalamud local Fake Launch test arguments. This does not sign in to online services.", "Démarre FFXIV avec les arguments locaux de test Fake Launch officiels de Dalamud. Aucune connexion aux services en ligne n’est effectuée."),
+        ("Close every FFXIV game process before starting a separate Fake Launch test session.", "Fermez tous les processus du jeu FFXIV avant de démarrer une session de test Fake Launch distincte."),
+        ("Select FFXIV DirectX 11 executable", "Sélectionner l’exécutable FFXIV DirectX 11"),
+        ("Select the installed FFXIV DirectX 11 executable (game\\ffxiv_dx11.exe).", "Sélectionnez l’exécutable FFXIV DirectX 11 installé (game\\ffxiv_dx11.exe)."),
+        ("Invalid FFXIV path", "Chemin FFXIV invalide"),
+        ("This uses the official Dalamud Injector Fake Launch mode with local development arguments. It does not read or submit XIVLauncher account credentials, does not create an authenticated online session, and cannot enter online characters or servers.\n\nChoose Yes to load plugins from the shared Dalamud profile, No to load Dalamud only, or Cancel to abort.", "Ce mode utilise le mode Fake Launch officiel de Dalamud Injector avec des arguments locaux de développement. Il ne lit ni n’envoie les identifiants XIVLauncher, ne crée aucune session en ligne authentifiée et ne permet pas d’accéder aux personnages ou serveurs en ligne.\n\nOui charge les plugins du profil Dalamud partagé ; Non charge uniquement Dalamud ; Annuler abandonne."),
+        ("Preparing the official Dalamud Fake Launch test session...", "Préparation de la session de test Fake Launch officielle de Dalamud..."),
+        ("Fake Launch started (FFXIV PID {0}). No online account was signed in. Log folder: {1}", "Fake Launch démarré (PID FFXIV {0}). Aucun compte en ligne n’a été connecté. Dossier des journaux : {1}"),
+        ("The Fake Launch injector completed. Check the game window. Log folder: {0}", "L’injecteur Fake Launch a terminé. Vérifiez la fenêtre du jeu. Dossier des journaux : {0}"),
+        ("Fake Launch failed: {0}", "Échec de Fake Launch : {0}"),
+        ("Unable to start the Fake Launch test session.\n\n{0}", "Impossible de démarrer la session de test Fake Launch.\n\n{0}"),
+        ("Fake Launch failed", "Échec de Fake Launch"),
+        ("{0} font profile(s)", "{0} profil(s) de police"),
+        ("External TTMP pack · Folder: {1}", "Pack TTMP externe · Dossier : {1}"),
+        ("External", "Externe"),
+        ("Read-only", "Lecture seule"),
+        ("{0} TTMP pack(s) · {1} managed · {2} external", "{0} pack(s) de polices · {1} géré(s) · {2} externe(s)"),
+        ("Starting the official Dalamud Fake Launch test session with the shared installed plugins...", "Démarrage de la session de test Fake Launch officielle de Dalamud avec les plugins partagés..."),
+        ("Starting the official Dalamud Fake Launch test session without loading plugins...", "Démarrage de la session de test Fake Launch officielle de Dalamud sans plugins...")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1143,7 +1206,28 @@ public static class LocalizationService
         ("Choose a .ttmp, .ttmp2, or .mpl font pack.", "請選擇 .ttmp、.ttmp2 或 .mpl 字體包。"),
         ("The selected TTMPL manifest has no matching TTMPD.mpd in the same folder.", "選取的 TTMPL manifest 所在資料夾沒有對應的 TTMPD.mpd。"),
         ("TTMPL.mpl is not valid JSON. The selected file may not be a FontChanger/TTMP manifest.", "TTMPL.mpl 不是有效 JSON，所選檔案可能不是 FontChanger／TTMP manifest。"),
-        ("Unable to restore original fonts", "無法還原原始字體")
+        ("Unable to restore original fonts", "無法還原原始字體"),
+        ("Fake Launch (Test)", "Fake Launch（測試啟動）"),
+        ("Fake Launch", "Fake Launch"),
+        ("Start FFXIV with the official Dalamud local Fake Launch test arguments. This does not sign in to online services.", "使用 Dalamud 官方本機 Fake Launch 測試參數啟動 FFXIV，不會登入線上服務。"),
+        ("Close every FFXIV game process before starting a separate Fake Launch test session.", "啟動獨立的 Fake Launch 測試工作階段前，請先關閉所有 FFXIV 遊戲程序。"),
+        ("Select FFXIV DirectX 11 executable", "選擇 FFXIV DirectX 11 執行檔"),
+        ("Select the installed FFXIV DirectX 11 executable (game\\ffxiv_dx11.exe).", "請選擇已安裝的 FFXIV DirectX 11 執行檔（game\\ffxiv_dx11.exe）。"),
+        ("Invalid FFXIV path", "FFXIV 路徑無效"),
+        ("This uses the official Dalamud Injector Fake Launch mode with local development arguments. It does not read or submit XIVLauncher account credentials, does not create an authenticated online session, and cannot enter online characters or servers.\n\nChoose Yes to load plugins from the shared Dalamud profile, No to load Dalamud only, or Cancel to abort.", "此功能使用 Dalamud 官方 Injector 的 Fake Launch 模式與本機開發測試參數。它不會讀取或提交 XIVLauncher 帳號密碼，也不會建立已驗證的線上工作階段，因此不能登入線上角色或伺服器。\n\n按「是」會載入共享 Dalamud 設定檔中的插件；按「否」只載入 Dalamud；按「取消」則中止。"),
+        ("Preparing the official Dalamud Fake Launch test session...", "正在準備 Dalamud 官方 Fake Launch 測試工作階段……"),
+        ("Fake Launch started (FFXIV PID {0}). No online account was signed in. Log folder: {1}", "Fake Launch 已啟動（FFXIV PID {0}）。沒有登入任何線上帳號。Log 資料夾：{1}"),
+        ("The Fake Launch injector completed. Check the game window. Log folder: {0}", "Fake Launch 注入器已完成，請查看遊戲視窗。Log 資料夾：{0}"),
+        ("Fake Launch failed: {0}", "Fake Launch 啟動失敗：{0}"),
+        ("Unable to start the Fake Launch test session.\n\n{0}", "無法啟動 Fake Launch 測試工作階段。\n\n{0}"),
+        ("Fake Launch failed", "Fake Launch 失敗"),
+        ("{0} font profile(s)", "{0} 個字體設定檔"),
+        ("External TTMP pack · Folder: {1}", "外部 TTMP 資料包 · 資料夾：{1}"),
+        ("External", "外部資料包"),
+        ("Read-only", "唯讀"),
+        ("{0} TTMP pack(s) · {1} managed · {2} external", "共 {0} 個字體資料包 · Enhancer 管理 {1} 個 · 外部 {2} 個"),
+        ("Starting the official Dalamud Fake Launch test session with the shared installed plugins...", "正在使用共享插件啟動 Dalamud 官方 Fake Launch 測試工作階段……"),
+        ("Starting the official Dalamud Fake Launch test session without loading plugins...", "正在啟動 Dalamud 官方 Fake Launch 測試工作階段（不載入插件）……")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
