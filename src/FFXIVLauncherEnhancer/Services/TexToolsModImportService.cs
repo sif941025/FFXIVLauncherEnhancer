@@ -200,7 +200,7 @@ public sealed class TexToolsModImportService
             {
                 // TxBoiler owns and commits its native transaction when tx is null.
                 // Restore TexTools' process-wide default immediately after it closes.
-                ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings.Value);
+                ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings);
             }
         }
         finally
