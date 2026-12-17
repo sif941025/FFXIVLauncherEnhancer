@@ -236,7 +236,9 @@ public static class SqPackFontApplyServiceTests
             }
             catch (InvalidDataException ex) when (
                 ex.Message.Contains("expected at 128-byte units", StringComparison.Ordinal) &&
-                ex.Message.Contains("expected at 8-byte units", StringComparison.Ordinal))
+                ex.Message.Contains("expected at 8-byte units", StringComparison.Ordinal) &&
+                ex.Message.Contains("Data SHA-1: verified", StringComparison.Ordinal) &&
+                ex.Message.Contains("header[0x08]", StringComparison.Ordinal))
             {
                 invalidDatSizeRejected = true;
             }
