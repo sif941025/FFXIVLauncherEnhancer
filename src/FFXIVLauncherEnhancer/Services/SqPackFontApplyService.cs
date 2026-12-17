@@ -102,9 +102,12 @@ public sealed class SqPackFontApplyService
         var targets = GetTargetFiles(sqPackDirectory);
         ValidateTargetFiles(targets);
 
+        var dataLength = new FileInfo(targets.Data).Length;
+        if (dataLength < SqPackDataStart || dataLength % SqPackAlignment != 0)
+            throw new InvalidDataException("The original SqPack DAT0 file is not correctly aligned.");
+
         var index1 = SqPackIndexEditor.Load(targets.Index1, isIndex2: false);
         var index2 = SqPackIndexEditor.Load(targets.Index2, isIndex2: true);
-        var originalOffsets = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var entry in plan.Resources)
         {
@@ -120,12 +123,12 @@ public sealed class SqPackFontApplyService
             if ((index1Offset & 0x0F) != 0)
                 throw new InvalidDataException(
                     $"The current resource '{entry.FullPath}' is not stored in DAT0.");
-            originalOffsets.Add(entry.FullPath, index1Offset);
-        }
 
-        var dataLength = new FileInfo(targets.Data).Length;
-        if (dataLength < SqPackDataStart || dataLength % SqPackAlignment != 0)
-            throw new InvalidDataException("The original SqPack DAT0 file is not correctly aligned.");
+            var originalByteOffset = checked((long)(index1Offset & 0xFFFFFFF0u) * 8L);
+            if (originalByteOffset < SqPackDataStart || originalByteOffset >= dataLength)
+                throw new InvalidDataException(
+                    $"The current resource '{entry.FullPath}' points outside the original DAT0 file.");
+        }
 
         var appendedBytesEstimate = EstimateAppendedBytes(plan, payloads, dataLength);
         EnsureFreeSpace(sqPackDirectory, targets, appendedBytesEstimate);
