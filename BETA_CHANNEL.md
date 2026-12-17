@@ -25,3 +25,15 @@ XIVLauncher's own account data, passwords, and credential vault are not copied o
 ## Release versioning
 
 Stable currently uses `v1.0.4`. The next major development line uses Beta prereleases named `beta-1.1.0.<run-number>`. Each Beta build keeps the `1.1.0` feature version and uses the GitHub Actions run number as its fourth version component. The next stable promotion will use `v1.1.0`. Beta installs side-by-side with Stable.
+
+## Standalone Font Manager Beta test
+
+The Beta branch includes a standalone font workflow for players who want to apply a font pack while Dalamud is unavailable.
+
+1. Open **Fonts** in Enhancer.
+2. Use **Download Font Generator** to install the official FontChanger generator (the download is checked against its published SHA-256).
+3. Create a font pack and export it as `.ttmp2`.
+4. Import it into Enhancer. It is added disabled; close every FFXIV client before enabling or disabling a profile.
+5. Ensure XivAlexander is installed and its **Modding → Enable** option is enabled, then restart FFXIV to apply the selected pack.
+
+For the International client, choose the `ChnAXIS` font preset for Chinese glyph coverage. The selected Windows font must contain the required glyphs. The manager does not install or inject XivAlexander, edit game data files, hot-reload fonts, or terminate game processes. Profiles are shared by clients using the same XivAlexander data folder.
