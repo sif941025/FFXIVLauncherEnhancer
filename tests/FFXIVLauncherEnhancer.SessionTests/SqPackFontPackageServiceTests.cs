@@ -214,10 +214,11 @@ public static class SqPackFontPackageServiceTests
 
             service.DeleteProfile(wizardImported.Id);
             Check("a staged package can be safely removed without touching game files",
-                service.GetProfiles().Count == 2 &&
+                service.GetProfiles().Count == 3 &&
                 !Directory.Exists(Path.Combine(store, "SIF_SqPackFont_" + wizardImported.Id)) &&
                 service.GetProfiles().Any(x => x.Id == imported.Id) &&
-                service.GetProfiles().Any(x => x.Id == dat7Imported.Id));
+                service.GetProfiles().Any(x => x.Id == dat7Imported.Id) &&
+                service.GetProfiles().Any(x => x.Id == opaqueImported.Id));
 
             Console.WriteLine();
             Console.WriteLine($"{assertions - failures}/{assertions} SqPack font package tests passed.");
