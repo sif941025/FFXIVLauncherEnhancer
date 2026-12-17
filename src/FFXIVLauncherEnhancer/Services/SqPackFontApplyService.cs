@@ -83,10 +83,10 @@ public sealed class SqPackFontApplyService
         var version = ReadGameVersion(gameDirectory);
         var sqPackDirectory = Path.Combine(gameDirectory, "sqpack", "ffxiv");
         ValidateSqPackDirectory(sqPackDirectory);
-        EnsureNoGameClient();
+        EnsureNoGameClientInstance();
 
         using var mutex = AcquireWriterMutex(sqPackDirectory);
-        EnsureNoGameClient();
+        EnsureNoGameClientInstance();
         cancellationToken.ThrowIfCancellationRequested();
 
         var targets = GetTargetFiles(sqPackDirectory);
@@ -143,7 +143,7 @@ public sealed class SqPackFontApplyService
             SaveManifest(manifest);
 
             cancellationToken.ThrowIfCancellationRequested();
-            EnsureNoGameClient();
+            EnsureNoGameClientInstance();
 
             Report(progress, 0.12, "Stage DAT0", "Appending validated font resource blocks to a staging DAT0 file.");
             var newOffsets = StageDataFile(
@@ -184,7 +184,7 @@ public sealed class SqPackFontApplyService
                 cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
-            EnsureNoGameClient();
+            EnsureNoGameClientInstance();
             manifest.Status = "Applying";
             SaveManifest(manifest);
 
@@ -196,7 +196,7 @@ public sealed class SqPackFontApplyService
             _checkpoint?.Invoke("DataCommitted");
 
             cancellationToken.ThrowIfCancellationRequested();
-            EnsureNoGameClient();
+            EnsureNoGameClientInstance();
 
             Report(progress, 0.89, "Commit INDEX", "Replacing INDEX and INDEX2 with their verified staging copies.");
             ReplaceFileAtomically(stagingPaths.Index1, targets.Index1);
@@ -206,7 +206,7 @@ public sealed class SqPackFontApplyService
             _checkpoint?.Invoke("Index1Committed");
 
             cancellationToken.ThrowIfCancellationRequested();
-            EnsureNoGameClient();
+            EnsureNoGameClientInstance();
 
             ReplaceFileAtomically(stagingPaths.Index2, targets.Index2);
             replaced.Add(targets.Index2);
@@ -280,10 +280,10 @@ public sealed class SqPackFontApplyService
         var currentVersion = ReadGameVersion(gameDirectory);
         var sqPackDirectory = Path.Combine(gameDirectory, "sqpack", "ffxiv");
         ValidateSqPackDirectory(sqPackDirectory);
-        EnsureNoGameClient();
+        EnsureNoGameClientInstance();
 
         using var mutex = AcquireWriterMutex(sqPackDirectory);
-        EnsureNoGameClient();
+        EnsureNoGameClientInstance();
 
         var backupRoot = Path.Combine(sqPackDirectory, BackupFolderName);
         if (!Directory.Exists(backupRoot))
@@ -294,7 +294,7 @@ public sealed class SqPackFontApplyService
             .Where(x => x is not null)
             .Cast<SqPackFontTransactionManifest>()
             .Where(x => string.Equals(x.GameDirectory, gameDirectory, StringComparison.OrdinalIgnoreCase))
-            .Where(x => x.Status is "Committed" or "RollbackFailed" or "Applying" or "DataCommitted" or "Index1Committed" or "Index2Committed")
+            .Where(x => x.Status is "Committed" or "RollbackFailed" or "Applying" or "DataCommitted" or "Index1Committed" or "Index2Committed" or "RestoreRolledBack" or "RestoreRollbackFailed")
             .OrderByDescending(x => x.CreatedAtUtc)
             .ToArray();
 
@@ -309,7 +309,7 @@ public sealed class SqPackFontApplyService
         VerifyBackups(manifest);
 
         var targets = GetTargetFiles(sqPackDirectory);
-        EnsureNoGameClient();
+        EnsureNoGameClientInstance();
 
         var rollbackFiles = new List<SqPackManifestFile>();
         foreach (var file in manifest.Files)
@@ -339,7 +339,7 @@ public sealed class SqPackFontApplyService
             foreach (var file in manifest.Files.OrderBy(x => RestoreOrder(x.Name)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                EnsureNoGameClient();
+                EnsureNoGameClientInstance();
                 var stagedRestore = file.TargetPath + "." + manifest.TransactionId + ".restore";
                 File.Copy(file.BackupPath, stagedRestore, overwrite: true);
                 ReplaceFileAtomically(stagedRestore, file.TargetPath);
@@ -433,16 +433,6 @@ public sealed class SqPackFontApplyService
             .FirstOrDefault()?.BackupDirectory;
     }
 
-    private static SqPackFontTransactionResult Apply(
-        string gamePath,
-        SqPackFontApplyPlan plan,
-        IReadOnlyDictionary<string, byte[]> payloads,
-        IProgress<SqPackFontWriteProgress>? progress,
-        CancellationToken cancellationToken)
-    {
-        throw new NotSupportedException();
-    }
-
     private SqPackFontTransactionManifest CreateManifest(
         string transactionId,
         string gameDirectory,
@@ -533,7 +523,7 @@ public sealed class SqPackFontApplyService
 
             var padding = (SqPackAlignment - (stream.Position % SqPackAlignment)) % SqPackAlignment;
             if (padding > 0)
-                stream.Write(new byte[padding]);
+                stream.Write(new byte[checked((int)padding)]);
 
             var start = stream.Position;
             if (start % 8 != 0)
@@ -969,13 +959,6 @@ public sealed class SqPackFontApplyService
         }
     }
 
-    private static void EnsureNoGameClient()
-    {
-        if (_unused) { }
-    }
-
-    private static bool _unused => false;
-
     private static bool IsAnyGameClientRunning()
     {
         try
@@ -1050,7 +1033,7 @@ public sealed class SqPackFontApplyService
         return value;
     }
 
-    private static Mutex AcquireWriterMutex(string sqPackDirectory)
+    private static WriterMutexLease AcquireWriterMutex(string sqPackDirectory)
     {
         var nameHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
             Path.GetFullPath(sqPackDirectory).ToLowerInvariant())))[..24];
@@ -1062,13 +1045,34 @@ public sealed class SqPackFontApplyService
                 mutex.Dispose();
                 throw new InvalidOperationException("Another SqPack transaction is already running for this FFXIV installation.");
             }
-            return mutex;
+
+            return new WriterMutexLease(mutex);
         }
         catch (AbandonedMutexException)
         {
-            mutex.Dispose();
+            // WaitOne throws after granting ownership of an abandoned mutex.
+            try { mutex.ReleaseMutex(); }
+            finally { mutex.Dispose(); }
+
             throw new InvalidOperationException(
                 "A previous SqPack transaction ended unexpectedly. Do not apply more fonts until the backup journal has been reviewed.");
+        }
+    }
+
+    private sealed class WriterMutexLease : IDisposable
+    {
+        private Mutex? _mutex;
+
+        public WriterMutexLease(Mutex mutex) => _mutex = mutex;
+
+        public void Dispose()
+        {
+            var mutex = Interlocked.Exchange(ref _mutex, null);
+            if (mutex is null)
+                return;
+
+            try { mutex.ReleaseMutex(); }
+            finally { mutex.Dispose(); }
         }
     }
 
