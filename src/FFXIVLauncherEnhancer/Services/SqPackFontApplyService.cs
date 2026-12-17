@@ -957,6 +957,48 @@ public sealed class SqPackFontApplyService
             if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidOperationException("SqPack files cannot be symbolic links or reparse points.");
         }
+
+        ValidateDatFile(targets.Data);
+    }
+
+    private static void ValidateDatFile(string path)
+    {
+        var info = new FileInfo(path);
+        if (info.Length < SqPackDataStart || info.Length % SqPackAlignment != 0)
+            throw new InvalidDataException("The FFXIV DAT0 file has an invalid size or alignment.");
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> sqPackHeader = stackalloc byte[1024];
+        stream.ReadExactly(sqPackHeader);
+
+        if (!sqPackHeader[..6].SequenceEqual("SqPack"u8) ||
+            BinaryPrimitives.ReadUInt32LittleEndian(sqPackHeader[0x0C..]) != 1024 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(sqPackHeader[0x14..]) != 1)
+        {
+            throw new InvalidDataException("The selected DAT file is not an FFXIV SqPack DAT repository file.");
+        }
+
+        var header = new byte[1024];
+        stream.Position = 1024;
+        stream.ReadExactly(header);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0, 4)) != 1024 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x10, 4)) != 1)
+        {
+            throw new InvalidDataException("The selected DAT file is not DAT0 or its data header is invalid.");
+        }
+
+        var declaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
+        if ((long)declaredUnits * SqPackAlignment != info.Length - SqPackDataStart)
+            throw new InvalidDataException("The original DAT0 data-size field does not match the file length.");
+
+        var storedHeaderHash = header.AsSpan(960, 20);
+        var headerHashIsEmpty = storedHeaderHash.IndexOfAnyExcept((byte)0) < 0;
+        if (!headerHashIsEmpty)
+        {
+            var actualHeaderHash = SHA1.HashData(header.AsSpan(0, 960));
+            if (!CryptographicOperations.FixedTimeEquals(actualHeaderHash, storedHeaderHash))
+                throw new InvalidDataException("The original DAT0 header SHA-1 digest is invalid.");
+        }
     }
 
     private static bool IsAnyGameClientRunning()
