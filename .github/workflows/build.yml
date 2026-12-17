@@ -416,7 +416,7 @@ jobs:
           foreach ($required in @("RestoreDefaultFontsAsync(", "GetManagedFontInstallCount(", "FindManagedFontInstallations(", "ModPackNamePrefix", "StaleInstallRecordsCleaned", "ProfileId", "NormalizeDirectoryPath(")) {
             if (-not $fontEngine.Contains($required)) { throw "Safe Enhancer-managed font reset is missing: $required" }
           }
-          foreach ($required in @("Imported TTMP2 packages will be kept", "Other TexTools/Penumbra mods will not be removed", "XIVLauncher Repair game files")) {
+          foreach ($required in @("imported TTMP2 packages will be kept", "Other TexTools/Penumbra mods will not be removed", "XIVLauncher Repair game files")) {
             if (-not $fontCode.Contains($required)) { throw "Font reset confirmation must describe its safe scope and limitations: $required" }
           }
 
