@@ -25,6 +25,7 @@ public sealed class SqPackIndexEditor
     private const int SynonymEntrySize = 256;
     private const int EmptySegmentOffsetField = IndexHeaderOffset + 0x9C;
     private const int EmptySegmentSizeField = IndexHeaderOffset + 0xA0;
+    private const int EmptySegmentHashOffset = IndexHeaderOffset + 0xA4;
     private const int FolderSegmentOffsetField = IndexHeaderOffset + 0xE4;
     private const int FolderSegmentSizeField = IndexHeaderOffset + 0xE8;
     private const int FolderSegmentHashOffset = IndexHeaderOffset + 0xEC;
@@ -39,6 +40,10 @@ public sealed class SqPackIndexEditor
     private readonly int _fileSegmentSize;
     private readonly int _synonymSegmentOffset;
     private readonly int _synonymSegmentSize;
+    private readonly int _emptySegmentOffset;
+    private readonly int _emptySegmentSize;
+    private readonly int _folderSegmentOffset;
+    private readonly int _folderSegmentSize;
 
     private SqPackIndexEditor(byte[] bytes, bool isIndex2)
     {
@@ -57,6 +62,17 @@ public sealed class SqPackIndexEditor
         VerifyDigest(_fileSegmentOffset, _fileSegmentSize, FileSegmentHashOffset, "file segment");
         _synonymSegmentOffset = CheckedInt(ReadUInt32(SynonymSegmentOffsetField), "synonym segment offset");
         _synonymSegmentSize = CheckedInt(ReadUInt32(SynonymSegmentSizeField), "synonym segment size");
+        _emptySegmentOffset = CheckedInt(ReadUInt32(EmptySegmentOffsetField), "empty segment offset");
+        _emptySegmentSize = CheckedInt(ReadUInt32(EmptySegmentSizeField), "empty segment size");
+        _folderSegmentOffset = CheckedInt(ReadUInt32(FolderSegmentOffsetField), "folder segment offset");
+        _folderSegmentSize = CheckedInt(ReadUInt32(FolderSegmentSizeField), "folder segment size");
+
+        if (_emptySegmentSize > 0)
+        {
+            if (_emptySegmentOffset <= 0)
+                throw new InvalidDataException("The SqPack empty segment has a size but no offset.");
+            ValidateRange(_emptySegmentOffset, _emptySegmentSize, "empty segment");
+        }
         if (_synonymSegmentSize > 0)
         {
             if (_synonymSegmentOffset <= 0 || _synonymSegmentSize % SynonymEntrySize != 0)
@@ -132,8 +148,63 @@ public sealed class SqPackIndexEditor
     {
         var normalizedPath = NormalizeResourcePath(internalPath);
         var synonymOffsetField = FindSynonymOffsetField(normalizedPath);
-        var position = synonymOffsetField ?? FindPrimaryEntryOffsetField(normalizedPath);
-        return ReadUInt32(position);
+        if (synonymOffsetField is int synonymPosition)
+            return ReadUInt32(synonymPosition);
+
+        if (TryFindPrimaryEntryOffsetField(normalizedPath, out var primaryPosition))
+            return ReadUInt32(primaryPosition);
+
+        throw new FileNotFoundException(
+            $"The FFXIV {(_isIndex2 ? "INDEX2" : "INDEX1")} does not contain the font resource '{normalizedPath}'.");
+    }
+
+    /// <summary>
+    /// Returns whether this index contains the path in either its primary segment
+    /// or exact-path synonym table. A zero offset is still an existing entry.
+    /// </summary>
+    public bool TryGetDataOffset(string internalPath, out uint rawOffset)
+    {
+        var normalizedPath = NormalizeResourcePath(internalPath);
+        var synonymOffsetField = FindSynonymOffsetField(normalizedPath);
+        if (synonymOffsetField is int synonymPosition)
+        {
+            rawOffset = ReadUInt32(synonymPosition);
+            return true;
+        }
+
+        if (TryFindPrimaryEntryOffsetField(normalizedPath, out var primaryPosition))
+        {
+            rawOffset = ReadUInt32(primaryPosition);
+            return true;
+        }
+
+        rawOffset = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// Creates a rebuilt INDEX/INDEX2 instance with a new non-colliding resource
+    /// entry. Existing entries, synonym table, empty segment and SqPack header
+    /// are preserved; file and folder segments are re-sorted and re-hashed.
+    /// </summary>
+    public SqPackIndexEditor WithAddedDataOffset(
+        string internalPath,
+        uint rawOffset,
+        byte dataFileId)
+    {
+        if ((rawOffset & 0x0F) != 0 || rawOffset > 0x0FFFFFF0u)
+            throw new ArgumentOutOfRangeException(
+                nameof(rawOffset), "The SqPack resource offset must fit the 28-bit, 8-byte-aligned INDEX field.");
+        if (dataFileId > 7)
+            throw new ArgumentOutOfRangeException(nameof(dataFileId), "SqPack supports DAT file IDs from 0 through 7.");
+
+        var normalizedPath = NormalizeResourcePath(internalPath);
+        if (TryGetDataOffset(normalizedPath, out _))
+            throw new InvalidOperationException($"The SqPack index already contains '{normalizedPath}'.");
+
+        var packedOffset = rawOffset | ((uint)dataFileId << 1);
+        var rebuilt = RebuildWithAddedEntry(normalizedPath, packedOffset);
+        return new SqPackIndexEditor(rebuilt, _isIndex2);
     }
 
     /// <summary>
@@ -238,10 +309,19 @@ public sealed class SqPackIndexEditor
 
     private int FindPrimaryEntryOffsetField(string normalizedPath)
     {
-        if (_isIndex2)
-            return FindIndex2Entry(normalizedPath);
+        if (TryFindPrimaryEntryOffsetField(normalizedPath, out var position))
+            return position;
 
-        return FindIndex1Entry(normalizedPath);
+        throw new FileNotFoundException(
+            $"The FFXIV {(_isIndex2 ? "INDEX2" : "INDEX1")} does not contain the font resource '{normalizedPath}'.");
+    }
+
+    private bool TryFindPrimaryEntryOffsetField(string normalizedPath, out int position)
+    {
+        if (_isIndex2)
+            return TryFindIndex2Entry(normalizedPath, out position);
+
+        return TryFindIndex1Entry(normalizedPath, out position);
     }
 
     private int? FindSynonymOffsetField(string normalizedPath)
@@ -286,7 +366,7 @@ public sealed class SqPackIndexEditor
         return Encoding.UTF8.GetString(span[..terminator]);
     }
 
-    private int FindIndex1Entry(string normalizedPath)
+    private bool TryFindIndex1Entry(string normalizedPath, out int position)
     {
         var slash = normalizedPath.LastIndexOf('/');
         if (slash <= 0 || slash == normalizedPath.Length - 1)
@@ -294,8 +374,8 @@ public sealed class SqPackIndexEditor
 
         var folderHash = ComputePathHash(normalizedPath[..slash]);
         var fileHash = ComputePathHash(normalizedPath[(slash + 1)..]);
-        var folderOffset = CheckedInt(ReadUInt32(FolderSegmentOffsetField), "folder segment offset");
-        var folderSize = CheckedInt(ReadUInt32(FolderSegmentSizeField), "folder segment size");
+        var folderOffset = _folderSegmentOffset;
+        var folderSize = _folderSegmentSize;
         var matches = new List<int>();
 
         for (var cursor = folderOffset; cursor < folderOffset + folderSize; cursor += 16)
@@ -322,10 +402,14 @@ public sealed class SqPackIndexEditor
             }
         }
 
-        return RequireUniqueEntry(matches, normalizedPath, "INDEX1");
+        if (matches.Count > 1)
+            throw new InvalidDataException($"The FFXIV INDEX1 contains an ambiguous hash collision for '{normalizedPath}'.");
+
+        position = matches.Count == 1 ? matches[0] : -1;
+        return matches.Count == 1;
     }
 
-    private int FindIndex2Entry(string normalizedPath)
+    private bool TryFindIndex2Entry(string normalizedPath, out int position)
     {
         var pathHash = ComputePathHash(normalizedPath);
         var matches = new List<int>();
@@ -336,7 +420,150 @@ public sealed class SqPackIndexEditor
                 matches.Add(entry + 4);
         }
 
-        return RequireUniqueEntry(matches, normalizedPath, "INDEX2");
+        if (matches.Count > 1)
+            throw new InvalidDataException($"The FFXIV INDEX2 contains an ambiguous hash collision for '{normalizedPath}'.");
+
+        position = matches.Count == 1 ? matches[0] : -1;
+        return matches.Count == 1;
+    }
+
+    private byte[] RebuildWithAddedEntry(string normalizedPath, uint packedOffset)
+    {
+        var slash = normalizedPath.LastIndexOf('/');
+        var folderHash = ComputePathHash(normalizedPath[..slash]);
+        var fileHash = ComputePathHash(normalizedPath[(slash + 1)..]);
+        var pathHash = ComputePathHash(normalizedPath);
+
+        var originalFileSegment = _bytes.AsSpan(_fileSegmentOffset, _fileSegmentSize);
+        byte[] fileSegment;
+        byte[] folderSegment;
+
+        if (_isIndex2)
+        {
+            var entries = new List<(uint Hash, byte[] Bytes)>();
+            for (var cursor = 0; cursor < originalFileSegment.Length; cursor += 8)
+            {
+                var entry = originalFileSegment.Slice(cursor, 8).ToArray();
+                entries.Add((BinaryPrimitives.ReadUInt32LittleEndian(entry), entry));
+            }
+
+            if (entries.Any(x => x.Hash == pathHash))
+                throw new InvalidDataException(
+                    $"Cannot add '{normalizedPath}' because its INDEX2 hash collides with an existing resource.");
+
+            var added = new byte[8];
+            BinaryPrimitives.WriteUInt32LittleEndian(added, pathHash);
+            BinaryPrimitives.WriteUInt32LittleEndian(added.AsSpan(4), packedOffset);
+            entries.Add((pathHash, added));
+
+            using var fileStream = new MemoryStream(entries.Count * 8);
+            foreach (var entry in entries.OrderBy(x => x.Hash))
+                fileStream.Write(entry.Bytes);
+            fileSegment = fileStream.ToArray();
+            folderSegment = [];
+        }
+        else
+        {
+            var entries = new List<(uint FolderHash, uint FileHash, byte[] Bytes)>();
+            for (var cursor = 0; cursor < originalFileSegment.Length; cursor += 16)
+            {
+                var entry = originalFileSegment.Slice(cursor, 16).ToArray();
+                entries.Add((
+                    BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(4)),
+                    BinaryPrimitives.ReadUInt32LittleEndian(entry),
+                    entry));
+            }
+
+            if (entries.Any(x => x.FolderHash == folderHash && x.FileHash == fileHash))
+                throw new InvalidDataException(
+                    $"Cannot add '{normalizedPath}' because its INDEX1 folder/file hash collides with an existing resource.");
+
+            var added = new byte[16];
+            BinaryPrimitives.WriteUInt32LittleEndian(added, fileHash);
+            BinaryPrimitives.WriteUInt32LittleEndian(added.AsSpan(4), folderHash);
+            BinaryPrimitives.WriteUInt32LittleEndian(added.AsSpan(8), packedOffset);
+            entries.Add((folderHash, fileHash, added));
+
+            var ordered = entries
+                .OrderBy(x => x.FolderHash)
+                .ThenBy(x => x.FileHash)
+                .ToArray();
+
+            using var fileStream = new MemoryStream(ordered.Length * 16);
+            foreach (var entry in ordered)
+                fileStream.Write(entry.Bytes);
+            fileSegment = fileStream.ToArray();
+
+            var folderRows = new List<byte[]>();
+            var absoluteEntryOffset = SqPackHeaderSize + IndexHeaderSize;
+            foreach (var group in ordered.GroupBy(x => x.FolderHash).OrderBy(x => x.Key))
+            {
+                var folderEntry = new byte[16];
+                BinaryPrimitives.WriteUInt32LittleEndian(folderEntry, group.Key);
+                BinaryPrimitives.WriteUInt32LittleEndian(folderEntry.AsSpan(4), checked((uint)absoluteEntryOffset));
+                var groupSize = checked(group.Count() * 16);
+                BinaryPrimitives.WriteUInt32LittleEndian(folderEntry.AsSpan(8), checked((uint)groupSize));
+                folderRows.Add(folderEntry);
+                absoluteEntryOffset += groupSize;
+            }
+
+            folderSegment = new byte[folderRows.Count * 16];
+            for (var index = 0; index < folderRows.Count; index++)
+                folderRows[index].CopyTo(folderSegment, index * 16);
+        }
+
+        var synonymSegment = _synonymSegmentSize == 0
+            ? Array.Empty<byte>()
+            : _bytes.AsSpan(_synonymSegmentOffset, _synonymSegmentSize).ToArray();
+        var emptySegment = _emptySegmentSize == 0
+            ? Array.Empty<byte>()
+            : _bytes.AsSpan(_emptySegmentOffset, _emptySegmentSize).ToArray();
+
+        var newFileOffset = SqPackHeaderSize + IndexHeaderSize;
+        var newSynonymOffset = newFileOffset + fileSegment.Length;
+        var newEmptyOffset = newSynonymOffset + synonymSegment.Length;
+        var newFolderOffset = newEmptyOffset + emptySegment.Length;
+        var totalLength = newFolderOffset + folderSegment.Length;
+        var rebuilt = new byte[totalLength];
+
+        _bytes.AsSpan(0, SqPackHeaderSize + IndexHeaderSize).CopyTo(rebuilt);
+        fileSegment.CopyTo(rebuilt, newFileOffset);
+        synonymSegment.CopyTo(rebuilt, newSynonymOffset);
+        emptySegment.CopyTo(rebuilt, newEmptyOffset);
+        folderSegment.CopyTo(rebuilt, newFolderOffset);
+
+        WriteUInt32(rebuilt, FileSegmentOffsetField, checked((uint)newFileOffset));
+        WriteUInt32(rebuilt, FileSegmentSizeField, checked((uint)fileSegment.Length));
+        WriteDigest(rebuilt, FileSegmentHashOffset, SHA1.HashData(fileSegment));
+
+        WriteUInt32(rebuilt, SynonymSegmentOffsetField,
+            synonymSegment.Length == 0 ? 0u : checked((uint)newSynonymOffset));
+        WriteUInt32(rebuilt, SynonymSegmentSizeField, checked((uint)synonymSegment.Length));
+        WriteDigest(rebuilt, SynonymSegmentHashOffset, SHA1.HashData(synonymSegment));
+
+        WriteUInt32(rebuilt, EmptySegmentOffsetField,
+            emptySegment.Length == 0 ? 0u : checked((uint)newEmptyOffset));
+        WriteUInt32(rebuilt, EmptySegmentSizeField, checked((uint)emptySegment.Length));
+        WriteDigest(rebuilt, EmptySegmentHashOffset, SHA1.HashData(emptySegment));
+
+        WriteUInt32(rebuilt, FolderSegmentOffsetField,
+            folderSegment.Length == 0 ? 0u : checked((uint)newFolderOffset));
+        WriteUInt32(rebuilt, FolderSegmentSizeField, checked((uint)folderSegment.Length));
+        WriteDigest(rebuilt, FolderSegmentHashOffset, SHA1.HashData(folderSegment));
+
+        var headerDigest = SHA1.HashData(
+            rebuilt.AsSpan(IndexHeaderOffset, IndexHeaderSize - DigestStorageLength));
+        WriteDigest(rebuilt, HeaderDigestOffset, headerDigest);
+        return rebuilt;
+    }
+
+    private static void WriteUInt32(byte[] target, int offset, uint value) =>
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(offset, sizeof(uint)), value);
+
+    private static void WriteDigest(byte[] target, int offset, ReadOnlySpan<byte> digest)
+    {
+        target.AsSpan(offset, DigestStorageLength).Clear();
+        digest.CopyTo(target.AsSpan(offset, digest.Length));
     }
 
     private static int RequireUniqueEntry(IReadOnlyCollection<int> matches, string path, string indexName)

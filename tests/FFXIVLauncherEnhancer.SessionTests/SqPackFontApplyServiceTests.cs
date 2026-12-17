@@ -107,6 +107,30 @@ public static class SqPackFontApplyServiceTests
             Check("INDEX2 synonym updates preserve the primary hash-collision entry",
                 BinaryPrimitives.ReadUInt32LittleEndian(synonymUpdated.AsSpan(0x804, 4)) == 256u);
 
+            const string newlyAddedFontPath = "common/font/axis_96_lobby.fdt";
+            var addIndex1 = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false)
+                .WithAddedDataOffset(newlyAddedFontPath, 768u, dataFileId: 1);
+            var addIndex2 = SqPackIndexEditor.Load(indexFixture.Index2, isIndex2: true)
+                .WithAddedDataOffset(newlyAddedFontPath, 768u, dataFileId: 1);
+            var addedIndex1Path = Path.Combine(indexFixture.Root, "added.index");
+            var addedIndex2Path = Path.Combine(indexFixture.Root, "added.index2");
+            File.WriteAllBytes(addedIndex1Path, addIndex1.ToArray());
+            File.WriteAllBytes(addedIndex2Path, addIndex2.ToArray());
+            var addedIndex1Reloaded = SqPackIndexEditor.Load(addedIndex1Path, isIndex2: false);
+            var addedIndex2Reloaded = SqPackIndexEditor.Load(addedIndex2Path, isIndex2: true);
+            Check("INDEX1 can add a previously missing font resource and rebuild the sorted folder table",
+                addedIndex1Reloaded.GetDataOffset(newlyAddedFontPath) == 770u &&
+                addedIndex1Reloaded.GetDataFileId(newlyAddedFontPath) == 1 &&
+                addedIndex1Reloaded.GetDataByteOffset(newlyAddedFontPath) == 6144L);
+            Check("INDEX2 can add the matching previously missing full-path hash entry",
+                addedIndex2Reloaded.GetDataOffset(newlyAddedFontPath) == 770u &&
+                addedIndex2Reloaded.GetDataFileId(newlyAddedFontPath) == 1);
+            Check("adding an index resource preserves existing INDEX1 and INDEX2 font entries",
+                addedIndex1Reloaded.GetDataOffset("common/font/axis_12.fdt") == 256u &&
+                addedIndex1Reloaded.GetDataOffset("common/font/font1.tex") == 256u &&
+                addedIndex2Reloaded.GetDataOffset("common/font/axis_12.fdt") == 256u &&
+                addedIndex2Reloaded.GetDataOffset("common/font/font1.tex") == 256u);
+
             var badHashPath = Path.Combine(indexFixture.Root, "bad-hash.index");
             var badHash = (byte[])originalIndex.Clone();
             badHash[0x800] ^= 0x01;
@@ -160,6 +184,52 @@ public static class SqPackFontApplyServiceTests
             Check("TEX Type 4 payload bytes are appended without re-encoding",
                 liveData.AsSpan(texByteOffset, payloads["common/font/font1.tex"].Length)
                     .SequenceEqual(payloads["common/font/font1.tex"]));
+
+            // A TTMP2 package may include a valid FDT/TEX path that is not
+            // present in this client's original INDEX. Both index variants
+            // must gain the path atomically alongside the new DAT data.
+            var newResourceFixture = CreateFixture(
+                Path.Combine(root, "new-font-resource"),
+                includeIndex2FdtSynonym: true,
+                markDat0Modded: true);
+            var newResourceOriginal = CaptureTargets(newResourceFixture);
+            var newResourceBasePlan = CreatePlan();
+            var newResourcePlan = newResourceBasePlan with
+            {
+                Resources = newResourceBasePlan.Resources.Append(
+                    new SqPackFontApplyPlanEntry(
+                        "Lobby Axis Font",
+                        "common/font/axis_96_lobby.fdt",
+                        "000000",
+                        512,
+                        256,
+                        true,
+                        null,
+                        null,
+                        null)).ToArray()
+            };
+            var newResourcePayloads = CreatePayloads().ToDictionary(
+                x => x.Key,
+                x => x.Value,
+                StringComparer.OrdinalIgnoreCase);
+            newResourcePayloads["common/font/axis_96_lobby.fdt"] = BuildFdtBlock();
+            var newResourceApplied = service.Apply(
+                newResourceFixture.GameDirectory,
+                newResourcePlan,
+                newResourcePayloads);
+            var newResourceIndex1 = SqPackIndexEditor.Load(newResourceFixture.Index1, isIndex2: false);
+            var newResourceIndex2 = SqPackIndexEditor.Load(newResourceFixture.Index2, isIndex2: true);
+            Check("Apply Font adds a previously missing FDT path to INDEX1 and INDEX2",
+                newResourceApplied.Status == "Committed" &&
+                newResourceIndex1.TryGetDataOffset("common/font/axis_96_lobby.fdt", out var newResourceOffset1) &&
+                newResourceIndex2.TryGetDataOffset("common/font/axis_96_lobby.fdt", out var newResourceOffset2) &&
+                newResourceOffset1 == newResourceOffset2 &&
+                newResourceIndex1.GetDataFileId("common/font/axis_96_lobby.fdt") == 0 &&
+                newResourceIndex2.GetDataFileId("common/font/axis_96_lobby.fdt") == 0);
+            var newResourceRestored = service.RestoreLatest(newResourceFixture.GameDirectory);
+            Check("Restore Original removes newly added font index entries byte-identically",
+                newResourceRestored.Status == "Restored" &&
+                FilesEqual(newResourceFixture, newResourceOriginal));
 
             var restored = service.RestoreLatest(successfulFixture.GameDirectory);
             Check("Restore Original returns a Committed transaction to Restored",

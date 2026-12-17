@@ -111,11 +111,19 @@ public sealed class SqPackFontApplyService
         foreach (var entry in plan.Resources)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var index1Offset = index1.GetDataOffset(entry.FullPath);
-            var index2Offset = index2.GetDataOffset(entry.FullPath);
-            if (index1Offset == 0 || index2Offset == 0)
+            var index1HasResource = index1.TryGetDataOffset(entry.FullPath, out var index1Offset);
+            var index2HasResource = index2.TryGetDataOffset(entry.FullPath, out var index2Offset);
+
+            if (index1HasResource != index2HasResource)
                 throw new InvalidDataException(
-                    $"The target font resource '{entry.FullPath}' is missing from INDEX or INDEX2.");
+                    $"INDEX1 and INDEX2 are inconsistent for '{entry.FullPath}'. The resource exists in only one index; automatic repair is blocked.");
+
+            // A path absent from both indexes is a new font resource. It will be
+            // added to both indexes during staging. A zero offset is an existing
+            // placeholder and can be replaced without validating an old DAT block.
+            if (!index1HasResource || (index1Offset == 0 && index2Offset == 0))
+                continue;
+
             if (index1Offset != index2Offset)
                 throw new InvalidDataException(
                     $"INDEX and INDEX2 disagree about the current location of '{entry.FullPath}'.");
@@ -189,6 +197,28 @@ public sealed class SqPackFontApplyService
             foreach (var entry in plan.Resources)
             {
                 var rawOffset = newOffsets[entry.FullPath];
+                var index1HasResource = stagedIndex1.TryGetDataOffset(entry.FullPath, out _);
+                var index2HasResource = stagedIndex2.TryGetDataOffset(entry.FullPath, out _);
+
+                if (index1HasResource != index2HasResource)
+                    throw new InvalidDataException(
+                        $"INDEX1 and INDEX2 became inconsistent while staging '{entry.FullPath}'.");
+
+                if (!index1HasResource)
+                {
+                    // New font resource: rebuild both sorted index segments and
+                    // folder table, preserving their existing synonym/empty data.
+                    stagedIndex1 = stagedIndex1.WithAddedDataOffset(
+                        entry.FullPath,
+                        rawOffset,
+                        dataTarget.DataFileId);
+                    stagedIndex2 = stagedIndex2.WithAddedDataOffset(
+                        entry.FullPath,
+                        rawOffset,
+                        dataTarget.DataFileId);
+                    continue;
+                }
+
                 var index1HasSynonym = stagedIndex1.HasSynonymEntry(entry.FullPath);
                 var index2HasSynonym = stagedIndex2.HasSynonymEntry(entry.FullPath);
 
