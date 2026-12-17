@@ -89,6 +89,30 @@ public static class SqPackFontPackageServiceTests
                     x.ModOffset == 0 && x.ModSize == 4 &&
                     x.DatFile.Equals("000000", StringComparison.OrdinalIgnoreCase)));
 
+            var extracted = service.ReadResourcePayloads(imported.Id, simplePlan);
+            Check("resource extraction returns the exact MPD byte ranges for FDT and TEX",
+                extracted["common/font/sample.fdt"].SequenceEqual(Encoding.UTF8.GetBytes("0123")) &&
+                extracted["common/font/sample.tex"].SequenceEqual(Encoding.UTF8.GetBytes("4567")));
+
+            var stalePlanRejected = false;
+            try
+            {
+                _ = service.ReadResourcePayloads(imported.Id, simplePlan with
+                {
+                    Resources =
+                    [
+                        simplePlan.Resources[0] with { ModOffset = 4 },
+                        simplePlan.Resources[1]
+                    ]
+                });
+            }
+            catch (InvalidDataException)
+            {
+                stalePlanRejected = true;
+            }
+            Check("MPD extraction rejects a plan whose offsets no longer match the package manifest",
+                stalePlanRejected);
+
             var wizardImported = service.ImportPackage(wizardPackage, "Wizard Font");
             var wizardInspection = service.InspectProfile(wizardImported.Id);
             Check("wizard TTMP2 options remain selectable metadata",
