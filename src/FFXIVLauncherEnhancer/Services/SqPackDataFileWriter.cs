@@ -92,7 +92,7 @@ internal static class SqPackDataFileWriter
 
         var markerA = BinaryPrimitives.ReadUInt32LittleEndian(sqPackHeader.AsSpan(ModMarkerOffset, 4));
         var markerB = BinaryPrimitives.ReadUInt32LittleEndian(sqPackHeader.AsSpan(ModMarkerOffset + 4, 4));
-        var isModded =
+        var hasKnownModMarker =
             markerA == ModifiedFullMarker && markerB == ModifiedFullMarker ||
             markerA == ModifiedPartialMarker && markerB == ModifiedPartialMarker;
 
@@ -126,6 +126,15 @@ internal static class SqPackDataFileWriter
             if (!CryptographicOperations.FixedTimeEquals(storedDataDigest, calculatedDataDigest))
                 throw new InvalidDataException($"DAT{expectedDataFileId} data SHA-1 does not match its physical contents.");
         }
+
+        // TexTools marks current modded DATs with 1337/6969 in the SqPack
+        // header. Its legacy format predates those markers and is identified
+        // by an all-zero DAT data-hash field. Match that compatibility rule,
+        // but only after validating the repository header, DAT number, size,
+        // alignment and both optional header digests above.
+        var isLegacyTexToolsDat =
+            markerA == 0 && markerB == 0 && !hasDataDigest;
+        var isModded = hasKnownModMarker || isLegacyTexToolsDat;
 
         return new SqPackDataFileInfo(expectedDataFileId, info.Length, isModded, hasDataDigest);
     }
