@@ -24,6 +24,7 @@ public static class SqPackFontPackageServiceTests
             CreateSimplePackage(simplePackage);
             CreateWizardPackage(wizardPackage);
             CreateUnsafePackage(unsafePackage);
+            File.WriteAllText(legacyPackage, "legacy archive placeholder");
 
             var service = new SqPackFontPackageService(store);
 
