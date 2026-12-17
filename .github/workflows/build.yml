@@ -389,7 +389,7 @@ jobs:
           }
           $fontEngine = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsFontModService.cs" -Raw
           $singleFilePatch = Get-Content "scripts/ApplyTexToolsSingleFileCompatibility.ps1" -Raw
-          foreach ($required in @("AppDomain.CurrentDomain.BaseDirectory", "XivModdingFramework", "Cache/XivCache.cs", "Cache/ConsoleConfig.cs", "Models/FileTypes/Sklb.cs", "Models/FileTypes/PDB.cs", "Models/FileTypes/Mdl.cs", "Textures/FileTypes/DDS.cs")) {
+          foreach ($required in @("AppDomain.CurrentDomain.BaseDirectory", "xivModdingFramework", "Cache/XivCache.cs", "Cache/ConsoleConfig.cs", "Models/FileTypes/Sklb.cs", "Models/FileTypes/PDB.cs", "Models/FileTypes/Mdl.cs", "Textures/FileTypes/DDS.cs")) {
             if (-not $singleFilePatch.Contains($required)) { throw "TexTools single-file compatibility patch is incomplete: $required" }
           }
           $frameworkRoot = "external/xivModdingFramework/xivModdingFramework"
