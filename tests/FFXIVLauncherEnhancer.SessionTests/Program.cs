@@ -67,6 +67,9 @@ failures += backupFailures;
 var sqPackFontPackageFailures = SqPackFontPackageServiceTests.Run();
 failures += sqPackFontPackageFailures;
 
+var sqPackFontApplyFailures = SqPackFontApplyServiceTests.Run();
+failures += sqPackFontApplyFailures;
+
 var fakeLaunchFailures = RunFakeLaunchCommandTests();
 failures += fakeLaunchFailures;
 
