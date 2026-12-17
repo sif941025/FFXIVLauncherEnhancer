@@ -1,0 +1,299 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace FFXIVLauncherEnhancer.Services;
+
+/// <summary>
+/// In-place editor for an existing FFXIV SqPack INDEX or INDEX2 file.
+/// It changes only an existing resource's DAT offset and refreshes the
+/// affected segment and index-header SHA-1 digests.
+/// </summary>
+public sealed class SqPackIndexEditor
+{
+    private const int SqPackHeaderSize = 0x400;
+    private const int IndexHeaderSize = 0x400;
+    private const int IndexHeaderOffset = SqPackHeaderSize;
+    private const int FileSegmentOffsetField = IndexHeaderOffset + 0x08;
+    private const int FileSegmentSizeField = IndexHeaderOffset + 0x0C;
+    private const int FileSegmentHashOffset = IndexHeaderOffset + 0x10;
+    private const int SynonymSegmentOffsetField = IndexHeaderOffset + 0x54;
+    private const int SynonymSegmentSizeField = IndexHeaderOffset + 0x58;
+    private const int EmptySegmentOffsetField = IndexHeaderOffset + 0x9C;
+    private const int EmptySegmentSizeField = IndexHeaderOffset + 0xA0;
+    private const int FolderSegmentOffsetField = IndexHeaderOffset + 0xE4;
+    private const int FolderSegmentSizeField = IndexHeaderOffset + 0xE8;
+    private const int FolderSegmentHashOffset = IndexHeaderOffset + 0xEC;
+    private const int IndexTypeField = IndexHeaderOffset + 0x12C;
+    private const int HeaderDigestOffset = IndexHeaderOffset + IndexHeaderSize - 64;
+    private const int DigestStorageLength = 64;
+    private const uint SqPackIndexType = 2;
+
+    private readonly byte[] _bytes;
+    private readonly bool _isIndex2;
+    private readonly int _fileSegmentOffset;
+    private readonly int _fileSegmentSize;
+
+    private SqPackIndexEditor(byte[] bytes, bool isIndex2)
+    {
+        _bytes = bytes;
+        _isIndex2 = isIndex2;
+        ValidateSqPackHeader();
+
+        _fileSegmentOffset = CheckedInt(ReadUInt32(FileSegmentOffsetField), "file segment offset");
+        _fileSegmentSize = CheckedInt(ReadUInt32(FileSegmentSizeField), "file segment size");
+        var entrySize = _isIndex2 ? 8 : 16;
+
+        ValidateRange(_fileSegmentOffset, _fileSegmentSize, "file segment");
+        if (_fileSegmentSize == 0 || _fileSegmentSize % entrySize != 0)
+            throw new InvalidDataException("The SqPack index file segment has an invalid size.");
+
+        VerifyDigest(_fileSegmentOffset, _fileSegmentSize, FileSegmentHashOffset, "file segment");
+        VerifyHeaderDigest();
+        if (_isIndex2)
+        {
+            if (ReadUInt32(IndexTypeField) != 2)
+                throw new InvalidDataException("The selected file is not an INDEX2 resource index.");
+        }
+        else
+        {
+            if (ReadUInt32(IndexTypeField) != 0)
+                throw new InvalidDataException("The selected file is not an INDEX1 resource index.");
+
+            var folderOffset = CheckedInt(ReadUInt32(FolderSegmentOffsetField), "folder segment offset");
+            var folderSize = CheckedInt(ReadUInt32(FolderSegmentSizeField), "folder segment size");
+            if (folderOffset <= 0 || folderSize <= 0 || folderSize % 16 != 0)
+                throw new InvalidDataException("The INDEX1 folder table is missing or malformed.");
+
+            ValidateRange(folderOffset, folderSize, "folder segment");
+            VerifyDigest(folderOffset, folderSize, FolderSegmentHashOffset, "folder segment");
+        }
+    }
+
+    public static SqPackIndexEditor Load(string path, bool isIndex2)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!File.Exists(path))
+            throw new FileNotFoundException("The SqPack index file was not found.", path);
+
+        var info = new FileInfo(path);
+        if (info.Length < SqPackHeaderSize + IndexHeaderSize || info.Length > int.MaxValue)
+            throw new InvalidDataException("The SqPack index file has an unsupported size.");
+
+        return new SqPackIndexEditor(File.ReadAllBytes(path), isIndex2);
+    }
+
+    public static uint ComputePathHash(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var normalized = path.Replace('\\', '/').Trim('/');
+        return ComputeCrc32(Encoding.UTF8.GetBytes(normalized.ToLowerInvariant()));
+    }
+
+    public static uint ComputeCrc32(ReadOnlySpan<byte> data)
+    {
+        uint crc = 0xFFFFFFFF;
+        foreach (var value in data)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+                crc = (crc >> 1) ^ ((crc & 1) == 0 ? 0u : 0xEDB88320u);
+        }
+
+        return ~crc;
+    }
+
+    public uint GetDataOffset(string internalPath)
+    {
+        var position = FindEntryOffsetField(internalPath);
+        return ReadUInt32(position);
+    }
+
+    public void SetDataOffset(string internalPath, uint rawOffset)
+    {
+        if ((rawOffset & 0x0F) != 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(rawOffset), "This font writer only supports DAT0 offsets.");
+
+        var position = FindEntryOffsetField(internalPath);
+        WriteUInt32(position, rawOffset);
+        RefreshFileSegmentDigest();
+        RefreshHeaderDigest();
+    }
+
+    public byte[] ToArray() => (byte[])_bytes.Clone();
+
+    private int FindEntryOffsetField(string internalPath)
+    {
+        var normalizedPath = NormalizeResourcePath(internalPath);
+        if (_isIndex2)
+            return FindIndex2Entry(normalizedPath);
+
+        return FindIndex1Entry(normalizedPath);
+    }
+
+    private int FindIndex1Entry(string normalizedPath)
+    {
+        var slash = normalizedPath.LastIndexOf('/');
+        if (slash <= 0 || slash == normalizedPath.Length - 1)
+            throw new InvalidDataException($"The SqPack resource path is invalid: '{normalizedPath}'.");
+
+        var folderHash = ComputePathHash(normalizedPath[..slash]);
+        var fileHash = ComputePathHash(normalizedPath[(slash + 1)..]);
+        var folderOffset = CheckedInt(ReadUInt32(FolderSegmentOffsetField), "folder segment offset");
+        var folderSize = CheckedInt(ReadUInt32(FolderSegmentSizeField), "folder segment size");
+        var matches = new List<int>();
+
+        for (var cursor = folderOffset; cursor < folderOffset + folderSize; cursor += 16)
+        {
+            if (ReadUInt32(cursor) != folderHash)
+                continue;
+
+            var entriesOffset = CheckedInt(ReadUInt32(cursor + 4), "folder entry offset");
+            var entriesSize = CheckedInt(ReadUInt32(cursor + 8), "folder entry size");
+            if (entriesSize == 0 || entriesSize % 16 != 0)
+                throw new InvalidDataException($"The INDEX1 folder table for '{normalizedPath}' is malformed.");
+
+            if (entriesOffset < _fileSegmentOffset ||
+                (long)entriesOffset + entriesSize > (long)_fileSegmentOffset + _fileSegmentSize)
+            {
+                throw new InvalidDataException(
+                    $"The INDEX1 file entries for '{normalizedPath}' point outside the file segment.");
+            }
+
+            for (var entry = entriesOffset; entry < entriesOffset + entriesSize; entry += 16)
+            {
+                if (ReadUInt32(entry) == fileHash)
+                    matches.Add(entry + 8);
+            }
+        }
+
+        return RequireUniqueEntry(matches, normalizedPath, "INDEX1");
+    }
+
+    private int FindIndex2Entry(string normalizedPath)
+    {
+        var pathHash = ComputePathHash(normalizedPath);
+        var matches = new List<int>();
+
+        for (var entry = _fileSegmentOffset; entry < _fileSegmentOffset + _fileSegmentSize; entry += 8)
+        {
+            if (ReadUInt32(entry) == pathHash)
+                matches.Add(entry + 4);
+        }
+
+        return RequireUniqueEntry(matches, normalizedPath, "INDEX2");
+    }
+
+    private static int RequireUniqueEntry(IReadOnlyCollection<int> matches, string path, string indexName)
+    {
+        return matches.Count switch
+        {
+            1 => matches.First(),
+            0 => throw new FileNotFoundException(
+                $"The FFXIV {indexName} does not contain the font resource '{path}'."),
+            _ => throw new InvalidDataException(
+                $"The FFXIV {indexName} contains an ambiguous hash collision for '{path}'.")
+        };
+    }
+
+    private static string NormalizeResourcePath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var normalized = path.Replace('\\', '/').Trim('/');
+        if (normalized.Contains("..", StringComparison.Ordinal) ||
+            normalized.StartsWith("/", StringComparison.Ordinal) ||
+            !normalized.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Any(char.IsControl))
+        {
+            throw new InvalidDataException(
+                $"Only safe common/font resources can be written by this font writer: '{path}'.");
+        }
+
+        return normalized.ToLowerInvariant();
+    }
+
+    private void ValidateSqPackHeader()
+    {
+        if (_bytes.Length < SqPackHeaderSize + IndexHeaderSize ||
+            !_bytes.AsSpan(0, 6).SequenceEqual("SqPack"u8))
+        {
+            throw new InvalidDataException("The selected file is not a valid SqPack index.");
+        }
+
+        if (ReadUInt32(0x0C) != SqPackHeaderSize ||
+            ReadUInt32(0x14) != SqPackIndexType ||
+            ReadUInt32(IndexHeaderOffset) != IndexHeaderSize)
+        {
+            throw new InvalidDataException("The SqPack index header version or type is unsupported.");
+        }
+    }
+
+    private void VerifyHeaderDigest()
+    {
+        var actual = SHA1.HashData(_bytes.AsSpan(IndexHeaderOffset, IndexHeaderSize - DigestStorageLength));
+        VerifyStoredDigest(actual, HeaderDigestOffset, "index header");
+    }
+
+    private void VerifyDigest(int segmentOffset, int segmentSize, int digestOffset, string name)
+    {
+        var actual = SHA1.HashData(_bytes.AsSpan(segmentOffset, segmentSize));
+        VerifyStoredDigest(actual, digestOffset, name);
+    }
+
+    private void VerifyStoredDigest(ReadOnlySpan<byte> actual, int storedOffset, string name)
+    {
+        var stored = _bytes.AsSpan(storedOffset, DigestStorageLength);
+        var isZero = stored.IndexOfAnyExcept((byte)0) < 0;
+        if (isZero)
+            return;
+
+        if (!CryptographicOperations.FixedTimeEquals(actual, stored[..actual.Length]))
+            throw new InvalidDataException($"The SqPack {name} SHA-1 digest is invalid.");
+    }
+
+    private void RefreshFileSegmentDigest()
+    {
+        var digest = SHA1.HashData(_bytes.AsSpan(_fileSegmentOffset, _fileSegmentSize));
+        WriteDigest(FileSegmentHashOffset, digest);
+    }
+
+    private void RefreshHeaderDigest()
+    {
+        var digest = SHA1.HashData(_bytes.AsSpan(IndexHeaderOffset, IndexHeaderSize - DigestStorageLength));
+        WriteDigest(HeaderDigestOffset, digest);
+    }
+
+    private void WriteDigest(int offset, ReadOnlySpan<byte> digest)
+    {
+        _bytes.AsSpan(offset, DigestStorageLength).Clear();
+        digest.CopyTo(_bytes.AsSpan(offset, digest.Length));
+    }
+
+    private uint ReadUInt32(int offset)
+    {
+        if (offset < 0 || offset > _bytes.Length - sizeof(uint))
+            throw new InvalidDataException("The SqPack index contains an out-of-range field.");
+        return BinaryPrimitives.ReadUInt32LittleEndian(_bytes.AsSpan(offset, sizeof(uint)));
+    }
+
+    private void WriteUInt32(int offset, uint value)
+    {
+        if (offset < 0 || offset > _bytes.Length - sizeof(uint))
+            throw new InvalidDataException("The SqPack index contains an out-of-range entry.");
+        BinaryPrimitives.WriteUInt32LittleEndian(_bytes.AsSpan(offset, sizeof(uint)), value);
+    }
+
+    private static int CheckedInt(uint value, string description)
+    {
+        if (value > int.MaxValue)
+            throw new InvalidDataException($"The SqPack {description} is too large.");
+        return (int)value;
+    }
+
+    private void ValidateRange(int offset, int size, string description)
+    {
+        if (offset < 0 || size < 0 || (long)offset + size > _bytes.Length)
+            throw new InvalidDataException($"The SqPack {description} is outside the index file.");
+    }
+}
