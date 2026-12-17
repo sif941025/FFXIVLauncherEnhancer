@@ -35,6 +35,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
@@ -366,34 +368,38 @@ jobs:
             throw "Beta development application version is not 1.1.0."
           }
 
-      - name: Verify SqPack font package manager, transactional writer and official Fake Launch test mode
+      - name: Verify TexTools font manager and official Fake Launch test mode
         shell: pwsh
         run: |
           $fontXaml = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml" -Raw
-          foreach ($required in @('x:Name="ProfilesListBox"', 'x:Name="FontOptionsItemsControl"', 'x:Name="PlannedResourcesDataGrid"', 'x:Name="GameFolderTextBox"', 'x:Name="ApplyFontButton"', 'x:Name="RestoreOriginalFontsButton"', 'Apply to SqPack', 'Restore Original')) {
-            if (-not $fontXaml.Contains($required)) { throw "SqPack font package manager UI is missing: $required" }
+          foreach ($required in @('x:Name="ProfilesListBox"', 'x:Name="FontOptionsItemsControl"', 'x:Name="PlannedResourcesDataGrid"', 'x:Name="GameFolderTextBox"', 'x:Name="ApplyFontButton"', 'x:Name="RestoreOriginalFontsButton"', 'TexTools Font Manager', 'Install Font Mod', 'Disable Font Mod')) {
+            if (-not $fontXaml.Contains($required)) { throw "TexTools font manager UI is missing: $required" }
           }
           foreach ($required in @('SqPackDataGridColumnHeaderStyle', 'SqPackDataGridRowStyle', 'SqPackDataGridCellStyle', 'SqPackDataGridTextStyle', 'ColumnHeaderStyle=', 'CellStyle=')) {
-            if (-not $fontXaml.Contains($required)) { throw "SqPack font DataGrid dark-theme styling is missing: $required" }
+            if (-not $fontXaml.Contains($required)) { throw "Font resource DataGrid dark-theme styling is missing: $required" }
           }
           $fontCode = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml.cs" -Raw
-          foreach ($required in @("SqPackFontPackageService", "SqPackFontApplyService", "ProfilesListBox_SelectionChanged", "PreviewApplyPlanButton_Click", "ApplyFontButton_Click", "RestoreOriginalFontsButton_Click", "ReadResourcePayloads(", "ApplyAsync(", "RestoreLatestAsync(", "BuildApplyPlan(")) {
-            if (-not $fontCode.Contains($required)) { throw "SqPack font apply/restore behavior is missing: $required" }
+          foreach ($required in @("TexToolsFontModService", "InstallOrEnableAsync(", "SetEnabledAsync(", "UninstallAsync(", "BuildApplyPlan(")) {
+            if (-not $fontCode.Contains($required)) { throw "TexTools-backed font UI flow is missing: $required" }
           }
-          $fontService = Get-Content "src/FFXIVLauncherEnhancer/Services/SqPackFontPackageService.cs" -Raw
-          foreach ($required in @("ImportPackage(", "BuildApplyPlan(", "ReadResourcePayloads(", "ComputeSha256(", "IsSupportedPackage(", "CreateOptionKey(")) {
-            if (-not $fontService.Contains($required)) { throw "SqPack font package validation is missing: $required" }
+          $fontEngine = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsFontModService.cs" -Raw
+          foreach ($required in @("TTMP.GetModpackList(", "TTMP.ImportModPackAsync(", "ModTransaction.BeginTransaction(", "ModTransaction.CommitTransaction(", "Modding.SetModpackState(", "Modding.DeleteModPack(", "EnsureNoGameClientProcesses(", "common/font/")) {
+            if (-not $fontEngine.Contains($required)) { throw "TexTools font engine integration is missing: $required" }
           }
-          $applyService = Get-Content "src/FFXIVLauncherEnhancer/Services/SqPackFontApplyService.cs" -Raw
-          foreach ($required in @("CreateVerifiedBackups(", "StageDataFile(", "VerifyStagedFiles(", "RollbackReplacedFiles(", "RestoreLatest(", "VerifyLiveHashes(", "EnsureNoGameClientInstance(")) {
-            if (-not $applyService.Contains($required)) { throw "Transactional SqPack write safety is missing: $required" }
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains("xivModdingFramework.csproj")) { throw "The TexTools xivModdingFramework project reference is missing." }
+          $gitmodules = Get-Content ".gitmodules" -Raw
+          if (-not $gitmodules.Contains("TexTools/xivModdingFramework")) { throw "The pinned TexTools framework submodule is missing." }
+          foreach ($removed in @(
+            "src/FFXIVLauncherEnhancer/Services/SqPackFontApplyService.cs",
+            "src/FFXIVLauncherEnhancer/Services/SqPackDataFileWriter.cs",
+            "src/FFXIVLauncherEnhancer/Services/SqPackIndexEditor.cs"
+          )) {
+            if (Test-Path $removed) { throw "The custom SqPack writer must not ship: $removed" }
           }
-          $indexEditor = Get-Content "src/FFXIVLauncherEnhancer/Services/SqPackIndexEditor.cs" -Raw
-          foreach ($required in @("ComputePathHash(", "SetDataOffset(", "RefreshFileSegmentDigest(", "RefreshHeaderDigest(")) {
-            if (-not $indexEditor.Contains($required)) { throw "SqPack INDEX editor is missing: $required" }
-          }
-          if ($fontService.Contains("XivAlexander") -or $fontCode.Contains("XivAlexander") -or $applyService.Contains("XivAlexander")) {
-            throw "The SqPack font workflow must not depend on XivAlexander."
+          $fontPackageService = Get-Content "src/FFXIVLauncherEnhancer/Services/SqPackFontPackageService.cs" -Raw
+          foreach ($required in @("ImportPackage(", "BuildApplyPlan(", "ComputeSha256(", "IsSupportedPackage(", "CreateOptionKey(")) {
+            if (-not $fontPackageService.Contains($required)) { throw "TTMP2 font package validation is missing: $required" }
           }
 
           $injectionService = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionService.cs" -Raw

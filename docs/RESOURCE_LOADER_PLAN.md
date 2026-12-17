@@ -1,54 +1,71 @@
-# Resource Loader — SqPack font workflow
+# Font resource engine — TexTools integration
 
 ## Decision
 
-Use pre-launch SqPack resource replacement (Scheme A). The font workflow does not load XivAlexander or any runtime resource-hook DLL. FFXIV reads the normal SqPack repositories.
+Use TexTools `xivModdingFramework` as the TTMP2 import and live SqPack transaction engine. Do not maintain a second hand-written DAT/INDEX writer in Enhancer.
 
-## Current implementation
+The framework is pinned as a Git submodule at:
 
-- The Fonts window imports TTMP2 packages and retains the original archive under %APPDATA%/FFXIVLauncherEnhancer/FontProfiles with SHA-256 integrity metadata.
-- TTMP2 Simple and Wizard manifests are supported, including the 1.3s simple schema.
-- Wizard plans require explicit option selection and enforce single-selection groups.
-- The apply plan retains FDT/TEX target paths, DAT identity, MPD offset/size, and IsDefault.
-- MPD payloads are extracted only after rechecking the original package hash and comparing the apply plan against the freshly inspected manifest.
-- The SqPack writer copies existing Type 2 FDT and Type 4 TEX blocks without re-encoding them.
-- INDEX1 and INDEX2 offset editing includes exact-path synonym table entries, and refreshes affected segment/header SHA-1 digests.
-- The first writer is restricted to existing common/font FDT/TEX resources already indexed in the Windows International client's 000000.win32.dat0 repository. It does not create new index entries or write other DAT numbers.
-- Apply/Restore UI is enabled in Beta builds only. Stable release remains unchanged.
+- Repository: https://github.com/TexTools/xivModdingFramework
+- Version: 3.1.1.7
+- Commit: `25b3ae72099c12915eb68a574d1e2b40cee0d1c9`
+- License: GPL-3.0
 
-## Write transaction and safety controls
+The WPF application references the framework project directly. Because it is linked into the same distributed application, this project treats the integrated Enhancer distribution as GPL-3.0. The matching source is obtained with `git clone --recurse-submodules`.
 
-1. Resolve the selected game directory and verify ffxivgame.ver.
-2. Reject missing, reparse-point, malformed, or unsupported SqPack targets.
-3. Detect running ffxiv_dx11 / ffxiv client processes; if process enumeration is inconclusive, reject writes.
-4. Acquire a per-installation mutex to prevent overlapping writers.
-5. Back up DAT0, INDEX, and INDEX2 and verify their sizes and SHA-256 hashes.
-6. Stage an extended DAT0 and the updated INDEX/INDEX2 files beside the originals.
-7. Verify the Type 2/Type 4 payload structures, all staged offsets, and byte-for-byte payload contents.
-8. Journal each atomic live-file replacement and verify live-file hashes and resource pointers.
-9. Roll back replaced files from the verified snapshot after a caught commit error.
-10. Restore Original validates the FFXIV version and all backup hashes before replacing files. It also snapshots the pre-restore state, journals progress, and can return to that state after an interrupted restore.
+## Responsibilities
 
-The transaction journal and backups are stored under sqpack/ffxiv/.ffxiv-launcher-enhancer-backups/<transaction-id>/. A backup from a different FFXIV version is deliberately refused.
+### Enhancer owns
 
-## Remaining release gate
+- The Font Manager UI and user-selected game installation.
+- Local TTMP2 archive storage and SHA-256 verification.
+- Safe package inspection, option selection, and preview.
+- A strict allow-list: only `common/font/*.fdt` and `common/font/*.tex` entries are passed to the framework.
+- Explicit user actions for install/enable, disable, and uninstall.
+- Game-process exclusion before any write operation.
+- A small profile sidecar that maps an Enhancer profile to the TexTools mod-pack identifier and target game installation.
 
-- [x] TTMP2 package inspection for Simple and Wizard layouts.
-- [x] MPD range and internal path validation.
-- [x] FDT/TEX identification and IsDefault preservation.
-- [x] SqPack font package staging with SHA-256 verification.
-- [x] Explicit Wizard option selection and single-selection enforcement.
-- [x] Duplicate target-path and DAT-identifier checks.
-- [x] Existing INDEX1 / INDEX2 offset updates and exact-path synonym support.
-- [x] DAT0 append, header digest, and selected-payload read-back verification.
-- [x] SHA-256 backups, transaction journal, rollback, Restore Original, and synthetic interruption tests.
-- [x] Running FFXIV process guard and per-installation writer mutex.
-- [ ] Integration test against a complete copied FFXIV Windows International installation.
-- [ ] Verify the exact supported font resource set and INDEX synonym distribution on a current game installation.
-- [ ] Verify a real Apply → launch FFXIV → Restore cycle on a disposable game copy before enabling the feature in Stable.
+### TexTools framework owns
 
-Until the copied-install integration gate passes, this remains an experimental Beta feature and is restricted to existing common/font resources in 000000.win32.dat0.
+- Parsing the TTMP2 manifest and MPD data for installation.
+- Writing the selected resource data through `TTMP.ImportModPackAsync`.
+- DAT and INDEX/INDEX2 transaction processing through `ModTransaction`.
+- Recording the original resource offsets and managing the mod-list state.
+- Enabling/disabling a mod with `Modding.SetModpackState`.
+- Removing a mod and returning its resources to their recorded previous offsets with `Modding.DeleteModPack`.
 
-## Writer dependency and licensing
+Enhancer does not copy, reimplement, or call its own SqPack DAT/INDEX writer. Non-font entries from a mixed TTMP2 package are not passed to the framework.
 
-The most complete existing TTMP2 + transactional SqPack implementation found is TexTools xivModdingFramework 3.1.1.7. It is GPL-3.0 and targets netstandard2.0, but has a substantial dependency tree and directly writes live DAT/index files through its transaction system. It is not linked into this currently unlicensed repository; doing so would introduce GPL-3.0 licensing obligations for the distributed application. No third-party GPL implementation has been copied into this project.
+## Transaction flow
+
+1. Resolve the selected FFXIV game folder to `game/sqpack/ffxiv` and verify the version file.
+2. Refuse operations while an FFXIV game client process is running.
+3. Initialize `XivCache` for the selected international game installation.
+4. Verify the stored TTMP2 package and the selected font-only preview plan.
+5. Use `TTMP.GetModpackList` to resolve the manifest and chosen simple/wizard entries.
+6. Filter the chosen entries to safe `common/font` FDT/TEX resources in repository `000000`.
+7. Begin a TexTools `ModTransaction`, import only those font entries, and commit through the framework.
+8. Persist the framework mod-pack name so the user can enable, disable, or uninstall the same font profile later.
+
+The framework writes its mod-list and game resources according to its own transaction model. Disabling or deleting a font mod restores the resource offsets recorded by TexTools. This is not the same as restoring a byte-for-byte snapshot of the three SqPack files; appended, now-unreferenced data may remain in DAT storage.
+
+## Current limitations and release gates
+
+- The first integration targets the Windows International client and font resource paths under `common/font`.
+- It is Beta-only. Do not promote it to Stable until a disposable full-game-copy test passes.
+- The framework initializes its cache on first use. Initial setup can be slower than subsequent operations.
+- A profile is bound to the game installation where it was installed. It must be uninstalled from that installation before moving it to another one.
+- A full in-game font-render test, disable test, and uninstall test are still required.
+- The framework and its transitive NuGet dependencies need ongoing version and license review.
+- The upstream framework transaction model is used as-is; Enhancer does not claim to create an independent SHA-256 snapshot of every live SqPack file.
+
+## Validation
+
+- [x] Pin the upstream framework submodule to a specific commit.
+- [x] Add the framework project reference and recursive submodule checkout to CI.
+- [x] Remove the custom DAT/INDEX writer source and its tests from this branch.
+- [x] Add a font-only adapter using the framework TTMP2 parser and transaction APIs.
+- [ ] Pass Windows x64 CI with the framework restored from the submodule.
+- [ ] Verify TexTools cache initialization against a current International client.
+- [ ] Test install → launch FFXIV → disable → launch → uninstall on a disposable complete game installation.
+- [ ] Verify that unrelated existing TexTools/Penumbra mods remain unaffected.

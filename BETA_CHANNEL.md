@@ -26,22 +26,19 @@ XIVLauncher's own account data, passwords, and credential vault are not copied o
 
 Stable currently uses `v1.0.4`. The next major development line uses Beta prereleases named `beta-1.1.0.<run-number>`. Each Beta build keeps the `1.1.0` feature version and uses the GitHub Actions run number as its fourth version component. The next stable promotion will use `v1.1.0`. Beta installs side-by-side with Stable.
 
-## SqPack Font Manager Beta test
+## TexTools-backed Font Manager Beta test
 
-The Fonts window can import TTMP2 font packs, preview their resources, apply a constrained set of FDT/TEX resources to SqPack, and restore the pre-transaction files. No XivAlexander or runtime-hook DLL is used.
+The Fonts window retains Enhancer's TTMP2 package library and preview UI. Game installation, resource writes, mod enable/disable, and uninstall are delegated to TexTools' `xivModdingFramework` transaction and mod-list APIs. The custom Enhancer DAT/INDEX writer has been removed from this development branch.
 
 1. Open **Fonts** in Enhancer.
 2. Use **Download Font Generator** to install the official FontChanger generator (the download is checked against its published SHA-256).
-3. Create a font pack and export it as .ttmp2.
-4. Import the TTMP2 package into Enhancer. The app verifies the archive and stores it under its own FontProfiles directory.
-5. For Wizard packages, select the exact options, then choose **Preview SqPack Plan**.
-6. Select the FFXIV game folder, review the paths and resource count, fully close every FFXIV game process, then choose **Apply to SqPack**.
-7. Keep the generated backup. **Restore Original** returns DAT0, INDEX and INDEX2 to the transaction's pre-apply state.
+3. Create a font pack and export it as `.ttmp2`.
+4. Import the TTMP2 package into Enhancer. The package is validated and stored under the Enhancer FontProfiles directory.
+5. Select the target FFXIV game folder and choose the exact wizard options.
+6. Choose **Preview Font Package**. Only `common/font/*.fdt` and `common/font/*.tex` entries are eligible for the TexTools install call; non-font resources in a larger package are excluded.
+7. Close every FFXIV game client, then choose **Install Font Mod**. TexTools records the mod in its mod list and uses its own transaction flow.
+8. Use **Disable Font Mod** to return those resources to their previous offsets while keeping the profile installed. Use **Uninstall & Delete** to remove the TexTools mod-pack entry and the stored TTMP2 profile.
 
-Legacy .ttmp imports and loose .mpl imports have been removed. TTMP2 manifest version 1.3s remains supported.
+The game client must be closed before install, enable, disable, or uninstall. The framework initializes its game cache on first use; this may take longer than later operations. The first implementation is Beta-only and has not yet passed a full in-game Apply → launch → disable/uninstall test on a disposable game installation. Back up the game before testing.
 
-**Scope limitation:** this first writer only handles existing resources under common/font with FDT/TEX files in the Windows International client's 000000.win32.dat0 repository. It updates 000000.win32.index and 000000.win32.index2; it does not add new resource paths, support other DAT numbers, or apply general game mods. It refuses to write while FFXIV is running. It creates SHA-256-verified backups of all three repository files, stages and validates the updated DAT/index files, journals each commit stage, and attempts automatic rollback after a failed commit. Restore is blocked when the FFXIV game version no longer matches the backup version.
-
-The writer has passed synthetic INDEX/INDEX2, DAT0, backup, restore and interruption-recovery tests, and the TTMP2 1.3s FDT/TEX block layouts have been checked. It has **not yet been integration-tested against a complete copied FFXIV installation**. Treat Apply as an experimental Beta feature, make a separate game backup before first use, and restore fonts before allowing the game to update.
-
-For the International client, choose the ChnAXIS font preset for Chinese glyph coverage. The selected Windows font must contain the required glyphs.
+The integration pins TexTools `xivModdingFramework` version 3.1.1.7 at commit `25b3ae72099c12915eb68a574d1e2b40cee0d1c9`. The framework is GPL-3.0; the Enhancer project adopts GPL-3.0 for this integrated distribution. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
