@@ -262,7 +262,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="SafetyTextBlock"
-                                   Text="Only common/font FDT/TEX resources in 000000 DAT0 are supported. A verified backup is created before applying."
+                                   Text="Experimental Beta: only existing common/font FDT/TEX resources indexed in 000000 DAT0 are supported. A verified backup is created before applying. Full copied-game integration testing is not complete; make a separate game backup first."
                                    FontSize="10" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
                                    TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <Button x:Name="ApplyFontButton" Grid.Column="1" Content="Apply to SqPack"
