@@ -1259,33 +1259,44 @@ public sealed class SqPackFontApplyService
 
         var blockTableBytes = resourceType switch
         {
+            // Type 1 has no block table. It is a placeholder entry, not a
+            // compressed resource. The live client DAT uses a 0x80-byte header.
+            1u => 24L,
             2u => 24L + (long)blockCount * 8L,
             4u => 24L + (long)blockCount * 20L,
             _ => long.MaxValue
         };
 
-        // SqPack Type 2 permits an empty resource stub: zero decompressed
-        // bytes and zero data blocks. TexTools' ReadSqPackType2 reads this
-        // as an empty byte array. It is common for optional font resources
-        // that are indexed by the client but not populated in the base game.
+        // SqPack Type 1 is the documented Empty Placeholder storage type.
+        // In retail DAT files it is represented by a 0x80-byte header, zero
+        // uncompressed bytes and zero data blocks. The 0x0C field is unknown
+        // for this type and must not be interpreted as a block size.
+        var validEmptyType1 = resourceType == 1u &&
+                              headerSize >= 0x80 &&
+                              uncompressedSize == 0 &&
+                              blockCount == 0;
+
+        // Type 2 also has a valid empty form for optional, unpopulated assets.
         var validEmptyType2 = resourceType == 2u &&
                               uncompressedSize == 0 &&
                               blockCount == 0;
 
+        var validEmptyResource = validEmptyType1 || validEmptyType2;
         var invalidBlockTable =
             blockTableBytes > headerSize ||
             (resourceType == 2u && blockCount > 8192) ||
-            (!validEmptyType2 && blockCount == 0);
+            (!validEmptyResource && blockCount == 0);
 
-        if (headerSize is < 24 or > 64 * 1024 ||
+        if (headerSize is < 0x80 or > 64 * 1024 ||
             headerSize % 8 != 0 ||
-            resourceType is not (2u or 4u) ||
-            (uncompressedSize == 0 && !validEmptyType2) ||
+            resourceType is not (1u or 2u or 4u) ||
+            (uncompressedSize == 0 && !validEmptyResource) ||
             byteOffset > length - headerSize ||
             invalidBlockTable)
         {
             throw new InvalidDataException(
-                $"The resource header for '{resourcePath}' is invalid at DAT{dataFileId}+0x{byteOffset:X}.");
+                $"The resource header for '{resourcePath}' is invalid at DAT{dataFileId}+0x{byteOffset:X} " +
+                $"(type={resourceType}, header=0x{headerSize:X}, size={uncompressedSize}, blocks={blockCount}).");
         }
     }
 
