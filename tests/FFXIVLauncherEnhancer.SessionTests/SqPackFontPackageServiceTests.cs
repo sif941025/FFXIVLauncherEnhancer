@@ -54,11 +54,11 @@ public static class SqPackFontPackageServiceTests
                 imported.FontResourceCount == 2 &&
                 File.Exists(imported.PackagePath));
 
-            Check("profile files are stored outside the XivAlexander TexToolsMods folder",
+            Check("profile files are stored in the Enhancer-owned SqPack font package folder",
                 imported.PackagePath.Contains(
                     Path.Combine("FFXIVLauncherEnhancer", "FontProfiles"),
                     StringComparison.OrdinalIgnoreCase) &&
-                !imported.PackagePath.Contains("XivAlexander", StringComparison.OrdinalIgnoreCase));
+                !imported.PackagePath.Contains("TexToolsMods", StringComparison.OrdinalIgnoreCase));
 
             var listed = service.GetProfiles();
             Check("stored font profiles are listed as staged SqPack packages",
