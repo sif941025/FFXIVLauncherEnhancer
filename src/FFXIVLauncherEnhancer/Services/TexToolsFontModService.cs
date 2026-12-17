@@ -166,23 +166,30 @@ public sealed class TexToolsFontModService
         if (!string.Equals(profile.Id, plan.ProfileId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The selected font plan belongs to a different TTMP2 package.");
 
+        var operationStage = "waiting for the font operation lock";
         await OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            operationStage = "checking for running FFXIV clients";
             cancellationToken.ThrowIfCancellationRequested();
             EnsureNoGameClientProcesses();
 
+            operationStage = "resolving the FFXIV SqPack directory";
             var sqPackDirectory = ResolveSqPackDirectory(gameFolderPath);
+
+            operationStage = "initializing the TexTools framework and its temporary paths";
             await EnsureFrameworkInitializedAsync(sqPackDirectory, cancellationToken).ConfigureAwait(false);
 
             progress?.Report(new TexToolsFontEngineProgress(0.05, "Reading TTMP2 through TexTools..."));
             // Use TexTools' own manifest reader before either installing or re-enabling
             // an existing profile. The font-atlas check must protect both paths.
+            operationStage = "reading the TTMP2 manifest through TexTools";
             var manifest = await TTMP.GetModpackList(profile.PackagePath).ConfigureAwait(false);
             var fontResources = SelectFontResources(manifest, plan);
             if (fontResources.Count == 0)
                 throw new InvalidDataException("The selected TTMP2 options contain no common/font FDT or TEX resources.");
 
+            operationStage = "decoding FDT resources and checking glyph texture-page compatibility";
             var compatibilityIssues = await ValidateFontPackageCompatibilityAsync(
                 profile.Id,
                 plan,
@@ -190,10 +197,12 @@ public sealed class TexToolsFontModService
             if (compatibilityIssues.Count > 0)
                 throw new InvalidDataException(FdtTextureCompatibilityValidator.FormatIssues(compatibilityIssues));
 
+            operationStage = "checking the original game font resources and TexTools mod list";
             var unsafeBaseResources = await FindUnsafeFontBaseResourcesAsync(fontResources);
             if (unsafeBaseResources.Count > 0)
                 throw new InvalidOperationException(BuildUnsafeBaseResourceMessage(unsafeBaseResources));
 
+            operationStage = "checking the existing Enhancer font installation record";
             var selectionFingerprint = CreateSelectionFingerprint(plan);
             var existing = ReadInstallState(profile);
             if (existing is not null)
@@ -213,6 +222,7 @@ public sealed class TexToolsFontModService
                 var oldWriteState = XivCache.GameWriteEnabled;
                 try
                 {
+                    operationStage = "re-enabling the existing font mod through TexTools";
                     XivCache.GameWriteEnabled = true;
                     progress?.Report(new TexToolsFontEngineProgress(0.1, "Enabling the font mod through TexTools..."));
                     await Modding.SetModpackState(EModState.Enabled, existing.ModPackName).ConfigureAwait(false);
@@ -227,6 +237,7 @@ public sealed class TexToolsFontModService
                 }
             }
 
+            operationStage = "preparing the TexTools font mod pack";
             var uniqueModPackName = $"{ModPackNamePrefix} {profile.Id}";
             var modPack = new ModPack(new HashSet<string>())
             {
@@ -258,17 +269,30 @@ public sealed class TexToolsFontModService
             ModTransaction? transaction = null;
             try
             {
+                operationStage = "creating the TexTools game-file transaction";
                 XivCache.GameWriteEnabled = true;
                 progress?.Report(new TexToolsFontEngineProgress(
                     0.1, $"Starting a TexTools transaction for {fontResources.Count} font resource(s)..."));
 
+                // Do not rely on TexTools' process-wide default transaction settings.
+                // A first operation in a fresh process must always have an explicit,
+                // non-null game target even before any other framework UI has run.
+                var transactionSettings = new ModTransactionSettings
+                {
+                    StorageType = EFileStorageType.CompressedIndividual,
+                    Target = ETransactionTarget.GameFiles,
+                    TargetPath = sqPackDirectory,
+                    Unsafe = false
+                };
                 transaction = await ModTransaction.BeginTransaction(
                     writeEnabled: true,
-                    modpack: modPack).ConfigureAwait(false);
+                    modpack: modPack,
+                    settings: transactionSettings).ConfigureAwait(false);
 
                 // Delegate MPD extraction, compressed resource handling, SqPack
                 // decoding, index updates and rollback semantics to TexTools itself.
                 // Do not duplicate these steps in FFXIVLauncherEnhancer.
+                operationStage = "importing the selected FDT/TEX resources through TexTools";
                 var importResult = await TTMP.ImportModPackAsync(
                     profile.PackagePath,
                     fontResources,
@@ -283,6 +307,7 @@ public sealed class TexToolsFontModService
                         $"TexTools imported {importedCount} of {fontResources.Count} selected font resources. The transaction will be cancelled.");
                 }
 
+                operationStage = "committing the TexTools game-file transaction";
                 cancellationToken.ThrowIfCancellationRequested();
                 progress?.Report(new TexToolsFontEngineProgress(0.9, "Committing TexTools transaction..."));
                 await ModTransaction.CommitTransaction(transaction).ConfigureAwait(false);
@@ -323,6 +348,23 @@ public sealed class TexToolsFontModService
                 transaction?.Dispose();
                 XivCache.GameWriteEnabled = oldGameWriteState;
             }
+        }
+        catch (Exception ex)
+        {
+            var diagnosticPath = WriteFontOperationDiagnosticLog(
+                "InstallOrEnable",
+                operationStage,
+                gameFolderPath,
+                profile,
+                ex);
+            if (!string.IsNullOrWhiteSpace(diagnosticPath))
+            {
+                throw new InvalidOperationException(
+                    $"{ex.Message}{Environment.NewLine}{Environment.NewLine}Diagnostic log: {diagnosticPath}",
+                    ex);
+            }
+
+            throw;
         }
         finally
         {
@@ -901,15 +943,109 @@ public sealed class TexToolsFontModService
             "Do not delete the .modlist file or DAT files manually.";
     }
 
+    private static void EnsureFrameworkTemporaryDirectory()
+    {
+        var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var tempBase = string.IsNullOrWhiteSpace(localApplicationData)
+            ? Path.GetTempPath()
+            : localApplicationData;
+
+        var preferredDirectory = Path.Combine(
+            tempBase,
+            "FFXIVLauncherEnhancer",
+            "TexToolsTemp");
+
+        try
+        {
+            Directory.CreateDirectory(preferredDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            preferredDirectory = Path.Combine(
+                Path.GetTempPath(),
+                "FFXIVLauncherEnhancer",
+                "TexToolsTemp");
+            Directory.CreateDirectory(preferredDirectory);
+        }
+
+        // TexTools' IOUtil.GetFrameworkTempFolder combines this property with
+        // "xivmf". Set it explicitly rather than relying on an ambient framework
+        // configuration file that may not have been initialized in this process.
+        XivCache.FrameworkSettings ??= new xivModdingFramework.Cache.FrameworkSettings();
+        XivCache.FrameworkSettings.TempDirectory = preferredDirectory;
+
+        var configuredDirectory = XivCache.FrameworkSettings.TempDirectory;
+        if (string.IsNullOrWhiteSpace(configuredDirectory))
+            throw new InvalidOperationException("TexTools did not accept a valid temporary directory.");
+
+        Directory.CreateDirectory(configuredDirectory);
+        Directory.CreateDirectory(Path.Combine(configuredDirectory, "xivmf"));
+    }
+
+    private static string WriteFontOperationDiagnosticLog(
+        string operation,
+        string stage,
+        string gameFolderPath,
+        SqPackFontProfile profile,
+        Exception exception)
+    {
+        try
+        {
+            var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var logRoot = string.IsNullOrWhiteSpace(localApplicationData)
+                ? Path.GetTempPath()
+                : localApplicationData;
+            var logDirectory = Path.Combine(logRoot, "FFXIVLauncherEnhancer", "Logs");
+            Directory.CreateDirectory(logDirectory);
+
+            var logPath = Path.Combine(
+                logDirectory,
+                $"font-operation-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
+
+            var content = string.Join(
+                Environment.NewLine,
+                "FFXIV Launcher Enhancer TexTools Font Operation Diagnostic",
+                $"TimestampUtc={DateTimeOffset.UtcNow:O}",
+                $"Operation={operation}",
+                $"Stage={stage}",
+                $"ProfileId={profile.Id}",
+                $"ProfileName={profile.Name}",
+                $"GameFolder={gameFolderPath}",
+                $"ApplicationBaseDirectory={AppContext.BaseDirectory}",
+                $"FrameworkTempDirectory={XivCache.FrameworkSettings?.TempDirectory}",
+                string.Empty,
+                "Exception:",
+                exception.ToString());
+
+            File.WriteAllText(logPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            Trace.WriteLine($"TexTools font operation failed at '{stage}'. Diagnostic: {logPath}");
+            Trace.WriteLine(exception);
+            return logPath;
+        }
+        catch (Exception logException)
+        {
+            Trace.WriteLine("Unable to write TexTools font operation diagnostic log.");
+            Trace.WriteLine(logException);
+            Trace.WriteLine(exception);
+            return string.Empty;
+        }
+    }
+
     private static async Task EnsureFrameworkInitializedAsync(
         string sqPackDirectory,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        // Give every first-run transaction an explicit, writable temp root before
+        // any TexTools cache, mod-list or transaction code can request a temp path.
+        EnsureFrameworkTemporaryDirectory();
+
         // xivModdingFramework resolves Resources/SQL and Resources/DB relative to
         // the entry assembly directory. For single-file apps Assembly.Location
         // can be empty, so keep the process working directory at the app folder.
+        if (string.IsNullOrWhiteSpace(AppContext.BaseDirectory))
+            throw new InvalidOperationException("The Enhancer application base directory is unavailable.");
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
         EnsureFrameworkRuntimeResources();
         EnsureFrameworkCacheSchema(sqPackDirectory);
