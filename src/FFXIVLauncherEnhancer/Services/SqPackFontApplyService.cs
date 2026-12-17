@@ -514,7 +514,6 @@ public sealed class SqPackFontApplyService
         if (!Directory.Exists(backupRoot))
             return null;
 
-        var targets = GetTargetFiles(sqPackDirectory);
         var manifests = Directory.EnumerateFiles(backupRoot, "transaction.json", SearchOption.AllDirectories)
             .Select(TryReadManifest)
             .Where(x => x is not null &&
@@ -525,6 +524,7 @@ public sealed class SqPackFontApplyService
 
         foreach (var manifest in manifests)
         {
+            var targets = GetTargetFilesForManifest(sqPackDirectory, manifest);
             ValidateManifestPaths(manifest, sqPackDirectory, targets);
             return manifest.BackupDirectory;
         }
@@ -1045,7 +1045,7 @@ public sealed class SqPackFontApplyService
         long dataLength)
     {
         var uniqueHashes = new HashSet<string>(StringComparer.Ordinal);
-        long estimate = 0;
+        long cursor = dataLength;
         foreach (var entry in plan.Resources)
         {
             var payload = payloads[entry.FullPath];
@@ -1053,19 +1053,21 @@ public sealed class SqPackFontApplyService
             if (!uniqueHashes.Add(hash))
                 continue;
 
-            var nextAligned = Align(dataLength + estimate, SqPackAlignment);
-            estimate = checked(nextAligned - dataLength + payload.Length);
-            estimate = Align(estimate, SqPackAlignment);
+            cursor = Align(cursor, SqPackDataFileWriter.DataAlignment);
+            cursor = Align(checked(cursor + payload.LongLength), SqPackDataFileWriter.DataAlignment);
         }
 
-        return estimate;
+        return cursor - dataLength;
     }
 
     private static void EnsureFreeSpace(string sqPackDirectory, TargetFiles targets, long appendedBytes)
     {
-        var originalBytes = new FileInfo(targets.Data).Length +
+        var dataBytes = targets.DataExists ? new FileInfo(targets.Data).Length : 0;
+        var originalBytes = dataBytes +
                             new FileInfo(targets.Index1).Length +
                             new FileInfo(targets.Index2).Length;
+        // One verified backup set, one complete staging set, appended data,
+        // plus a reserve for the transaction journal and filesystem metadata.
         var required = checked(originalBytes * 2 + appendedBytes + 128L * 1024 * 1024);
         var driveRoot = Path.GetPathRoot(sqPackDirectory)
             ?? throw new InvalidOperationException("Unable to determine the FFXIV installation volume.");
@@ -1073,7 +1075,7 @@ public sealed class SqPackFontApplyService
 
         if (freeSpace < required)
             throw new IOException(
-                $"There is not enough free space for a verified backup and staged SqPack transaction. Required approximately {required / (1024 * 1024)} MB, available {freeSpace / (1024 * 1024)} MB.");
+                $"There is not enough free space for a verified multi-DAT transaction. Required approximately {required / (1024 * 1024)} MB, available {freeSpace / (1024 * 1024)} MB.");
     }
 
     private static void ValidateSqPackDirectory(string path)
@@ -1085,141 +1087,174 @@ public sealed class SqPackFontApplyService
             throw new InvalidOperationException("The FFXIV SqPack directory cannot be a symbolic link or reparse point.");
     }
 
-    private static TargetFiles GetTargetFiles(string sqPackDirectory) =>
+    private static IndexTargets GetIndexTargetPaths(string sqPackDirectory) =>
         new(
-            Path.Combine(sqPackDirectory, DataFileName),
             Path.Combine(sqPackDirectory, Index1FileName),
             Path.Combine(sqPackDirectory, Index2FileName));
 
-    private static int ValidateTargetFiles(TargetFiles targets)
+    private static void ValidateIndexTargetFiles(IndexTargets targets)
     {
-        foreach (var path in new[] { targets.Data, targets.Index1, targets.Index2 })
+        foreach (var path in new[] { targets.Index1, targets.Index2 })
         {
             if (!File.Exists(path))
-                throw new FileNotFoundException("A required FFXIV SqPack file is missing.", path);
+                throw new FileNotFoundException("A required FFXIV SqPack index file is missing.", path);
             if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidOperationException("SqPack files cannot be symbolic links or reparse points.");
+                throw new InvalidOperationException("SqPack index files cannot be symbolic links or reparse points.");
         }
-
-        return ValidateDatFile(targets.Data);
     }
 
-    private static int ValidateDatFile(string path)
+    private static TargetFiles GetTargetFiles(
+        string sqPackDirectory,
+        byte dataFileId,
+        uint dataFileCount)
     {
-        var info = new FileInfo(path);
-        if (info.Length < SqPackDataStart || info.Length % SqPackAlignment != 0)
-            throw new InvalidDataException("The FFXIV DAT0 file has an invalid size or alignment.");
+        if (dataFileId >= SqPackDataFileWriter.MaximumDataFileCount)
+            throw new ArgumentOutOfRangeException(nameof(dataFileId));
+        if (dataFileCount is < 1 or > SqPackDataFileWriter.MaximumDataFileCount ||
+            dataFileCount <= dataFileId)
+            throw new ArgumentOutOfRangeException(nameof(dataFileCount));
+
+        var dataPath = SqPackDataFileWriter.GetPath(sqPackDirectory, dataFileId);
+        var indexes = GetIndexTargetPaths(sqPackDirectory);
+        return new TargetFiles(
+            dataPath,
+            dataFileId,
+            File.Exists(dataPath),
+            dataFileCount,
+            indexes.Index1,
+            indexes.Index2);
+    }
+
+    private static TargetFiles GetTargetFilesForManifest(
+        string sqPackDirectory,
+        SqPackFontTransactionManifest manifest)
+    {
+        var dataFiles = manifest.Files
+            .Where(x => Regex.IsMatch(x.Name, "^000000\\.win32\\.dat[0-7]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            .ToArray();
+        if (dataFiles.Length != 1)
+            throw new InvalidDataException("The SqPack backup journal must contain exactly one valid DAT target.");
+
+        var id = checked((byte)(dataFiles[0].Name[^1] - '0'));
+        var indexes = GetIndexTargetPaths(sqPackDirectory);
+        var dataPath = SqPackDataFileWriter.GetPath(sqPackDirectory, id);
+        return new TargetFiles(
+            dataPath,
+            id,
+            File.Exists(dataPath),
+            1,
+            indexes.Index1,
+            indexes.Index2);
+    }
+
+    private static DataTarget SelectWritableDataFile(
+        string sqPackDirectory,
+        uint indexDataFileCount,
+        SqPackFontApplyPlan plan,
+        IReadOnlyDictionary<string, byte[]> payloads)
+    {
+        if (indexDataFileCount is < 1 or > SqPackDataFileWriter.MaximumDataFileCount)
+            throw new InvalidDataException("The SqPack index contains an unsupported DAT file count.");
+
+        var candidates = new List<DataTarget>();
+        var highestExisting = -1;
+        for (byte id = 0; id < SqPackDataFileWriter.MaximumDataFileCount; id++)
+        {
+            var path = SqPackDataFileWriter.GetPath(sqPackDirectory, id);
+            if (!File.Exists(path))
+                continue;
+
+            highestExisting = id;
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                continue;
+
+            if (!SqPackDataFileWriter.TryInspectWritable(path, id, out var info) || info is null)
+                continue;
+
+            var estimated = EstimateAppendedBytes(plan, payloads, info.Length);
+            if (info.Length + estimated > SqPackDataFileWriter.MaximumDataFileLength)
+                continue;
+
+            candidates.Add(new DataTarget(
+                id,
+                path,
+                Exists: true,
+                info.Length,
+                Math.Max(indexDataFileCount, (uint)id + 1u)));
+        }
+
+        // Prefer the first suitable marked modded DAT. Never append to a
+        // vanilla or unknown-format DAT file.
+        var existingModded = candidates.OrderBy(x => x.DataFileId).FirstOrDefault();
+        if (existingModded is not null)
+            return existingModded;
+
+        // Match TexTools' strategy: create a fresh DAT after the highest
+        // existing DAT number, while respecting the INDEX DAT-count field.
+        var nextId = Math.Max((int)indexDataFileCount, highestExisting + 1);
+        while (nextId < SqPackDataFileWriter.MaximumDataFileCount &&
+               File.Exists(SqPackDataFileWriter.GetPath(sqPackDirectory, (byte)nextId)))
+            nextId++;
+
+        if (nextId >= SqPackDataFileWriter.MaximumDataFileCount)
+            throw new IOException("All eight SqPack DAT slots are occupied and no verified modded DAT has enough free space.");
+
+        var targetId = checked((byte)nextId);
+        var targetPath = SqPackDataFileWriter.GetPath(sqPackDirectory, targetId);
+        var required = EstimateAppendedBytes(plan, payloads, SqPackDataFileWriter.DataStart);
+        if (SqPackDataFileWriter.DataStart + required > SqPackDataFileWriter.MaximumDataFileLength)
+            throw new IOException($"The selected font package does not fit in a single new DAT{targetId} file.");
+
+        return new DataTarget(
+            targetId,
+            targetPath,
+            Exists: false,
+            SqPackDataFileWriter.DataStart,
+            Math.Max(indexDataFileCount, (uint)targetId + 1u));
+    }
+
+    private static void ValidateOriginalResourceLocation(
+        string sqPackDirectory,
+        byte dataFileId,
+        long byteOffset,
+        string resourcePath)
+    {
+        if (dataFileId >= SqPackDataFileWriter.MaximumDataFileCount)
+            throw new InvalidDataException($"The resource '{resourcePath}' refers to an unsupported DAT ID {dataFileId}.");
+
+        var path = SqPackDataFileWriter.GetPath(sqPackDirectory, dataFileId);
+        if (!File.Exists(path))
+            throw new FileNotFoundException(
+                $"The INDEX entry for '{resourcePath}' points to missing DAT{dataFileId}.", path);
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException($"DAT{dataFileId} cannot be a symbolic link or reparse point.");
+
+        var length = new FileInfo(path).Length;
+        if (byteOffset < SqPackDataFileWriter.DataStart ||
+            byteOffset % 8 != 0 ||
+            byteOffset > length - 24)
+            throw new InvalidDataException(
+                $"The INDEX entry for '{resourcePath}' points outside DAT{dataFileId}.");
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        Span<byte> sqPackHeader = stackalloc byte[1024];
-        stream.ReadExactly(sqPackHeader);
+        stream.Position = byteOffset;
+        Span<byte> resourceHeader = stackalloc byte[24];
+        stream.ReadExactly(resourceHeader);
 
-        if (!sqPackHeader[..6].SequenceEqual("SqPack"u8) ||
-            BinaryPrimitives.ReadUInt32LittleEndian(sqPackHeader[0x0C..]) != 1024 ||
-            BinaryPrimitives.ReadUInt32LittleEndian(sqPackHeader[0x14..]) != 1)
+        var headerSize = BinaryPrimitives.ReadUInt32LittleEndian(resourceHeader[..4]);
+        var resourceType = BinaryPrimitives.ReadUInt32LittleEndian(resourceHeader.Slice(4, 4));
+        var uncompressedSize = BinaryPrimitives.ReadUInt32LittleEndian(resourceHeader.Slice(8, 4));
+        var blockCount = BinaryPrimitives.ReadUInt32LittleEndian(resourceHeader.Slice(20, 4));
+
+        if (headerSize is < 24 or > 64 * 1024 ||
+            resourceType is not (2u or 4u) ||
+            uncompressedSize == 0 ||
+            byteOffset > length - headerSize ||
+            (resourceType == 2 && blockCount is 0 or > 8192))
         {
-            throw new InvalidDataException("The selected DAT file is not an FFXIV SqPack DAT repository file.");
+            throw new InvalidDataException(
+                $"The resource header for '{resourcePath}' is invalid at DAT{dataFileId}+0x{byteOffset:X}.");
         }
-
-        var header = new byte[1024];
-        stream.Position = 1024;
-        stream.ReadExactly(header);
-        if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0, 4)) != 1024 ||
-            BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x10, 4)) != 1)
-        {
-            throw new InvalidDataException("The selected DAT file is not DAT0 or its data header is invalid.");
-        }
-
-        var storedHeaderHash = header.AsSpan(960, 20);
-        var headerHashIsEmpty = storedHeaderHash.IndexOfAnyExcept((byte)0) < 0;
-        if (!headerHashIsEmpty)
-        {
-            var actualHeaderHash = SHA1.HashData(header.AsSpan(0, 960));
-            if (!CryptographicOperations.FixedTimeEquals(actualHeaderHash, storedHeaderHash))
-                throw new InvalidDataException("The original DAT0 header SHA-1 digest is invalid.");
-        }
-
-        var declaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
-        var declaredDataBytes = checked((long)declaredUnits * SqPackAlignment);
-        var physicalDataBytes = info.Length - SqPackDataStart;
-        var sizeMatches = declaredDataBytes == physicalDataBytes;
-        var trailingBytes = physicalDataBytes - declaredDataBytes;
-
-        // Current SqPack writers encode this field in 128-byte units. A larger
-        // physical DAT0 is not automatically safe to normalize: it may contain
-        // stale/unindexed resources left by a prior mod or interrupted write.
-        // Keep those bytes untouched and refuse Apply until the mismatch is
-        // understood or the game files are repaired.
-        var storedDataHash = header.AsSpan(0x20, 20);
-        var dataHashStatus = "not present (all zeroes)";
-        string? dataHashFailure = null;
-        string? declaredRegionHash = null;
-        if (storedDataHash.IndexOfAnyExcept((byte)0) >= 0)
-        {
-            stream.Position = SqPackDataStart;
-            var actualDataHash = SHA1.HashData(stream);
-            dataHashStatus = CryptographicOperations.FixedTimeEquals(actualDataHash, storedDataHash)
-                ? "verified"
-                : "mismatch";
-
-            if (dataHashStatus == "mismatch")
-            {
-                dataHashFailure =
-                    "The original DAT0 data SHA-1 digest does not match the physical data area from offset 0x800 to EOF. " +
-                    $"Stored SHA-1: {Convert.ToHexString(storedDataHash)}; " +
-                    $"calculated SHA-1: {Convert.ToHexString(actualDataHash)}; " +
-                    $"physical data bytes: {physicalDataBytes}.";
-            }
-
-            if (declaredDataBytes >= 0 && declaredDataBytes <= physicalDataBytes)
-            {
-                stream.Position = SqPackDataStart;
-                using var prefixHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-                var buffer = new byte[1024 * 1024];
-                var remaining = declaredDataBytes;
-                while (remaining > 0)
-                {
-                    var read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
-                    if (read <= 0)
-                        throw new EndOfStreamException("Unable to calculate the declared DAT0 data-area SHA-1.");
-                    prefixHash.AppendData(buffer, 0, read);
-                    remaining -= read;
-                }
-
-                var declaredDigest = prefixHash.GetHashAndReset();
-                declaredRegionHash =
-                    $"{Convert.ToHexString(declaredDigest)} " +
-                    (CryptographicOperations.FixedTimeEquals(declaredDigest, storedDataHash)
-                        ? "(matches the declared 128-byte region)"
-                        : "(does not match the declared 128-byte region)");
-            }
-        }
-
-        if (sizeMatches && dataHashFailure is null)
-            return SqPackAlignment;
-
-        var expected128 = physicalDataBytes % SqPackAlignment == 0
-            ? (physicalDataBytes / SqPackAlignment).ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : "not representable";
-        var dataHeaderField08 = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x08, 4));
-        var dataHeaderDatNumber = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x10, 4));
-        var dataHeaderMaxFileSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x18, 4));
-        var lengthDetails = trailingBytes > 0
-            ? $"The physical file has {trailingBytes} trailing bytes beyond the declared DAT0 data region."
-            : $"The declared DAT0 data region exceeds the physical file by {Math.Abs(trailingBytes)} bytes.";
-
-        throw new InvalidDataException(
-            "The original DAT0 header is inconsistent; the file was not modified. " +
-            $"Header value: {declaredUnits} (128-byte units = {declaredDataBytes} bytes); " +
-            $"physical data bytes after 0x800: {physicalDataBytes}; " +
-            $"expected header value for the physical length: {expected128}. " +
-            lengthDetails + " " +
-            $"Data SHA-1: {dataHashStatus}; " +
-            (declaredRegionHash is null ? "" : $"SHA-1 of declared region: {declaredRegionHash}. ") +
-            (dataHashFailure is null ? "" : dataHashFailure + " ") +
-            $"header[0x08]: {dataHeaderField08}; DAT number field[0x10]: {dataHeaderDatNumber}; " +
-            $"max-file-size field[0x18]: {dataHeaderMaxFileSize}. " +
-            "Use the official launcher to verify/repair the FFXIV installation before applying font resources.");
     }
 
     private static bool IsAnyGameClientRunning()
