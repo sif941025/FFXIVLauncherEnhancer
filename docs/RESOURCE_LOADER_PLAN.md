@@ -8,15 +8,15 @@ The implementation is staged. The first stage is read-only TTMP2 inspection. Act
 
 ## Findings from the user's TTMP2 sample
 
-The previously supplied \`Untitled.ttmp2\` was inspected directly:
+The previously supplied `Untitled.ttmp2` was inspected directly:
 
-- ZIP container with \`TTMPL.mpl\` and \`TTMPD.mpd\`.
-- \`TTMPVersion\` is \`1.3s\` (legacy simple package format).
-- 86 manifest entries: 54 \`.fdt\` and 32 \`.tex\`.
-- All 86 entries have \`IsDefault = true\`.
+- ZIP container with `TTMPL.mpl` and `TTMPD.mpd`.
+- `TTMPVersion` is `1.3s` (legacy simple package format).
+- 86 manifest entries: 54 `.fdt` and 32 `.tex`.
+- All 86 entries have `IsDefault = true`.
 - All inspected payload ranges fit inside the MPD entry; no duplicate internal paths were found.
 
-The \`IsDefault\` flag must not be treated as “empty” or “skip”. The upstream framework's data model documents default entries as valid copies of original game assets retained for compatibility. The inspector therefore preserves the flag and validates every resource's offset/size.
+The `IsDefault` flag must not be treated as “empty” or “skip”. The upstream framework's data model documents default entries as valid copies of original game assets retained for compatibility. The inspector therefore preserves the flag and validates every resource's offset/size.
 
 These checks validate the archive structure and manifest ranges only. They do not prove that the FDT/TEX payload bytes are valid for the current game build.
 
@@ -30,7 +30,7 @@ The main Enhancer process owns the UI, selected game installation, current proce
 
 - Open TTMP2 as a ZIP archive without extracting its entries to disk.
 - Locate exactly one MPL manifest and one MPD payload entry.
-- Support simple packages and wizard packages, including legacy versions such as \`1.3s\`.
+- Support simple packages and wizard packages, including legacy versions such as `1.3s`.
 - Preserve group/option hierarchy and all manifest resource metadata.
 - Validate internal resource paths, MPD offsets, payload sizes, duplicate paths, and supported extensions.
 - Identify FDT font-description files and TEX font textures.
@@ -38,16 +38,16 @@ The main Enhancer process owns the UI, selected game installation, current proce
 
 ### 3. SqPack backend / worker
 
-The TexTools \`xivModdingFramework\` is the most complete existing candidate located for TTMP2 import and transactional SqPack writes. It targets \`netstandard2.0\`, can be referenced by modern .NET projects, and its current upstream project is version 3.1.1.7. It is licensed GPL-3.0 and has a substantial dependency set.
+The TexTools `xivModdingFramework` is the most complete existing candidate located for TTMP2 import and transactional SqPack writes. It targets `netstandard2.0`, can be referenced by modern .NET projects, and its current upstream project is version 3.1.1.7. It is licensed GPL-3.0 and has a substantial dependency set.
 
 Do not add this framework as a direct dependency of the Enhancer WPF executable. Evaluate a separately built worker process with a narrow JSON-over-stdin/stdout protocol. A process boundary is an architectural isolation mechanism, not a legal guarantee that distribution obligations disappear. Before packaging/distributing the worker with Enhancer, confirm the intended license and provide the GPL notices and corresponding source required for the worker.
 
 The worker protocol should initially expose only:
-- \`inspect\`: read archive metadata and list resources.
-- \`validate\`: verify selected font resource payload ranges and binary headers.
-- \`backup\`: create and verify an external recovery snapshot.
-- \`apply\`: remain disabled until explicit acceptance tests pass.
-- \`restore\`: restore a previously verified snapshot transactionally.
+- `inspect`: read archive metadata and list resources.
+- `validate`: verify selected font resource payload ranges and binary headers.
+- `backup`: create and verify an external recovery snapshot.
+- `apply`: remain disabled until explicit acceptance tests pass.
+- `restore`: restore a previously verified snapshot transactionally.
 
 ### 4. Backup and rollback
 
@@ -77,7 +77,7 @@ First target only FDT/TEX font resources from TTMP2. Do not import arbitrary mod
 
 ## Acceptance criteria
 
-- [ ] Inspect the supplied legacy \`1.3s\` package and preserve its 86 manifest entries.
+- [ ] Inspect the supplied legacy `1.3s` package through the application UI and preserve its 86 manifest entries.
 - [ ] Parse simple and wizard packages.
 - [ ] Reject unsafe internal paths and invalid/overflowing MPD ranges.
 - [ ] Validate FDT and TEX payload signatures/headers before writing.
@@ -91,10 +91,11 @@ First target only FDT/TEX font resources from TTMP2. Do not import arbitrary mod
 
 ## Current status
 
-- [x] Create isolated feature branch \`feature/sqpack-resource-loader\`.
+- [x] Create isolated feature branch `feature/sqpack-resource-loader`.
 - [x] Confirm candidate framework and its GPL-3.0 licensing.
 - [x] Inspect the user's TTMP2 container and MPL/MPD layout.
 - [x] Commit the read-only TTMP2 inspector and automated tests.
+- [x] Add a read-only Font Resource Manager window for package inspection.
 - [ ] Resolve the worker licensing/distribution approach.
 - [ ] Implement backup/recovery worker.
 - [ ] Implement guarded SqPack apply/restore and game validation.
