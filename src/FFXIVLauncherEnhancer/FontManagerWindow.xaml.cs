@@ -295,7 +295,7 @@ public partial class FontManagerWindow : Window
         }
 
         var confirmation = LocalizationService.Format(
-            "Apply {0} font resource(s) from '{1}' to this FFXIV installation? The game must be fully closed. Enhancer will first create SHA-256-verified backups of DAT0, INDEX and INDEX2, then stage and verify all changes before replacing the live files. This first writer supports only common/font resources in 000000.win32.dat0. Continue?",
+            "Apply {0} font resource(s) from '{1}'? FFXIV must be fully closed. Enhancer backs up DAT0, INDEX and INDEX2 with SHA-256 before writing. This first writer supports only common/font in 000000.win32.dat0. Continue?",
             _language,
             plan.Resources.Count,
             plan.ProfileName);
