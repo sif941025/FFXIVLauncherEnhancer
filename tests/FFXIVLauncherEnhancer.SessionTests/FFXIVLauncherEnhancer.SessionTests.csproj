@@ -15,5 +15,6 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/OtpMigrationParser.cs" Link="Services/OtpMigrationParser.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs" Link="Services/GameSessionTracker.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/StandaloneFontModService.cs" Link="Services/StandaloneFontModService.cs" />
   </ItemGroup>
 </Project>

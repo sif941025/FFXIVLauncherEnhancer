@@ -64,6 +64,9 @@ failures += otpMigrationFailures;
 var backupFailures = RunAppDataBackupTests();
 failures += backupFailures;
 
+var fontProfileFailures = RunStandaloneFontProfileTests();
+failures += fontProfileFailures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
@@ -602,3 +605,139 @@ static int RunAppDataBackupTests()
     }
 }
 
+
+static int RunStandaloneFontProfileTests()
+{
+    var failures = 0;
+    var root = Path.Combine(Path.GetTempPath(), "FFXIVLauncherEnhancer-FontTests", Guid.NewGuid().ToString("N"));
+    var archivePath = Path.Combine(root, "sample-font.ttmp2");
+    var invalidArchivePath = Path.Combine(root, "invalid-font.ttmp2");
+    var traversalArchivePath = Path.Combine(root, "traversal-font.ttmp2");
+    var modDirectory = Path.Combine(root, "XivAlexander", "TexToolsMods");
+
+    try
+    {
+        Directory.CreateDirectory(root);
+        CreateArchive(archivePath, includeModPack: true);
+        var service = new StandaloneFontModService(modDirectory);
+        var imported = service.ImportModPack(archivePath, "繁體中文字體");
+
+        Check("imported font profile starts disabled",
+            !imported.IsEnabled && File.Exists(Path.Combine(imported.DirectoryPath, "disable")));
+        Check("imported profile has the required TTMP files",
+            File.Exists(Path.Combine(imported.DirectoryPath, "TTMPL.mpl")) &&
+            File.Exists(Path.Combine(imported.DirectoryPath, "TTMPD.mpd")));
+        Check("imported profile retains optional configuration files",
+            File.Exists(Path.Combine(imported.DirectoryPath, "choices.json")));
+        Check("profile metadata preserves its display name",
+            service.GetProfiles().Single().Name == "繁體中文字體");
+        Check("profile is installed under the configured XivAlexander TexToolsMods directory",
+            Path.GetDirectoryName(imported.DirectoryPath) == Path.GetFullPath(modDirectory));
+
+        var enabled = service.SetEnabled(imported.Id, true);
+        Check("enabling a profile removes its disable marker",
+            enabled.IsEnabled && !File.Exists(Path.Combine(imported.DirectoryPath, "disable")));
+
+        var disabled = service.SetEnabled(imported.Id, false);
+        Check("disabling a profile writes the XivAlexander disable marker",
+            !disabled.IsEnabled && File.Exists(Path.Combine(imported.DirectoryPath, "disable")));
+
+        service.DeleteProfile(imported.Id);
+        Check("deleting a profile removes only the selected Enhancer-owned folder",
+            !Directory.Exists(imported.DirectoryPath) && service.GetProfiles().Count == 0);
+
+        CreateArchive(invalidArchivePath, includeModPack: false);
+        var invalidRejected = false;
+        try
+        {
+            _ = service.ImportModPack(invalidArchivePath, "Invalid");
+        }
+        catch (InvalidDataException)
+        {
+            invalidRejected = true;
+        }
+        Check("archives without both TTMP metadata and data files are rejected", invalidRejected);
+
+        CreateTraversalArchive(traversalArchivePath);
+        var traversalRejected = false;
+        var escapedFile = Path.Combine(root, "escape.txt");
+        try
+        {
+            _ = service.ImportModPack(traversalArchivePath, "Traversal");
+        }
+        catch (InvalidDataException)
+        {
+            traversalRejected = true;
+        }
+        Check("archive path traversal is rejected before writing outside staging", traversalRejected && !File.Exists(escapedFile));
+
+        var invalidIdRejected = false;
+        try
+        {
+            service.DeleteProfile("../../settings.json");
+        }
+        catch (ArgumentException)
+        {
+            invalidIdRejected = true;
+        }
+        Check("profile operations reject non-GUID identifiers", invalidIdRejected);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"FAIL  Standalone font profile test setup: {ex}");
+        failures++;
+    }
+    finally
+    {
+        try
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+        catch
+        {
+            // Best-effort cleanup of test files.
+        }
+    }
+
+    Console.WriteLine();
+    Console.WriteLine($"{11 - failures}/11 standalone font profile tests passed.");
+    return failures;
+
+    void Check(string name, bool passed)
+    {
+        Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {name}");
+        if (!passed)
+            failures++;
+    }
+
+    static void CreateArchive(string path, bool includeModPack)
+    {
+        using var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        if (includeModPack)
+        {
+            WriteEntry(archive, "ExportedFont/TTMPL.mpl", "TTMPL placeholder");
+            WriteEntry(archive, "ExportedFont/TTMPD.mpd", "TTMPD placeholder");
+            WriteEntry(archive, "ExportedFont/choices.json", "[]");
+        }
+        else
+        {
+            WriteEntry(archive, "ExportedFont/readme.txt", "not a mod pack");
+        }
+    }
+
+    static void CreateTraversalArchive(string path)
+    {
+        using var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        WriteEntry(archive, "../escape.txt", "outside");
+        WriteEntry(archive, "ExportedFont/TTMPL.mpl", "TTMPL placeholder");
+        WriteEntry(archive, "ExportedFont/TTMPD.mpd", "TTMPD placeholder");
+    }
+
+    static void WriteEntry(System.IO.Compression.ZipArchive archive, string path, string value)
+    {
+        var entry = archive.CreateEntry(path);
+        using var writer = new StreamWriter(entry.Open());
+        writer.Write(value);
+    }
+}

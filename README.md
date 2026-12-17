@@ -88,4 +88,15 @@ A profile copy includes installed plugins, the standard `devPlugins` folder, `da
 
 Custom dev-plugin paths outside the standard profile folder remain external references and are not silently copied. These should be reviewed in the source profile before relying on strict isolation. Copying and deleting profiles is blocked while an FFXIV game process is running; profile changes apply to the next launch and do not hot-swap the current game session.
 
+## Standalone Font Manager (Beta testing preview)
+
+- The **Fonts** button opens a separate font manager that works without Dalamud or Penumbra.
+- Enhancer can download the official standalone FFXIV-FontChanger generator and verifies the GitHub release SHA-256 before extracting or opening it.
+- Export a generated font pack as `.ttmp2`, then import it into Enhancer. New profiles start disabled.
+- Profiles are stored under `%APPDATA%\\XivAlexander\\TexToolsMods`; Enhancer can list, enable, disable and remove only profiles it created.
+- **XivAlexander is required at runtime** to apply the in-game font overlay. Install it separately and enable `Modding → Enable`; Enhancer does not inject its DLL or enable automatic loading.
+- Profiles are shared by game clients using the same XivAlexander data folder. Enable/disable/delete are blocked while a detected FFXIV client is running.
+- For Chinese glyph coverage in the International client, use FontChanger's `ChnAXIS` option and a Windows font containing the glyphs you need. `TCAXIS` is intended for the Userjoy regional client.
+- This is available only in Beta test builds; it is not part of the Stable release.
+
 The session test suite covers profile copying, blank profile creation, installed and dev plugin isolation, configuration-path rebasing, account assignment, deletion fallback, and duplicate-name validation.
