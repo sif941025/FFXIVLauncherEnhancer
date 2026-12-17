@@ -6,8 +6,9 @@ using System.Text.RegularExpressions;
 namespace FFXIVLauncherEnhancer.Services;
 
 /// <summary>
-/// Manages Enhancer-owned TTMP/TTMPL font mod packs in XivAlexander's user-level
-/// TexToolsMods directory. It does not inject DLLs or modify game data files.
+/// Manages Enhancer-owned TTMP font mod packs in XivAlexander's default
+/// user-level TexToolsMods directory. Supports .ttmp/.ttmp2 archives and
+/// standalone TTMPL.mpl files with their companion TTMPD.mpd.
 /// </summary>
 public sealed class StandaloneFontModService
 {
@@ -16,6 +17,7 @@ public sealed class StandaloneFontModService
     private const long MaximumArchiveBytes = 512L * 1024 * 1024;
     private const long MaximumExpandedBytes = 1024L * 1024 * 1024;
     private const int MaximumArchiveEntries = 20_000;
+    private const long MaximumManifestBytes = 16L * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -35,9 +37,17 @@ public sealed class StandaloneFontModService
 
     public string TexToolsModsDirectory => _texToolsModsDirectory;
 
+    public static bool IsSupportedImportFile(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension.Equals(".ttmp", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".ttmp2", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".mpl", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
-    /// Imports an official TTMP2/TTMPL archive into an Enhancer-owned folder.
-    /// Imported profiles are disabled until the user explicitly enables them.
+    /// Imports a TTMP/TTMP2 archive or a standalone TTMPL manifest. Imported
+    /// profiles are disabled until the user explicitly enables them.
     /// </summary>
     public StandaloneFontProfile ImportModPack(string archivePath, string profileName)
     {
@@ -48,13 +58,12 @@ public sealed class StandaloneFontModService
         if (!File.Exists(sourcePath))
             throw new FileNotFoundException("The selected font mod pack was not found.", sourcePath);
 
-        var extension = Path.GetExtension(sourcePath);
-        if (!extension.Equals(".ttmp2", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Choose a .ttmp2 font pack exported by the official FontChanger generator.");
+        if (!IsSupportedImportFile(sourcePath))
+            throw new InvalidDataException("Choose a .ttmp, .ttmp2, or .mpl font pack.");
 
-        var archiveInfo = new FileInfo(sourcePath);
-        if (archiveInfo.Length <= 0 || archiveInfo.Length > MaximumArchiveBytes)
-            throw new InvalidDataException("The mod pack is empty or exceeds the 512 MB import limit.");
+        var sourceInfo = new FileInfo(sourcePath);
+        if (sourceInfo.Length <= 0 || sourceInfo.Length > MaximumArchiveBytes)
+            throw new InvalidDataException("The selected font file is empty or exceeds the 512 MB import limit.");
 
         var normalizedName = NormalizeProfileName(profileName);
         Directory.CreateDirectory(_texToolsModsDirectory);
@@ -67,16 +76,42 @@ public sealed class StandaloneFontModService
 
         try
         {
-            ExtractArchiveSafely(sourcePath, stagingDirectory);
-            var packDirectory = FindModPackDirectory(stagingDirectory);
+            string manifestPath;
+            string dataPath;
+            string? choicesPath;
+
+            if (Path.GetExtension(sourcePath).Equals(".mpl", StringComparison.OrdinalIgnoreCase))
+            {
+                manifestPath = sourcePath;
+                dataPath = FindSiblingFile(Path.GetDirectoryName(sourcePath)!, "TTMPD.mpd")
+                    ?? throw new InvalidDataException(
+                        "The selected TTMPL manifest has no matching TTMPD.mpd in the same folder.");
+                choicesPath = FindSiblingFile(Path.GetDirectoryName(sourcePath)!, "choices.json");
+            }
+            else
+            {
+                ExtractArchiveSafely(sourcePath, stagingDirectory);
+                var packDirectory = FindModPackDirectory(stagingDirectory);
+                manifestPath = FindSiblingFile(packDirectory, "TTMPL.mpl")
+                    ?? throw new InvalidDataException("The TTMP archive is missing TTMPL.mpl.");
+                dataPath = FindSiblingFile(packDirectory, "TTMPD.mpd")
+                    ?? throw new InvalidDataException("The TTMP archive is missing TTMPD.mpd.");
+                choicesPath = FindSiblingFile(packDirectory, "choices.json");
+            }
+
+            ValidateModPackFiles(manifestPath, dataPath, choicesPath);
 
             Directory.CreateDirectory(destinationDirectory);
 
-            // Create the disable marker before copying any mod files. XivAlexander
-            // can scan this directory while the game is running, so it must never
-            // see a partially imported profile as enabled.
-            File.WriteAllText(Path.Combine(destinationDirectory, DisableFileName), "Disabled by FFXIV Launcher Enhancer.");
-            CopyDirectoryContents(packDirectory, destinationDirectory);
+            // Create the disable marker before copying any mod files so the game
+            // can never observe a partially imported profile as enabled.
+            File.WriteAllText(Path.Combine(destinationDirectory, DisableFileName),
+                "Disabled by FFXIV Launcher Enhancer.");
+
+            File.Copy(manifestPath, Path.Combine(destinationDirectory, "TTMPL.mpl"), overwrite: false);
+            File.Copy(dataPath, Path.Combine(destinationDirectory, "TTMPD.mpd"), overwrite: false);
+            if (choicesPath is not null)
+                File.Copy(choicesPath, Path.Combine(destinationDirectory, "choices.json"), overwrite: false);
 
             var metadata = new FontProfileMetadata(
                 profileId,
@@ -86,7 +121,6 @@ public sealed class StandaloneFontModService
                 1);
 
             WriteMetadata(destinationDirectory, metadata);
-
             return ToProfile(destinationDirectory, metadata);
         }
         catch
@@ -106,7 +140,8 @@ public sealed class StandaloneFontModService
             return [];
 
         var profiles = new List<StandaloneFontProfile>();
-        foreach (var directory in Directory.EnumerateDirectories(_texToolsModsDirectory, "SIF_Enhancer_*", SearchOption.TopDirectoryOnly))
+        foreach (var directory in Directory.EnumerateDirectories(
+                     _texToolsModsDirectory, "SIF_Enhancer_*", SearchOption.TopDirectoryOnly))
         {
             try
             {
@@ -118,8 +153,7 @@ public sealed class StandaloneFontModService
             }
             catch (IOException)
             {
-                // Ignore incomplete or externally locked folders; do not prevent
-                // the rest of the font profiles from being displayed.
+                // Ignore incomplete or externally locked folders.
             }
             catch (UnauthorizedAccessException)
             {
@@ -127,8 +161,7 @@ public sealed class StandaloneFontModService
             }
             catch (JsonException)
             {
-                // Ignore invalid metadata rather than treating an arbitrary folder
-                // in XivAlexander's directory as Enhancer-managed content.
+                // Do not treat an arbitrary folder as Enhancer-owned content.
             }
         }
 
@@ -181,9 +214,52 @@ public sealed class StandaloneFontModService
             : _texToolsModsDirectory + Path.DirectorySeparatorChar;
 
         if (!directory.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The selected font profile is outside the managed TexToolsMods directory.");
+            throw new InvalidOperationException(
+                "The selected font profile is outside the managed TexToolsMods directory.");
 
         return directory;
+    }
+
+    private static void ValidateModPackFiles(string manifestPath, string dataPath, string? choicesPath)
+    {
+        var manifestInfo = new FileInfo(manifestPath);
+        var dataInfo = new FileInfo(dataPath);
+
+        if (!manifestInfo.Exists || manifestInfo.Length <= 0 || manifestInfo.Length > MaximumManifestBytes)
+            throw new InvalidDataException("TTMPL.mpl is missing, empty, or too large.");
+        if (!dataInfo.Exists || dataInfo.Length <= 0 || dataInfo.Length > MaximumExpandedBytes)
+            throw new InvalidDataException("TTMPD.mpd is missing, empty, or exceeds the 1 GB safety limit.");
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("TTMPL.mpl does not contain a valid TexTools manifest object.");
+
+            var hasSimpleMods = document.RootElement.TryGetProperty("SimpleModsList", out var simpleMods) &&
+                                simpleMods.ValueKind == JsonValueKind.Array;
+            var hasModPackPages = document.RootElement.TryGetProperty("ModPackPages", out var pages) &&
+                                  pages.ValueKind == JsonValueKind.Array;
+            if (!hasSimpleMods && !hasModPackPages)
+                throw new InvalidDataException(
+                    "TTMPL.mpl is missing the TexTools SimpleModsList and ModPackPages fields.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException(
+                "TTMPL.mpl is not valid JSON. The selected file may not be a FontChanger/TTMP manifest.", ex);
+        }
+
+    }
+
+    private static string? FindSiblingFile(string directory, string fileName)
+    {
+        if (!Directory.Exists(directory))
+            return null;
+
+        return Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
+            .FirstOrDefault(path => string.Equals(
+                Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase));
     }
 
     private static void ExtractArchiveSafely(string archivePath, string stagingDirectory)
@@ -202,8 +278,7 @@ public sealed class StandaloneFontModService
             if (expandedBytes > MaximumExpandedBytes)
                 throw new InvalidDataException("The expanded mod pack exceeds the 1 GB safety limit.");
 
-            // Reject Unix symbolic-link entries. They are not needed in a font pack
-            // and could redirect extraction outside the staging directory.
+            // Reject Unix symbolic-link entries; they are not required in a font pack.
             var unixFileType = (entry.ExternalAttributes >> 16) & 0xF000;
             if (unixFileType == 0xA000)
                 throw new InvalidDataException("The mod pack contains a symbolic link.");
@@ -258,26 +333,6 @@ public sealed class StandaloneFontModService
         return files.Contains("TTMPL.mpl") && files.Contains("TTMPD.mpd");
     }
 
-    private static void CopyDirectoryContents(string sourceDirectory, string destinationDirectory)
-    {
-        // XivAlexander only needs the TTMP manifest/data pair and optional choices.
-        // Do not copy unrelated executables, scripts, or readme files from an archive.
-        var allowedFiles = new[] { "TTMPL.mpl", "TTMPD.mpd", "choices.json" };
-        foreach (var fileName in allowedFiles)
-        {
-            var source = Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.TopDirectoryOnly)
-                .FirstOrDefault(path => string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase));
-            if (source is null)
-            {
-                if (fileName is "TTMPL.mpl" or "TTMPD.mpd")
-                    throw new InvalidDataException($"The mod pack is missing {fileName}.");
-                continue;
-            }
-
-            File.Copy(source, Path.Combine(destinationDirectory, fileName), overwrite: false);
-        }
-    }
-
     private static string NormalizeProfileName(string name)
     {
         var normalized = Regex.Replace(name.Trim(), @"[\\/:*?""<>|\p{C}]", "_");
@@ -329,8 +384,7 @@ public sealed class StandaloneFontModService
         }
         catch
         {
-            // Best-effort cleanup; the original import/deletion exception is
-            // more useful to surface than a secondary cleanup failure.
+            // Best-effort cleanup; preserve the original import exception.
         }
     }
 
