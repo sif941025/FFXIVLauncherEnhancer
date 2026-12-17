@@ -97,6 +97,6 @@ Custom dev-plugin paths outside the standard profile folder remain external refe
 - **XivAlexander is required at runtime** to apply the in-game font overlay. Install it separately and enable `Modding → Enable`; Enhancer does not inject its DLL or enable automatic loading.
 - Profiles are shared by game clients using the same XivAlexander data folder. Enable/disable/delete are blocked while a detected FFXIV client is running.
 - For Chinese glyph coverage in the International client, use FontChanger's `ChnAXIS` option and a Windows font containing the glyphs you need. `TCAXIS` is intended for the Userjoy regional client.
-- This is a Beta-only test feature and is not part of Stable v1.1.0.
+- This is available only in Beta test builds; it is not part of the Stable release.
 
 The session test suite covers profile copying, blank profile creation, installed and dev plugin isolation, configuration-path rebasing, account assignment, deletion fallback, and duplicate-name validation.
