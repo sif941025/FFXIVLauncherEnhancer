@@ -93,6 +93,67 @@ public sealed class TexToolsFontModService
         return FindManagedFontInstallations(sqPackDirectory).Count;
     }
 
+    /// <summary>
+    /// Uses TexTools' own SqPack reader to decode selected FDT resources, then
+    /// checks that visible glyphs do not reference texture pages the game does
+    /// not load for the corresponding font family.
+    /// </summary>
+    public async Task<IReadOnlyList<FontTextureCompatibilityIssue>> ValidateFontPackageCompatibilityAsync(
+        string profileId,
+        SqPackFontApplyPlan plan,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var fdtResources = plan.Resources
+            .Where(x => Path.GetExtension(x.FullPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (fdtResources.Length == 0)
+            return Array.Empty<FontTextureCompatibilityIssue>();
+
+        // Read only FDT ranges. These remain SqPack-encoded MPD blobs, not raw FDT files.
+        var encodedPayloads = _packageService.ReadFdtResourcePayloads(profileId, plan);
+        var issues = new List<FontTextureCompatibilityIssue>();
+
+        // TTMP2 packages can reuse one MPD range for standard, lobby and localized
+        // font paths. Decode each unique range once, then validate each destination
+        // path against its own game's font texture limit.
+        foreach (var group in fdtResources.GroupBy(x => (x.ModOffset, x.ModSize)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var representative = group.First();
+            if (!encodedPayloads.TryGetValue(representative.FullPath, out var encodedPayload))
+            {
+                throw new InvalidDataException(
+                    $"The TTMP2 package is missing the encoded MPD payload for '{representative.FullPath}'.");
+            }
+
+            byte[] decompressedFdt;
+            try
+            {
+                // This is the pinned upstream TexTools implementation. Never inspect
+                // MPD bytes directly as FDT data: MPD ranges are SqPack-compressed.
+                decompressedFdt = await Dat.ReadSqPackFile(encodedPayload).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new InvalidDataException(
+                    $"TexTools could not decode the SqPack font resource '{representative.FullPath}'.",
+                    ex);
+            }
+
+            foreach (var resource in group)
+            {
+                var issue = FdtTextureCompatibilityValidator.Inspect(resource.FullPath, decompressedFdt);
+                if (issue is not null)
+                    issues.Add(issue);
+            }
+        }
+
+        return issues;
+    }
+
     public async Task<TexToolsFontInstallResult> InstallOrEnableAsync(
         string gameFolderPath,
         SqPackFontProfile profile,
@@ -113,6 +174,25 @@ public sealed class TexToolsFontModService
 
             var sqPackDirectory = ResolveSqPackDirectory(gameFolderPath);
             await EnsureFrameworkInitializedAsync(sqPackDirectory, cancellationToken).ConfigureAwait(false);
+
+            progress?.Report(new TexToolsFontEngineProgress(0.05, "Reading TTMP2 through TexTools..."));
+            // Use TexTools' own manifest reader before either installing or re-enabling
+            // an existing profile. The font-atlas check must protect both paths.
+            var manifest = await TTMP.GetModpackList(profile.PackagePath).ConfigureAwait(false);
+            var fontResources = SelectFontResources(manifest, plan);
+            if (fontResources.Count == 0)
+                throw new InvalidDataException("The selected TTMP2 options contain no common/font FDT or TEX resources.");
+
+            var compatibilityIssues = await ValidateFontPackageCompatibilityAsync(
+                profile.Id,
+                plan,
+                cancellationToken).ConfigureAwait(false);
+            if (compatibilityIssues.Count > 0)
+                throw new InvalidDataException(FdtTextureCompatibilityValidator.FormatIssues(compatibilityIssues));
+
+            var unsafeBaseResources = await FindUnsafeFontBaseResourcesAsync(fontResources);
+            if (unsafeBaseResources.Count > 0)
+                throw new InvalidOperationException(BuildUnsafeBaseResourceMessage(unsafeBaseResources));
 
             var selectionFingerprint = CreateSelectionFingerprint(plan);
             var existing = ReadInstallState(profile);
@@ -146,19 +226,6 @@ public sealed class TexToolsFontModService
                     XivCache.GameWriteEnabled = oldWriteState;
                 }
             }
-
-            progress?.Report(new TexToolsFontEngineProgress(0.05, "Reading TTMP2 through TexTools..."));
-            // Use the pinned upstream TexTools manifest reader. The MPD resource
-            // offsets refer to SqPack-encoded blobs and must not be interpreted as
-            // raw FDT/TEX files by the launcher.
-            var manifest = await TTMP.GetModpackList(profile.PackagePath).ConfigureAwait(false);
-            var fontResources = SelectFontResources(manifest, plan);
-            if (fontResources.Count == 0)
-                throw new InvalidDataException("The selected TTMP2 options contain no common/font FDT or TEX resources.");
-
-            var unsafeBaseResources = await FindUnsafeFontBaseResourcesAsync(fontResources);
-            if (unsafeBaseResources.Count > 0)
-                throw new InvalidOperationException(BuildUnsafeBaseResourceMessage(unsafeBaseResources));
 
             var uniqueModPackName = $"{ModPackNamePrefix} {profile.Id}";
             var modPack = new ModPack(new HashSet<string>())
