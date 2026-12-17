@@ -953,6 +953,11 @@ public sealed class SqPackFontApplyService
             throw new InvalidDataException($"The SqPack payload header is invalid for '{path}'.");
         }
 
+        // Reuse one bounded buffer for every block in this resource. TEX files
+        // can contain hundreds of thousands of small parts; allocating a large
+        // buffer for each part would create severe GC pressure during import.
+        var inflateBuffer = new byte[8192];
+
         if (path.EndsWith(".fdt", StringComparison.OrdinalIgnoreCase))
         {
             if (contentType != 2)
@@ -997,6 +1002,7 @@ public sealed class SqPackFontApplyService
                     checked((int)dataOffset64),
                     compressedSize,
                     blockSize,
+                    inflateBuffer,
                     path,
                     "FDT");
 
@@ -1082,6 +1088,7 @@ public sealed class SqPackFontApplyService
                     checked(partOffset + (int)blockHeaderSize),
                     compressedSize,
                     blockSize,
+                    inflateBuffer,
                     path,
                     "TEX");
 
@@ -1104,6 +1111,7 @@ public sealed class SqPackFontApplyService
         int dataOffset,
         uint compressedSize,
         uint expectedUncompressedSize,
+        byte[] inflateBuffer,
         string path,
         string resourceKind)
     {
@@ -1140,10 +1148,9 @@ public sealed class SqPackFontApplyService
                 CompressionMode.Decompress,
                 leaveOpen: false);
 
-            var buffer = new byte[81920];
             long decompressedLength = 0;
             int read;
-            while ((read = decompressor.Read(buffer, 0, buffer.Length)) > 0)
+            while ((read = decompressor.Read(inflateBuffer, 0, inflateBuffer.Length)) > 0)
             {
                 decompressedLength += read;
                 if (decompressedLength > expectedUncompressedSize)
