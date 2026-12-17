@@ -83,9 +83,9 @@ begin
   Result := '';
   ExtractTemporaryFile('CloseEnhancerBeforeInstall.ps1');
 
-  PowerShellPath := ExpandConstant('{sys}\\WindowsPowerShell\\v1.0\\powershell.exe');
-  ScriptPath := ExpandConstant('{tmp}\\CloseEnhancerBeforeInstall.ps1');
-  ApplicationPath := ExpandConstant('{app}\\{#MyAppExeName}');
+  PowerShellPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  ScriptPath := ExpandConstant('{tmp}\CloseEnhancerBeforeInstall.ps1');
+  ApplicationPath := ExpandConstant('{app}\{#MyAppExeName}');
   Parameters := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
     ScriptPath + '" -ApplicationPath "' + ApplicationPath + '"';
 
@@ -116,4 +116,4 @@ begin
 end;
 
 [Run]
-Filename: "{app}\\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait
