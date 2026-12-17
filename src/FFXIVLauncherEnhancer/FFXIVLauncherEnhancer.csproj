@@ -24,4 +24,26 @@
       <LogicalName>FFXIVLauncherEnhancer.Assets.FFXIVLauncherEnhancer.ico</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+
+  <!-- xivModdingFramework loads these files relative to the entry assembly's
+       directory. Keep the SQL schema and root DB beside the single-file app. -->
+  <Target Name="CopyTexToolsResourcesToBuildOutput" AfterTargets="Build">
+    <ItemGroup>
+      <_TexToolsSqlFiles Include="$(MSBuildProjectDirectory)\..\..\external\xivModdingFramework\xivModdingFramework\Resources\SQL\*.sql" />
+      <_TexToolsRootDatabase Include="$(MSBuildProjectDirectory)\..\..\external\xivModdingFramework\xivModdingFramework\Resources\DB\item_sets.db" />
+    </ItemGroup>
+    <MakeDir Directories="$(TargetDir)Resources\SQL;$(TargetDir)Resources\DB" />
+    <Copy SourceFiles="@(_TexToolsSqlFiles)" DestinationFolder="$(TargetDir)Resources\SQL" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_TexToolsRootDatabase)" DestinationFolder="$(TargetDir)Resources\DB" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyTexToolsResourcesToPublishOutput" AfterTargets="Publish">
+    <ItemGroup>
+      <_TexToolsPublishSqlFiles Include="$(MSBuildProjectDirectory)\..\..\external\xivModdingFramework\xivModdingFramework\Resources\SQL\*.sql" />
+      <_TexToolsPublishRootDatabase Include="$(MSBuildProjectDirectory)\..\..\external\xivModdingFramework\xivModdingFramework\Resources\DB\item_sets.db" />
+    </ItemGroup>
+    <MakeDir Directories="$(PublishDir)Resources\SQL;$(PublishDir)Resources\DB" />
+    <Copy SourceFiles="@(_TexToolsPublishSqlFiles)" DestinationFolder="$(PublishDir)Resources\SQL" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_TexToolsPublishRootDatabase)" DestinationFolder="$(PublishDir)Resources\DB" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

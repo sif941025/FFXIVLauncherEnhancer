@@ -49,6 +49,18 @@ Enhancer does not copy, reimplement, or call its own SqPack DAT/INDEX writer. No
 
 The framework writes its mod-list and game resources according to its own transaction model. Disabling or deleting a font mod restores the resource offsets recorded by TexTools. This is not the same as restoring a byte-for-byte snapshot of the three SqPack files; appended, now-unreferenced data may remain in DAT storage.
 
+## Cache integrity and original-resource safety
+
+Before initializing the framework, Enhancer now ensures the process working directory is the application base directory and that the framework's `Resources/SQL` schema and `Resources/DB/item_sets.db` are deployed beside the single-file executable. This is required because the pinned framework resolves these resources relative to the entry assembly/application directory.
+
+If an existing `game/mod_cache.db` is missing tables from the framework's schema, Enhancer backs up the cache database and any SQLite WAL/SHM sidecars under the local application data directory, then applies the upstream `CREATE TABLE IF NOT EXISTS` schema. This repairs derived cache structure only; it does not modify game DAT, INDEX, INDEX2, or TexTools mod-list files.
+
+Before starting a write transaction, Enhancer reads each selected font path's base/original offset using the same `forceOriginal` behavior used by TexTools import. It blocks the operation if:
+- A selected path is already owned by another TexTools mod-list entry (to avoid silently replacing that package's record), or
+- Its stored base offset points to a DAT that TexTools identifies as modified.
+
+The UI reports each conflicting resource and any owning TexTools mod pack. A recorded, safe base can be freed by uninstalling the overlapping font pack in TexTools. If the stored base itself points to a modified DAT, merely disabling/uninstalling the overlay cannot recreate an official base; the game resource must be repaired through the launcher or restored from a verified clean source. Enhancer never bypasses TexTools' `AssertOriginalOffsetIsSafe` guard.
+
 ## Current limitations and release gates
 
 - The first integration targets the Windows International client and font resource paths under `common/font`.
@@ -65,7 +77,10 @@ The framework writes its mod-list and game resources according to its own transa
 - [x] Add the framework project reference and recursive submodule checkout to CI.
 - [x] Remove the custom DAT/INDEX writer source and its tests from this branch.
 - [x] Add a font-only adapter using the framework TTMP2 parser and transaction APIs.
+- [x] Add pre-initialization checks/repair for missing TexTools cache tables with sidecar backups.
+- [x] Ensure the framework SQL schema and root cache DB are deployed beside the single-file application.
+- [x] Add preflight detection for overlapping TexTools mod records and base offsets in modified DAT files.
 - [ ] Pass Windows x64 CI with the framework restored from the submodule.
-- [ ] Verify TexTools cache initialization against a current International client.
+- [ ] Verify cache repair against a real International installation containing an incomplete cache.
 - [ ] Test install → launch FFXIV → disable → launch → uninstall on a disposable complete game installation.
 - [ ] Verify that unrelated existing TexTools/Penumbra mods remain unaffected.

@@ -1,15 +1,19 @@
+using System.Data.SQLite;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using xivModdingFramework;
 using xivModdingFramework.Cache;
 using xivModdingFramework.General.Enums;
+using xivModdingFramework.Helpers;
 using xivModdingFramework.Mods;
 using xivModdingFramework.Mods.DataContainers;
 using xivModdingFramework.Mods.Enums;
 using xivModdingFramework.Mods.FileTypes;
+using xivModdingFramework.SqPack.FileTypes;
 
 namespace FFXIVLauncherEnhancer.Services;
 
@@ -28,6 +32,21 @@ public sealed class TexToolsFontModService
         WriteIndented = true,
         PropertyNameCaseInsensitive = true
     };
+
+    private static readonly string[] RequiredCacheTables =
+    [
+        "meta",
+        "characters",
+        "items",
+        "ui",
+        "furniture",
+        "monsters",
+        "nice_root_names",
+        "dependencies_children",
+        "dependencies_parents",
+        "dependencies_children_queue",
+        "dependencies_parents_queue"
+    ];
 
     private readonly SqPackFontPackageService _packageService;
 
@@ -108,6 +127,10 @@ public sealed class TexToolsFontModService
             var fontResources = SelectFontResources(manifest, plan);
             if (fontResources.Count == 0)
                 throw new InvalidDataException("The selected TTMP2 options contain no common/font FDT or TEX resources.");
+
+            var unsafeBaseResources = await FindUnsafeFontBaseResourcesAsync(fontResources);
+            if (unsafeBaseResources.Count > 0)
+                throw new InvalidOperationException(BuildUnsafeBaseResourceMessage(unsafeBaseResources));
 
             var uniqueModPackName = $"{ModPackNamePrefix} {profile.Id}";
             var modPack = new ModPack(new HashSet<string>())
@@ -407,11 +430,218 @@ public sealed class TexToolsFontModService
         return true;
     }
 
+    private static void EnsureFrameworkCacheSchema(string sqPackDirectory)
+    {
+        var schemaPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Resources",
+            "SQL",
+            "CreateCacheDB.sql");
+
+        if (!File.Exists(schemaPath))
+        {
+            throw new FileNotFoundException(
+                "The TexTools cache schema file is missing from the Enhancer installation. Reinstall the latest Beta build.",
+                schemaPath);
+        }
+
+        var gameDirectory = Path.GetFullPath(Path.Combine(sqPackDirectory, "..", ".."));
+        var cachePath = Path.Combine(gameDirectory, "mod_cache.db");
+        if (!File.Exists(cachePath))
+            return; // First-time cache creation is handled by xivModdingFramework.
+
+        var schemaSql = File.ReadAllText(schemaPath);
+        var safeSchemaSql = Regex.Replace(
+            schemaSql,
+            @"\bCREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS\b)",
+            "CREATE TABLE IF NOT EXISTS ",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        HashSet<string> existingTables;
+        using (var connection = OpenCacheDatabase(cachePath))
+        using (var command = new SQLiteCommand(
+                   "SELECT name FROM sqlite_master WHERE type = 'table';",
+                   connection))
+        using (var reader = command.ExecuteReader())
+        {
+            existingTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+                existingTables.Add(reader.GetString(0));
+        }
+
+        var missingTables = RequiredCacheTables
+            .Where(table => !existingTables.Contains(table))
+            .ToArray();
+        if (missingTables.Length == 0)
+            return;
+
+        var backupDirectory = BackupFrameworkCache(gameDirectory, cachePath);
+        using (var connection = OpenCacheDatabase(cachePath))
+        using (var command = new SQLiteCommand(safeSchemaSql, connection))
+        {
+            command.ExecuteNonQuery();
+        }
+
+        using (var connection = OpenCacheDatabase(cachePath))
+        using (var command = new SQLiteCommand(
+                   "SELECT name FROM sqlite_master WHERE type = 'table';",
+                   connection))
+        using (var reader = command.ExecuteReader())
+        {
+            existingTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+                existingTables.Add(reader.GetString(0));
+        }
+
+        var remainingTables = RequiredCacheTables
+            .Where(table => !existingTables.Contains(table))
+            .ToArray();
+        if (remainingTables.Length > 0)
+        {
+            throw new InvalidDataException(
+                "The TexTools cache database could not be repaired. Missing tables: " +
+                string.Join(", ", remainingTables) +
+                $". A copy of the previous cache was preserved at: {backupDirectory}");
+        }
+    }
+
+    private static SQLiteConnection OpenCacheDatabase(string cachePath)
+    {
+        var builder = new SQLiteConnectionStringBuilder
+        {
+            DataSource = cachePath,
+            Version = 3,
+            Pooling = false,
+            FailIfMissing = true
+        };
+
+        var connection = new SQLiteConnection(builder.ConnectionString)
+        {
+            BusyTimeout = 5000
+        };
+        connection.Open();
+        return connection;
+    }
+
+    private static string BackupFrameworkCache(string gameDirectory, string cachePath)
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var installKey = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(
+                Path.GetFullPath(gameDirectory).ToUpperInvariant())))[..16];
+        var backupDirectory = Path.Combine(
+            localAppData,
+            "SIF Shifts",
+            "FFXIVLauncherEnhancer",
+            "TexToolsCacheBackups",
+            installKey,
+            DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmssfff"));
+
+        Directory.CreateDirectory(backupDirectory);
+
+        foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
+        {
+            var source = cachePath + suffix;
+            if (!File.Exists(source))
+                continue;
+
+            var destination = Path.Combine(backupDirectory, Path.GetFileName(source));
+            File.Copy(source, destination, overwrite: false);
+        }
+
+        var manifest = string.Join(
+            Environment.NewLine,
+            new[]
+            {
+                "TexTools cache schema repair backup",
+                $"CreatedUtc={DateTimeOffset.UtcNow:O}",
+                $"GameDirectory={Path.GetFullPath(gameDirectory)}",
+                $"CacheFile={cachePath}",
+                "The cache is derived data. No FFXIV DAT, INDEX, INDEX2, modlist, or user font package files are changed."
+            });
+        File.WriteAllText(Path.Combine(backupDirectory, "backup-info.txt"), manifest);
+        return backupDirectory;
+    }
+
+    private static async Task<IReadOnlyList<string>> FindUnsafeFontBaseResourcesAsync(
+        IReadOnlyList<ModsJson> fontResources)
+    {
+        using var readOnlyTransaction = ModTransaction.BeginReadonlyTransaction();
+        var modList = await readOnlyTransaction.GetModList().ConfigureAwait(false);
+        var conflicts = new List<string>();
+
+        foreach (var entry in fontResources)
+        {
+            var originalOffset = await readOnlyTransaction
+                .Get8xDataOffset(entry.FullPath, forceOriginal: true)
+                .ConfigureAwait(false);
+            var existingMod = modList.GetMod(entry.FullPath);
+
+            var datIsOriginal = true;
+            var datNumber = -1;
+            if (originalOffset != 0)
+            {
+                var dataFile = IOUtil.GetDataFileFromPath(entry.FullPath);
+                datNumber = IOUtil.Offset8xToParts(originalOffset).DatNum;
+                try
+                {
+                    datIsOriginal = Dat.IsOriginalDat(dataFile, datNumber);
+                }
+                catch
+                {
+                    datIsOriginal = false;
+                }
+            }
+
+            if (existingMod is null && datIsOriginal)
+                continue;
+
+            var description = originalOffset == 0
+                ? "base offset is 0 (new resource)"
+                : $"base offset is DAT{datNumber} ({(datIsOriginal ? "original" : "marked modified")})";
+
+            var owner = existingMod is null
+                ? "no matching TexTools mod-list entry"
+                : string.IsNullOrWhiteSpace(existingMod.Value.ModPack)
+                    ? "an unassigned existing TexTools mod"
+                    : $"TexTools mod pack '{existingMod.Value.ModPack}'";
+
+            conflicts.Add($"{entry.FullPath} — {description}; {owner}");
+        }
+
+        return conflicts;
+    }
+
+    private static string BuildUnsafeBaseResourceMessage(IReadOnlyList<string> conflicts)
+    {
+        var details = string.Join(
+            Environment.NewLine,
+            conflicts.Select(value => " • " + value));
+
+        return
+            "TexTools stopped before writing because one or more selected font resources do not have a safe, unmodified base resource. No game files were changed." +
+            Environment.NewLine + Environment.NewLine +
+            details +
+            Environment.NewLine + Environment.NewLine +
+            "How to resolve:" + Environment.NewLine +
+            "• If a resource is already owned by a TexTools mod pack, uninstall that overlapping font pack in TexTools first; simply disabling it leaves its mod-list record in place." +
+            Environment.NewLine +
+            "• If its saved base offset is itself in a DAT marked as modified, or there is no matching TexTools mod-list entry, the resource has an untracked/stacked modification. Use XIVLauncher’s Repair game files to restore the official resource, then retry." +
+            Environment.NewLine +
+            "Do not delete the .modlist file or DAT files manually.";
+    }
+
     private static async Task EnsureFrameworkInitializedAsync(
         string sqPackDirectory,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        // xivModdingFramework resolves Resources/SQL and Resources/DB relative to
+        // the entry assembly directory. For single-file apps Assembly.Location
+        // can be empty, so keep the process working directory at the app folder.
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        EnsureFrameworkCacheSchema(sqPackDirectory);
 
         if (!XivCache.Initialized ||
             !string.Equals(
