@@ -280,7 +280,7 @@ public static class SqPackFontApplyServiceTests
                 FilesEqual(emptyType1Fixture, emptyType1Original));
 
             var corruptFdtFixture = CreateFixture(
-                Path.Combine(root, "corrupt-fdt-zlib"),
+                Path.Combine(root, "corrupt-fdt-deflate"),
                 includeIndex2FdtSynonym: true,
                 markDat0Modded: true);
             var corruptFdtOriginal = CaptureTargets(corruptFdtFixture);
@@ -300,7 +300,7 @@ public static class SqPackFontApplyServiceTests
                 corruptFdtRejected && FilesEqual(corruptFdtFixture, corruptFdtOriginal));
 
             var corruptTexFixture = CreateFixture(
-                Path.Combine(root, "corrupt-tex-zlib"),
+                Path.Combine(root, "corrupt-tex-deflate"),
                 includeIndex2FdtSynonym: true,
                 markDat0Modded: true);
             var corruptTexOriginal = CaptureTargets(corruptTexFixture);
@@ -316,7 +316,7 @@ public static class SqPackFontApplyServiceTests
             {
                 corruptTexRejected = true;
             }
-            Check("Apply rejects a TEX part with a broken zlib stream before any SqPack write",
+            Check("Apply rejects a TEX part with a broken DEFLATE stream before any SqPack write",
                 corruptTexRejected && FilesEqual(corruptTexFixture, corruptTexOriginal));
 
             var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true, markDat0Modded: true);
