@@ -92,18 +92,12 @@
                             BorderBrush="{DynamicResource ThemeBrush_4A5670}"/>
                 </Grid>
 
-                <Grid Grid.Row="1" Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                    <TextBlock Text="Profile name (optional)" FontSize="10"
+                               Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,0,0,4"/>
                     <TextBox x:Name="ProfileNameTextBox" Height="34" VerticalContentAlignment="Center"
-                             Padding="9,5" ToolTip="Optional display name for the imported font pack"
-                             Text=""/>
-                    <TextBlock IsHitTestVisible="False" Margin="10,0,0,0"
-                               VerticalAlignment="Center" Foreground="{DynamicResource ThemeBrush_687386}"
-                               Text="Profile name (optional)" Visibility="Collapsed"/>
-                </Grid>
+                             Padding="9,5" ToolTip="Optional display name for the imported font pack"/>
+                </StackPanel>
 
                 <Grid Grid.Row="2">
                     <ListBox x:Name="FontProfilesListBox"
