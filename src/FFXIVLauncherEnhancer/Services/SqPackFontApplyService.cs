@@ -352,26 +352,32 @@ public sealed class SqPackFontApplyService
             throw new InvalidOperationException(
                 $"The backup belongs to FFXIV version {manifest.GameVersion}, but this installation is now {currentVersion}. Restore was blocked to protect the updated game files.");
 
-        var targets = GetTargetFiles(sqPackDirectory);
-        ValidateTargetFiles(targets);
+        var targets = GetTargetFilesForManifest(sqPackDirectory, manifest);
+        ValidateIndexTargetFiles(new IndexTargets(targets.Index1, targets.Index2));
         ValidateManifestPaths(manifest, sqPackDirectory, targets);
         VerifyBackups(manifest);
         EnsureNoGameClientInstance();
 
+        // Capture the complete pre-restore state, including whether a DAT file
+        // existed before restoration. This makes a failed restore reversible
+        // even when the transaction originally created a brand-new DAT.
         var rollbackFiles = new List<SqPackManifestFile>();
         foreach (var file in manifest.Files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var target = file.TargetPath;
+            var currentExists = File.Exists(file.TargetPath);
             var currentCopy = Path.Combine(manifest.BackupDirectory, file.Name + ".pre-restore");
-            File.Copy(target, currentCopy, overwrite: true);
+            if (currentExists)
+                File.Copy(file.TargetPath, currentCopy, overwrite: true);
+
             rollbackFiles.Add(new SqPackManifestFile
             {
                 Name = file.Name + ".pre-restore",
-                TargetPath = target,
+                TargetPath = file.TargetPath,
                 BackupPath = currentCopy,
-                OriginalSha256 = ComputeSha256(target),
-                OriginalLength = new FileInfo(target).Length,
+                OriginalExists = currentExists,
+                OriginalSha256 = currentExists ? ComputeSha256(file.TargetPath) : "",
+                OriginalLength = currentExists ? new FileInfo(file.TargetPath).Length : 0,
                 StagedSha256 = file.OriginalSha256
             });
         }
@@ -382,19 +388,29 @@ public sealed class SqPackFontApplyService
         {
             manifest.Status = "Restoring";
             SaveManifest(manifest);
-            Report(progress, 0.1, "Restore", "Restoring original DAT0, INDEX and INDEX2 files.");
+            Report(progress, 0.1, "Restore", "Restoring the selected DAT file and both indexes.");
 
             foreach (var file in manifest.Files.OrderBy(x => RestoreOrder(x.Name)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 EnsureNoGameClientInstance();
-                var stagedRestore = file.TargetPath + "." + manifest.TransactionId + ".restore";
-                File.Copy(file.BackupPath, stagedRestore, overwrite: true);
-                ReplaceFileAtomically(stagedRestore, file.TargetPath);
+
+                if (file.OriginalExists)
+                {
+                    var stagedRestore = file.TargetPath + "." + manifest.TransactionId + ".restore";
+                    File.Copy(file.BackupPath, stagedRestore, overwrite: true);
+                    ReplaceFileAtomically(stagedRestore, file.TargetPath);
+                }
+                else
+                {
+                    TryDeleteFile(file.TargetPath);
+                }
+
                 restored.Add(file.TargetPath);
                 manifest.Status = "RestoreProgress";
                 SaveManifest(manifest);
-                Report(progress,
+                Report(
+                    progress,
                     0.1 + (0.75 * restored.Count / manifest.Files.Count),
                     "Restore",
                     "Restored " + file.Name);
@@ -403,15 +419,23 @@ public sealed class SqPackFontApplyService
 
             foreach (var file in manifest.Files)
             {
-                if (!string.Equals(ComputeSha256(file.TargetPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Restored file hash does not match the verified backup: {file.Name}");
+                if (file.OriginalExists)
+                {
+                    if (!File.Exists(file.TargetPath) ||
+                        !string.Equals(ComputeSha256(file.TargetPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Restored file hash does not match the verified backup: {file.Name}");
+                }
+                else if (File.Exists(file.TargetPath))
+                {
+                    throw new InvalidDataException($"Newly created DAT file was not removed during restore: {file.Name}");
+                }
             }
 
             manifest.Status = "Restored";
             manifest.RestoredAtUtc = DateTimeOffset.UtcNow;
             SaveManifest(manifest);
             preservePreRestoreSnapshots = false;
-            Report(progress, 1.0, "Complete", "Original SqPack font resources have been restored. Restart FFXIV.");
+            Report(progress, 1.0, "Complete", "Original SqPack files have been restored. Restart FFXIV.");
             return new SqPackFontTransactionResult(
                 manifest.TransactionId,
                 gameDirectory,
@@ -427,13 +451,20 @@ public sealed class SqPackFontApplyService
             {
                 try
                 {
-                    // Restore the complete snapshot taken immediately before this restore attempt.
-                    // This also repairs a previous restore attempt that was interrupted between files.
+                    // Restore the full state captured immediately before this
+                    // attempt, recreating or removing the selected DAT as needed.
                     foreach (var rollback in rollbackFiles)
                     {
-                        var temp = rollback.TargetPath + "." + manifest.TransactionId + ".rollback";
-                        File.Copy(rollback.BackupPath, temp, overwrite: true);
-                        ReplaceFileAtomically(temp, rollback.TargetPath);
+                        if (rollback.OriginalExists)
+                        {
+                            var temp = rollback.TargetPath + "." + manifest.TransactionId + ".rollback";
+                            File.Copy(rollback.BackupPath, temp, overwrite: true);
+                            ReplaceFileAtomically(temp, rollback.TargetPath);
+                        }
+                        else
+                        {
+                            TryDeleteFile(rollback.TargetPath);
+                        }
                     }
 
                     manifest.Status = "RestoreRolledBack";
@@ -467,7 +498,10 @@ public sealed class SqPackFontApplyService
             if (!preservePreRestoreSnapshots)
             {
                 foreach (var rollback in rollbackFiles)
-                    TryDeleteFile(rollback.BackupPath);
+                {
+                    if (rollback.OriginalExists)
+                        TryDeleteFile(rollback.BackupPath);
+                }
             }
         }
     }
