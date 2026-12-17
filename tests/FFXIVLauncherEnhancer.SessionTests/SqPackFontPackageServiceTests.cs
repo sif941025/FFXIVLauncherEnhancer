@@ -121,7 +121,7 @@ public static class SqPackFontPackageServiceTests
                 dat7Plan.Resources.Count == 2 &&
                 dat7Plan.Resources.All(x => x.DatFile.Equals("000000.win32.dat7", StringComparison.OrdinalIgnoreCase)) &&
                 service.ReadResourcePayloads(dat7Imported.Id, dat7Plan)["common/font/sample.fdt"]
-                    .SequenceEqual(Encoding.UTF8.GetBytes("0123")));
+                    .SequenceEqual(CreateValidFdt()));
 
             var wizardImported = service.ImportPackage(wizardPackage, "Wizard Font");
             var wizardInspection = service.InspectProfile(wizardImported.Id);
