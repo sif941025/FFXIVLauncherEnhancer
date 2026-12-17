@@ -9,7 +9,7 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 ## Recommended architecture
 
 1. **Font authoring:** use the standalone `Soreepeong/FFXIV-FontChanger` Windows font generator. Its documented export format is a TexTools `.ttmp2` mod pack. It can create font replacements and add glyph coverage for scripts not present in a regional client.
-2. **Pack management:** Enhancer imports a generated `.ttmp2` / `.ttmpl` archive into an Enhancer-owned directory under XivAlexander's user-level `TexToolsMods` folder. It can enable, disable, list, and remove only the profiles it owns.
+2. **Pack management:** Enhancer imports a generated `.ttmp2` archive into an Enhancer-owned directory under XivAlexander's user-level `TexToolsMods` folder. It can enable, disable, list, and remove only the profiles it owns.
 3. **Runtime overlay:** XivAlexander remains an optional external runtime dependency. Its TTMP overlay presents replacement resources to the game process without editing the original game data files. The manager must not silently install its native DLL or turn on global auto-loading.
 4. **Dalamud:** no Dalamud API or plugin is used by this feature. The `FontChanger.DalamudPlugin` project is explicitly not the runtime path for this requirement.
 
@@ -24,7 +24,7 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 ## Current implementation in this branch
 
 - Added `StandaloneFontModService`.
-- Supports importing `.ttmp2` / `.ttmpl` files into Enhancer-owned XivAlexander mod folders.
+- Supports importing `.ttmp2` files exported by the official font generator into Enhancer-owned XivAlexander mod folders.
 - Newly imported profiles are disabled by default.
 - Supports listing, enabling, disabling, and deleting profiles.
 - Uses a staging directory and validates archive paths, symbolic links, entry count, expanded size, and the required TTMP manifest/data pair.
@@ -39,15 +39,23 @@ This feature is deliberately separate from the existing account, OTP, launch-mod
 - Fonts must contain the glyphs required by the target language. Selecting a font without Chinese glyph coverage cannot make missing Chinese characters appear.
 - Some in-game text uses fonts outside the standard AXIS / Jupiter / Meidinger / TrumpGothic families. The font generator documents these unaffected areas.
 
-## Planned UI work
+## UI delivered in this branch
 
-- Add a dedicated **Fonts** window, separate from the account-side Dalamud profile selector.
-- Show whether the default XivAlexander `TexToolsMods` directory exists and let the user choose another directory.
-- Import a generated TTMP pack, rename it, enable/disable it, and remove it.
-- Offer a button to install/open the official standalone FontChanger generator after validating the downloaded archive against upstream SHA-256.
-- Show a clear warning when XivAlexander is not detected or when game/runtime compatibility has not been verified.
-- Never auto-apply a font profile while a game process is running. Ask the user to restart the game for changes to take effect.
+- Added a **Fonts** button on the main window and a separate Font Manager window; it does not reuse the Dalamud profile selector.
+- Shows the XivAlexander user-level `TexToolsMods` directory and can open it in Explorer.
+- Imports the official FontChanger-generated `.ttmp2` package, assigns an optional display name, and adds it as a disabled profile.
+- Lists Enhancer-owned profiles and supports enable, disable, and delete.
+- Downloads the official standalone FontChanger v0.0.0.13 generator on demand, verifies the exact upstream SHA-256, extracts it into the Enhancer tools folder, and opens it.
+- Does not yet detect every possible XivAlexander portable/custom installation or allow changing the TexToolsMods directory. Users must confirm their XivAlexander installation and Modding setting themselves.
+- Does not automatically close, restart, or hot-reload a game. When it sees a running `ffxiv_dx11` process, it reminds the user that the change requires a restart.
+
+## Chinese glyph coverage
+
+- For the International client, the FontChanger README documents `ChnAXIS` for generating Chinese glyph coverage; `KrnAXIS` is for Korean.
+- The FontChanger resource menu also includes `TCAXIS`, described in its release history as the Traditional Chinese font for the Userjoy Games client. This is a separate regional-client preset, not the general choice for an International client.
+- The selected Windows font still needs to contain the Chinese glyphs required by the user. A replacement preset cannot create missing glyphs from a font that does not include them.
+- Some interface or decorative text is outside the font families documented by FontChanger and will not be changed by this workflow.
 
 ## Release target
 
-Treat this as a new feature milestone, tentatively `v1.2.0`. Do not change the Stable version metadata or publish a release until the UI, generator setup, compatibility checks, tests, and Windows manual validation are complete.
+Treat this as a new feature milestone, tentatively `v1.2.0`. Do not change the Stable version metadata or publish a release until CI, compatibility checks, Beta testing, and Windows manual validation are complete.
