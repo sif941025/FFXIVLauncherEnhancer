@@ -9,6 +9,8 @@ public static class SQLiteSingleFileCompatibilityTests
         var failures = 0;
         var previousValue = Environment.GetEnvironmentVariable(
             SQLiteSingleFileCompatibility.ConfigureDirectoryEnvironmentVariable);
+        var previousNoConfigureValue = Environment.GetEnvironmentVariable(
+            SQLiteSingleFileCompatibility.DisableConfigureEnvironmentVariable);
 
         try
         {
@@ -27,6 +29,10 @@ public static class SQLiteSingleFileCompatibilityTests
 
             Check("SQLite configure directory is an existing absolute directory",
                 Path.IsPathFullyQualified(actualDirectory) && Directory.Exists(actualDirectory));
+
+            Check("SQLite_NoConfigure disables the broken 1.0.118 single-file configure path",
+                Environment.GetEnvironmentVariable(
+                    SQLiteSingleFileCompatibility.DisableConfigureEnvironmentVariable) == "1");
         }
         finally
         {
@@ -34,10 +40,14 @@ public static class SQLiteSingleFileCompatibilityTests
                 SQLiteSingleFileCompatibility.ConfigureDirectoryEnvironmentVariable,
                 previousValue,
                 EnvironmentVariableTarget.Process);
+            Environment.SetEnvironmentVariable(
+                SQLiteSingleFileCompatibility.DisableConfigureEnvironmentVariable,
+                previousNoConfigureValue,
+                EnvironmentVariableTarget.Process);
         }
 
         Console.WriteLine();
-        Console.WriteLine($"{3 - failures}/3 SQLite single-file compatibility tests passed.");
+        Console.WriteLine($"{4 - failures}/4 SQLite single-file compatibility tests passed.");
         return failures;
 
         void Check(string name, bool passed)
