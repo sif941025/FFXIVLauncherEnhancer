@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -1211,15 +1212,6 @@ public sealed class SqPackFontApplyService
             {
                 throw new InvalidDataException($"The backup for {file.Name} is missing, incomplete or corrupted.");
             }
-        }
-    }
-
-    private static void VerifyLiveHashes(SqPackFontTransactionManifest manifest)
-    {
-        foreach (var file in manifest.Files)
-        {
-            if (!string.Equals(ComputeSha256(file.TargetPath), file.StagedSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"The live SqPack file failed SHA-256 verification: {file.Name}");
         }
     }
 
