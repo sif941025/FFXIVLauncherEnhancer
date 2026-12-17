@@ -19,7 +19,7 @@ A standalone font-management workflow is being developed separately from Dalamud
 - New profiles are disabled before any mod files are copied, avoiding a partially imported pack appearing enabled.
 - Profile listing, enable/disable and delete; profile toggling and deletion are blocked while a detected FFXIV game process is running.
 - Safe archive extraction limits and ZIP path traversal checks.
-- 11 automated font-profile tests were recorded as passing in the first CI attempt. That CI run later failed at app compilation because the two new service files lacked explicit `System.IO` imports; both imports have since been added. Verify the latest PR Actions run before making any success claim.
+- Latest Windows CI passed on 2026-12-17: run #498 (`49985077541`) at the previous feature head. All 80 automated checks passed, Windows x64 publish succeeded, Stable/Beta installers and portable artifacts uploaded. The first run exposed missing explicit `System.IO` imports; they were fixed before the passing run.
 
 ### Runtime and compatibility boundaries
 
@@ -32,12 +32,11 @@ A standalone font-management workflow is being developed separately from Dalamud
 
 ## Next actions
 
-1. Confirm the latest PR #28 head SHA and final Windows CI result.
-2. Inspect complete build/test logs, including the WPF/XAML compilation and installer packaging steps.
-3. Fix any remaining compile, static verification or test failures on the feature branch.
-4. Manually validate on Windows: download/open FontChanger; create an International-client Chinese font pack; export TTMP2; import; confirm disabled default; close all game clients; enable; launch through XivAlexander; verify Chinese glyphs; disable/delete after closing all clients.
-5. Validate that multiple game clients share the expected profile state and that the UI blocks changes while any client is running.
-6. Keep Stable at v1.1.0. Consider v1.2.0 only after CI, Beta testing and manual Windows validation.
+1. Re-run Windows CI after this documentation-only handoff update; source code is unchanged from the passing run.
+2. Manually validate on Windows: download/open FontChanger; create an International-client Chinese font pack; export TTMP2; import; confirm disabled default; close all game clients; enable; launch through XivAlexander; verify Chinese glyphs; disable/delete after closing all clients.
+3. Validate that multiple game clients share the expected profile state and that the UI blocks changes while any client is running.
+4. Validate Traditional Chinese localization and layout at supported display scaling.
+5. Keep Stable at v1.1.0. Consider v1.2.0 only after the manual checks and final review.
 
 ## Non-negotiable constraints
 

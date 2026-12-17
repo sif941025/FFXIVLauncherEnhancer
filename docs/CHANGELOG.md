@@ -5,7 +5,8 @@
 - Add on-demand download of the official standalone FontChanger generator with SHA-256 verification.
 - Store Enhancer-owned font packs in XivAlexander's user-level TexToolsMods directory, disabled by default.
 - Require the existing XivAlexander Modding runtime for in-game overlays; do not inject its DLL or modify game data.
-- Keep Stable v1.1.0 unchanged. The feature remains a development preview pending CI and Windows validation.
+- Keep Stable v1.1.0 unchanged. The feature remains a development preview pending Windows manual validation.
+- Windows CI run #498 passed: 80 automated checks, Windows x64 publish, installer packaging and four artifact uploads succeeded.
 
 
 ## 2026-12-16 — FFXIV Launcher Enhancer v1.1.0 (Stable)
