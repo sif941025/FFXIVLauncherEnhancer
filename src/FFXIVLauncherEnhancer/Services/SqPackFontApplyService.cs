@@ -175,8 +175,20 @@ public sealed class SqPackFontApplyService
             foreach (var entry in plan.Resources)
             {
                 var rawOffset = newOffsets[entry.FullPath];
-                stagedIndex1.SetDataOffset(entry.FullPath, rawOffset);
-                stagedIndex2.SetDataOffset(entry.FullPath, rawOffset);
+                var index1HasSynonym = stagedIndex1.HasSynonymEntry(entry.FullPath);
+                var index2HasSynonym = stagedIndex2.HasSynonymEntry(entry.FullPath);
+
+                // SqPack synonym state is paired across INDEX1 and INDEX2:
+                // if only one side has a synonym, update the other side's primary entry;
+                // if both do, update both exact-path synonym records and both primary entries.
+                stagedIndex1.SetDataOffset(
+                    entry.FullPath,
+                    rawOffset,
+                    updatePrimaryEntry: !index1HasSynonym || index2HasSynonym);
+                stagedIndex2.SetDataOffset(
+                    entry.FullPath,
+                    rawOffset,
+                    updatePrimaryEntry: !index2HasSynonym || index1HasSynonym);
             }
 
             WriteDurableFile(stagingPaths.Index1, stagedIndex1.ToArray());
