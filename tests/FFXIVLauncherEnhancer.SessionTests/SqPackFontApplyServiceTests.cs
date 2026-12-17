@@ -26,14 +26,62 @@ public static class SqPackFontApplyServiceTests
             var indexFixture = CreateFixture(Path.Combine(root, "index-editor"));
             var originalIndex = File.ReadAllBytes(indexFixture.Index1);
             var editor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
+            Check("INDEX1 exposes its DAT file count",
+                editor.GetDataFileCount() == 1);
+            editor.SetDataFileCount(2);
+            var datCountIndexPath = Path.Combine(indexFixture.Root, "dat-count.index");
+            File.WriteAllBytes(datCountIndexPath, editor.ToArray());
+            var datCountReloaded = SqPackIndexEditor.Load(datCountIndexPath, isIndex2: false);
+            Check("INDEX1 DAT count changes survive header SHA-1 verification",
+                datCountReloaded.GetDataFileCount() == 2);
+            var invalidDatCountRejected = false;
+            try { editor.SetDataFileCount(9); }
+            catch (ArgumentOutOfRangeException) { invalidDatCountRejected = true; }
+            Check("INDEX rejects a DAT count greater than eight", invalidDatCountRejected);
+
             Check("INDEX1 resolves an existing font resource",
                 editor.GetDataOffset("common/font/axis_12.fdt") == 256u);
+            Check("INDEX1 decodes DAT0 IDs and 8-byte absolute offsets",
+                editor.GetDataFileId("common/font/axis_12.fdt") == 0 &&
+                editor.GetDataByteOffset("common/font/axis_12.fdt") == 2048L);
             editor.SetDataOffset("common/font/axis_12.fdt", 512u, updatePrimaryEntry: false);
             var changedIndexPath = Path.Combine(indexFixture.Root, "changed.index");
             File.WriteAllBytes(changedIndexPath, editor.ToArray());
             var reloadedEditor = SqPackIndexEditor.Load(changedIndexPath, isIndex2: false);
             Check("INDEX1 offset changes survive SHA-1 verification and reload",
                 reloadedEditor.GetDataOffset("common/font/axis_12.fdt") == 512u);
+
+            var dat1Editor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
+            dat1Editor.SetDataOffset(
+                "common/font/axis_12.fdt",
+                512u,
+                dataFileId: 1,
+                updatePrimaryEntry: true);
+            var dat1IndexPath = Path.Combine(indexFixture.Root, "dat1.index");
+            File.WriteAllBytes(dat1IndexPath, dat1Editor.ToArray());
+            var dat1Reloaded = SqPackIndexEditor.Load(dat1IndexPath, isIndex2: false);
+            Check("INDEX1 can move a resource to DAT1 and preserve its 8-byte offset",
+                dat1Reloaded.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                dat1Reloaded.GetDataByteOffset("common/font/axis_12.fdt") == 4096L &&
+                dat1Reloaded.GetDataOffset("common/font/axis_12.fdt") == 514u);
+
+            var invalidDatIdRejected = false;
+            try
+            {
+                var invalidDatEditor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
+                invalidDatEditor.SetDataOffset(
+                    "common/font/axis_12.fdt",
+                    512u,
+                    dataFileId: 8,
+                    updatePrimaryEntry: true);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                invalidDatIdRejected = true;
+            }
+            Check("INDEX1 rejects DAT IDs outside the supported 0-7 range",
+                invalidDatIdRejected);
+
             Check("INDEX1 edits do not modify the original input file",
                 File.ReadAllBytes(indexFixture.Index1).AsSpan().SequenceEqual(originalIndex));
 
@@ -42,13 +90,20 @@ public static class SqPackFontApplyServiceTests
             var synonymEditor = SqPackIndexEditor.Load(synonymIndexPath, isIndex2: true);
             Check("INDEX2 resolves the exact resource path through the synonym table",
                 synonymEditor.GetDataOffset("common/font/axis_12.fdt") == 384u);
-            synonymEditor.SetDataOffset("common/font/axis_12.fdt", 768u, updatePrimaryEntry: false);
+            synonymEditor.SetDataOffset(
+                "common/font/axis_12.fdt",
+                768u,
+                dataFileId: 1,
+                updatePrimaryEntry: false);
             var synonymUpdated = synonymEditor.ToArray();
             var synonymUpdatedPath = Path.Combine(indexFixture.Root, "synonym-updated.index2");
             File.WriteAllBytes(synonymUpdatedPath, synonymUpdated);
             var synonymReloaded = SqPackIndexEditor.Load(synonymUpdatedPath, isIndex2: true);
             Check("INDEX2 updates the exact synonym entry and refreshes its digest",
-                synonymReloaded.GetDataOffset("common/font/axis_12.fdt") == 768u);
+                synonymReloaded.GetDataOffset("common/font/axis_12.fdt") == 770u);
+            Check("INDEX2 synonym entries preserve DAT1 ID and byte offset",
+                synonymReloaded.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                synonymReloaded.GetDataByteOffset("common/font/axis_12.fdt") == 6144L);
             Check("INDEX2 synonym updates preserve the primary hash-collision entry",
                 BinaryPrimitives.ReadUInt32LittleEndian(synonymUpdated.AsSpan(0x804, 4)) == 256u);
 
@@ -61,7 +116,7 @@ public static class SqPackFontApplyServiceTests
             catch (InvalidDataException) { badHashRejected = true; }
             Check("INDEX1 file-segment corruption is rejected before editing", badHashRejected);
 
-            var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true);
+            var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true, markDat0Modded: true);
             var originalFiles = CaptureTargets(successfulFixture);
             var plan = CreatePlan();
             var payloads = CreatePayloads();
@@ -111,6 +166,132 @@ public static class SqPackFontApplyServiceTests
                 restored.Status == "Restored");
             Check("Restore Original reproduces byte-identical DAT0, INDEX and INDEX2 backups",
                 FilesEqual(successfulFixture, originalFiles));
+
+            // Legacy TexTools DATs have no 1337/6969 markers and use an all-zero
+            // 64-byte data digest field. They remain reusable when all other
+            // SqPack structure and length checks pass.
+            var legacyTexToolsFixture = CreateFixture(
+                Path.Combine(root, "legacy-tex-tools-dat"),
+                markDat0Modded: false);
+            var legacyTexToolsBytes = File.ReadAllBytes(legacyTexToolsFixture.Data);
+            Array.Clear(legacyTexToolsBytes, 1024 + 0x20, 64);
+            WriteHeaderDigest(legacyTexToolsBytes, 1024);
+            File.WriteAllBytes(legacyTexToolsFixture.Data, legacyTexToolsBytes);
+            var legacyTexToolsOriginal = CaptureTargets(legacyTexToolsFixture);
+            var legacyTexToolsApplied = service.Apply(
+                legacyTexToolsFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+            var legacyTexToolsIndex = SqPackIndexEditor.Load(
+                legacyTexToolsFixture.Index1,
+                isIndex2: false);
+            Check("legacy TexTools modded DATs without current markers are reused instead of consuming another DAT slot",
+                legacyTexToolsApplied.Status == "Committed" &&
+                !File.Exists(Path.Combine(
+                    Path.GetDirectoryName(legacyTexToolsFixture.Data)!,
+                    "000000.win32.dat1")) &&
+                legacyTexToolsIndex.GetDataFileId("common/font/axis_12.fdt") == 0 &&
+                BinaryPrimitives.ReadUInt32LittleEndian(
+                    File.ReadAllBytes(legacyTexToolsFixture.Data).AsSpan(0x200, 4)) == 1337);
+            var legacyTexToolsRestored = service.RestoreLatest(legacyTexToolsFixture.GameDirectory);
+            Check("legacy TexTools DAT restore returns the original zero-digest DAT and indexes",
+                legacyTexToolsRestored.Status == "Restored" &&
+                FilesEqual(legacyTexToolsFixture, legacyTexToolsOriginal));
+
+            // A vanilla DAT must not be extended. The transaction should create
+            // DAT1, update both indexes, and remove DAT1 again on Restore Original.
+            var vanillaFixture = CreateFixture(
+                Path.Combine(root, "vanilla-dat0"),
+                includeIndex2FdtSynonym: true,
+                markDat0Modded: false);
+            var vanillaOriginal = CaptureTargets(vanillaFixture);
+            var vanillaDat0Original = File.ReadAllBytes(vanillaFixture.Data);
+            var vanillaDat1 = Path.Combine(
+                Path.GetDirectoryName(vanillaFixture.Data)!,
+                "000000.win32.dat1");
+            var vanillaApplied = service.Apply(
+                vanillaFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+            var vanillaIndex1 = SqPackIndexEditor.Load(vanillaFixture.Index1, isIndex2: false);
+            var vanillaIndex2 = SqPackIndexEditor.Load(vanillaFixture.Index2, isIndex2: true);
+            Check("vanilla DAT0 is preserved and a new modded DAT1 is created",
+                vanillaApplied.Status == "Committed" &&
+                File.Exists(vanillaDat1) &&
+                File.ReadAllBytes(vanillaFixture.Data).AsSpan().SequenceEqual(vanillaDat0Original));
+            Check("INDEX and INDEX2 both reference the new DAT1 and increment the DAT count",
+                vanillaIndex1.GetDataFileCount() == 2 &&
+                vanillaIndex2.GetDataFileCount() == 2 &&
+                vanillaIndex1.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                vanillaIndex2.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                vanillaIndex1.GetDataFileId("common/font/font1.tex") == 1 &&
+                vanillaIndex2.GetDataFileId("common/font/font1.tex") == 1);
+            var vanillaDat1Bytes = File.ReadAllBytes(vanillaDat1);
+            Check("new DAT1 has the expected identity and TexTools-compatible modded marker",
+                BinaryPrimitives.ReadUInt32LittleEndian(vanillaDat1Bytes.AsSpan(1024 + 0x10, 4)) == 2 &&
+                BinaryPrimitives.ReadUInt32LittleEndian(vanillaDat1Bytes.AsSpan(0x200, 4)) == 1337 &&
+                BinaryPrimitives.ReadUInt32LittleEndian(vanillaDat1Bytes.AsSpan(0x204, 4)) == 1337);
+            var vanillaFdtByteOffset = checked((int)vanillaIndex1.GetDataByteOffset("common/font/axis_12.fdt"));
+            Check("DAT1 contains the original TTMP2 FDT payload bytes",
+                vanillaDat1Bytes.AsSpan(vanillaFdtByteOffset, payloads["common/font/axis_12.fdt"].Length)
+                    .SequenceEqual(payloads["common/font/axis_12.fdt"]));
+            var vanillaRestored = service.RestoreLatest(vanillaFixture.GameDirectory);
+            Check("Restore Original removes a newly created DAT1 and restores both indexes",
+                vanillaRestored.Status == "Restored" &&
+                !File.Exists(vanillaDat1) &&
+                File.ReadAllBytes(vanillaFixture.Data).AsSpan().SequenceEqual(vanillaDat0Original) &&
+                FilesEqual(vanillaFixture, vanillaOriginal));
+
+            // Mixed source locations mirror real installations where font
+            // resources are split between DAT0 and DAT1. A safe marked DAT1
+            // should be reused without appending to the vanilla DAT0.
+            var mixedSourceFixture = CreateFixture(
+                Path.Combine(root, "mixed-source-dats"),
+                includeIndex2FdtSynonym: false,
+                markDat0Modded: false);
+            var mixedDat1 = Path.Combine(
+                Path.GetDirectoryName(mixedSourceFixture.Data)!,
+                "000000.win32.dat1");
+            var mixedDat1Original = File.ReadAllBytes(mixedSourceFixture.Data);
+            WriteUInt32(mixedDat1Original, 1024 + 0x10, 2u);
+            WriteUInt32(mixedDat1Original, 0x200, 1337u);
+            WriteUInt32(mixedDat1Original, 0x204, 1337u);
+            WriteDigest(mixedDat1Original, 960, SHA1.HashData(mixedDat1Original.AsSpan(0, 959)));
+            WriteHeaderDigest(mixedDat1Original, 1024);
+            File.WriteAllBytes(mixedDat1, mixedDat1Original);
+
+            var mixedIndex1 = SqPackIndexEditor.Load(mixedSourceFixture.Index1, isIndex2: false);
+            var mixedIndex2 = SqPackIndexEditor.Load(mixedSourceFixture.Index2, isIndex2: true);
+            mixedIndex1.SetDataFileCount(2);
+            mixedIndex2.SetDataFileCount(2);
+            mixedIndex1.SetDataOffset("common/font/axis_12.fdt", 256u, dataFileId: 1, updatePrimaryEntry: true);
+            mixedIndex2.SetDataOffset("common/font/axis_12.fdt", 256u, dataFileId: 1, updatePrimaryEntry: true);
+            File.WriteAllBytes(mixedSourceFixture.Index1, mixedIndex1.ToArray());
+            File.WriteAllBytes(mixedSourceFixture.Index2, mixedIndex2.ToArray());
+
+            var mixedDat0Original = File.ReadAllBytes(mixedSourceFixture.Data);
+            var mixedIndexesOriginal = CaptureTargets(mixedSourceFixture);
+            var mixedApplied = service.Apply(
+                mixedSourceFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+            var mixedAppliedIndex1 = SqPackIndexEditor.Load(mixedSourceFixture.Index1, isIndex2: false);
+            var mixedAppliedIndex2 = SqPackIndexEditor.Load(mixedSourceFixture.Index2, isIndex2: true);
+            Check("mixed DAT0/DAT1 source font resources are resolved individually and appended to the existing modded DAT1",
+                mixedApplied.Status == "Committed" &&
+                File.ReadAllBytes(mixedSourceFixture.Data).AsSpan().SequenceEqual(mixedDat0Original) &&
+                !File.Exists(Path.Combine(Path.GetDirectoryName(mixedDat1)!, "000000.win32.dat2")) &&
+                File.ReadAllBytes(mixedDat1).Length > mixedDat1Original.Length &&
+                mixedAppliedIndex1.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                mixedAppliedIndex1.GetDataFileId("common/font/font1.tex") == 1 &&
+                mixedAppliedIndex2.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                mixedAppliedIndex2.GetDataFileId("common/font/font1.tex") == 1);
+            var mixedRestored = service.RestoreLatest(mixedSourceFixture.GameDirectory);
+            Check("mixed DAT0/DAT1 Restore Original preserves vanilla DAT0 and restores the pre-existing DAT1 and both indexes",
+                mixedRestored.Status == "Restored" &&
+                File.ReadAllBytes(mixedSourceFixture.Data).AsSpan().SequenceEqual(mixedDat0Original) &&
+                File.ReadAllBytes(mixedDat1).AsSpan().SequenceEqual(mixedDat1Original) &&
+                FilesEqual(mixedSourceFixture, mixedIndexesOriginal));
 
             var runningFixture = CreateFixture(Path.Combine(root, "game-running"));
             var runningOriginal = CaptureTargets(runningFixture);
@@ -183,49 +364,55 @@ public static class SqPackFontApplyServiceTests
             Check("a retried restore completes successfully",
                 retry.Status == "Restored" && FilesEqual(restoreRollbackFixture, restoreRollbackOriginal));
 
+            void VerifySourceDatIsRehomed(string scenario, TestFixture fixture)
+            {
+                var originalFiles = CaptureTargets(fixture);
+                var originalData = originalFiles[Path.GetFileName(fixture.Data)];
+                var newDat1 = Path.Combine(
+                    Path.GetDirectoryName(fixture.Data)!,
+                    "000000.win32.dat1");
+
+                var applied = service.Apply(
+                    fixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+
+                var appliedIndex1 = SqPackIndexEditor.Load(fixture.Index1, isIndex2: false);
+                var appliedIndex2 = SqPackIndexEditor.Load(fixture.Index2, isIndex2: true);
+                Check(
+                    scenario + ": readable font resources are moved to a new DAT1 while the source DAT0 remains byte-identical",
+                    applied.Status == "Committed" &&
+                    File.Exists(newDat1) &&
+                    File.ReadAllBytes(fixture.Data).AsSpan().SequenceEqual(originalData));
+
+                Check(
+                    scenario + ": INDEX and INDEX2 both resolve font resources to DAT1",
+                    appliedIndex1.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                    appliedIndex2.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                    appliedIndex1.GetDataFileId("common/font/font1.tex") == 1 &&
+                    appliedIndex2.GetDataFileId("common/font/font1.tex") == 1 &&
+                    appliedIndex1.GetDataFileCount() == 2 &&
+                    appliedIndex2.GetDataFileCount() == 2);
+
+                var restored = service.RestoreLatest(fixture.GameDirectory);
+                Check(
+                    scenario + ": Restore Original removes DAT1 and returns DAT0/INDEX/INDEX2 byte-identically",
+                    restored.Status == "Restored" &&
+                    !File.Exists(newDat1) &&
+                    FilesEqual(fixture, originalFiles));
+            }
+
             var invalidDatDigestFixture = CreateFixture(Path.Combine(root, "invalid-dat-digest"));
             var invalidDatDigestBytes = File.ReadAllBytes(invalidDatDigestFixture.Data);
             invalidDatDigestBytes[2048 + 17] ^= 0x5A;
             File.WriteAllBytes(invalidDatDigestFixture.Data, invalidDatDigestBytes);
-            var invalidDatDigestSnapshot = CaptureTargets(invalidDatDigestFixture);
-            var invalidDatDigestRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    invalidDatDigestFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
-            {
-                invalidDatDigestRejected = true;
-            }
-            Check("DAT0 data-area SHA-1 mismatch is rejected before any live write",
-                invalidDatDigestRejected && FilesEqual(invalidDatDigestFixture, invalidDatDigestSnapshot));
+            VerifySourceDatIsRehomed("DAT0 data SHA-1 mismatch", invalidDatDigestFixture);
 
             var trailingDatFixture = CreateFixture(Path.Combine(root, "trailing-dat-bytes"));
             var trailingDatBytes = File.ReadAllBytes(trailingDatFixture.Data);
             var trailingData = Enumerable.Repeat((byte)0xA5, 256).ToArray();
-            var trailingDatExpanded = trailingDatBytes.Concat(trailingData).ToArray();
-            File.WriteAllBytes(trailingDatFixture.Data, trailingDatExpanded);
-            var trailingDatSnapshot = CaptureTargets(trailingDatFixture);
-            var trailingDatRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    trailingDatFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("trailing bytes beyond the declared DAT0 data region", StringComparison.Ordinal) &&
-                ex.Message.Contains("Data SHA-1: mismatch", StringComparison.Ordinal))
-            {
-                trailingDatRejected = true;
-            }
-            Check("DAT0 trailing data with a stale header is rejected before any live write",
-                trailingDatRejected && FilesEqual(trailingDatFixture, trailingDatSnapshot));
+            File.WriteAllBytes(trailingDatFixture.Data, trailingDatBytes.Concat(trailingData).ToArray());
+            VerifySourceDatIsRehomed("DAT0 has unindexed trailing bytes and a stale size header", trailingDatFixture);
 
             var eightByteUnitFixture = CreateFixture(Path.Combine(root, "unsupported-8-byte-unit"));
             var eightByteUnitBytes = File.ReadAllBytes(eightByteUnitFixture.Data);
@@ -235,47 +422,14 @@ public static class SqPackFontApplyServiceTests
                 (uint)((eightByteUnitBytes.Length - 2048) / 8));
             WriteHeaderDigest(eightByteUnitBytes, 1024);
             File.WriteAllBytes(eightByteUnitFixture.Data, eightByteUnitBytes);
-            var eightByteUnitSnapshot = CaptureTargets(eightByteUnitFixture);
-            var eightByteUnitRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    eightByteUnitFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("128-byte units", StringComparison.Ordinal) &&
-                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal))
-            {
-                eightByteUnitRejected = true;
-            }
-            Check("DAT0 size fields using the legacy 8-byte interpretation are rejected",
-                eightByteUnitRejected && FilesEqual(eightByteUnitFixture, eightByteUnitSnapshot));
+            VerifySourceDatIsRehomed("DAT0 uses a legacy 8-byte size interpretation", eightByteUnitFixture);
 
             var invalidDatSizeFixture = CreateFixture(Path.Combine(root, "invalid-dat-size"));
             var invalidDatBytes = File.ReadAllBytes(invalidDatSizeFixture.Data);
             WriteUInt32(invalidDatBytes, 1024 + 0x0C, 1u);
             WriteHeaderDigest(invalidDatBytes, 1024);
             File.WriteAllBytes(invalidDatSizeFixture.Data, invalidDatBytes);
-            var invalidDatSnapshot = CaptureTargets(invalidDatSizeFixture);
-            var invalidDatSizeRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    invalidDatSizeFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
-                ex.Message.Contains("Data SHA-1: verified", StringComparison.Ordinal) &&
-                ex.Message.Contains("header[0x08]", StringComparison.Ordinal))
-            {
-                invalidDatSizeRejected = true;
-            }
-            Check("unrecognized DAT0 size values are rejected using the 128-byte field definition",
-                invalidDatSizeRejected && FilesEqual(invalidDatSizeFixture, invalidDatSnapshot));
+            VerifySourceDatIsRehomed("DAT0 has an invalid declared size", invalidDatSizeFixture);
 
             var invalidDatCombinedFixture = CreateFixture(
                 Path.Combine(root, "invalid-dat-size-and-digest"));
@@ -284,24 +438,7 @@ public static class SqPackFontApplyServiceTests
             invalidDatCombinedBytes[2048 + 17] ^= 0x5A;
             WriteHeaderDigest(invalidDatCombinedBytes, 1024);
             File.WriteAllBytes(invalidDatCombinedFixture.Data, invalidDatCombinedBytes);
-            var invalidDatCombinedSnapshot = CaptureTargets(invalidDatCombinedFixture);
-            var invalidDatCombinedRejected = false;
-            try
-            {
-                _ = service.Apply(
-                    invalidDatCombinedFixture.GameDirectory,
-                    CreatePlan(),
-                    CreatePayloads());
-            }
-            catch (InvalidDataException ex) when (
-                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
-                ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
-            {
-                invalidDatCombinedRejected = true;
-            }
-            Check("DAT0 size and data-digest failures are reported together without modifying files",
-                invalidDatCombinedRejected &&
-                FilesEqual(invalidDatCombinedFixture, invalidDatCombinedSnapshot));
+            VerifySourceDatIsRehomed("DAT0 has both size-header and data-digest mismatches", invalidDatCombinedFixture);
 
             var invalidPlanFixture = CreateFixture(Path.Combine(root, "invalid-plan"));
             var beforeInvalidPlan = CaptureTargets(invalidPlanFixture);
@@ -367,7 +504,8 @@ public static class SqPackFontApplyServiceTests
 
     private static TestFixture CreateFixture(
         string root,
-        bool includeIndex2FdtSynonym = false)
+        bool includeIndex2FdtSynonym = false,
+        bool markDat0Modded = true)
     {
         var game = Path.Combine(root, "game");
         var sqPack = Path.Combine(game, "sqpack", "ffxiv");
@@ -379,26 +517,45 @@ public static class SqPackFontApplyServiceTests
         var data = Path.Combine(sqPack, "000000.win32.dat0");
         var index1 = Path.Combine(sqPack, "000000.win32.index");
         var index2 = Path.Combine(sqPack, "000000.win32.index2");
-        File.WriteAllBytes(data, BuildDat0());
+        File.WriteAllBytes(data, BuildDat0(markDat0Modded));
         File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 384u : 256u));
         File.WriteAllBytes(index2, includeIndex2FdtSynonym ? BuildIndex2WithSynonym() : BuildIndex2());
 
         return new TestFixture(root, game, data, index1, index2);
     }
 
-    private static byte[] BuildDat0()
+    private static byte[] BuildDat0(bool markAsModded = true)
     {
         var bytes = new byte[4096];
         "SqPack"u8.CopyTo(bytes);
         WriteUInt32(bytes, 0x0C, 1024);
+        WriteUInt32(bytes, 0x10, 1);
         WriteUInt32(bytes, 0x14, 1);
 
+        // Place valid synthetic Type 2 resource headers at the two offsets
+        // used by the INDEX/INDEX2 fixtures.
         for (var i = 2048; i < bytes.Length; i++)
             bytes[i] = (byte)(i % 251);
+        foreach (var resourceOffset in new[] { 2048, 3072 })
+        {
+            WriteUInt32(bytes, resourceOffset, 128);
+            WriteUInt32(bytes, resourceOffset + 4, 2);
+            WriteUInt32(bytes, resourceOffset + 8, 1);
+            WriteUInt32(bytes, resourceOffset + 20, 1);
+        }
 
+        if (markAsModded)
+        {
+            WriteUInt32(bytes, 0x200, 1337);
+            WriteUInt32(bytes, 0x204, 1337);
+        }
+
+        WriteDigest(bytes, 960, SHA1.HashData(bytes.AsSpan(0, 959)));
         WriteUInt32(bytes, 1024, 1024);
+        WriteUInt32(bytes, 1024 + 0x08, 16);
         WriteUInt32(bytes, 1024 + 0x0C, (uint)((bytes.Length - 2048) / 128));
         WriteUInt32(bytes, 1024 + 0x10, 1);
+        WriteUInt32(bytes, 1024 + 0x18, 2_000_000_000);
         WriteDigest(bytes, 1024 + 0x20, SHA1.HashData(bytes.AsSpan(2048)));
         WriteHeaderDigest(bytes, 1024);
         return bytes;

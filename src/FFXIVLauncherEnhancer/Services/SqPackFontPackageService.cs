@@ -26,7 +26,7 @@ public sealed class SqPackFontPackageService
     };
 
     private static readonly Regex DatFilePattern = new(
-        @"^[0-9A-Fa-f]{6}(?:\.win32\.dat0)?$",
+        @"^[0-9A-Fa-f]{6}(?:\.win32\.dat[0-7])?$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly string _profilesDirectory;
@@ -205,15 +205,17 @@ public sealed class SqPackFontPackageService
                 "The package contains unsupported or invalid SqPack DAT identifiers: " +
                 string.Join(", ", invalidDatFiles));
 
+        // TTMP2 records the source DAT file identity. A font package may
+        // reference any DAT0-DAT7 container in the same 000000 repository;
+        // the apply transaction resolves current INDEX locations and selects
+        // a safe writable destination independently.
         var dataFileBases = resources
-            .Select(x => x.DatFile.EndsWith(".win32.dat0", StringComparison.OrdinalIgnoreCase)
-                ? x.DatFile[..6]
-                : x.DatFile)
+            .Select(x => x.DatFile[..6])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (dataFileBases.Length != 1 || !dataFileBases[0].Equals("000000", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(
-                "The first SqPack font writer supports only common/font resources stored in 000000.win32.dat0.");
+                "The font package contains resources outside the common/font 000000 repository.");
 
         var duplicateTargets = resources
             .GroupBy(x => x.FullPath, StringComparer.OrdinalIgnoreCase)
