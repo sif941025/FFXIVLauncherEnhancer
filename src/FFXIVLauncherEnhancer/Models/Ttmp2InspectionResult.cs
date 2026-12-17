@@ -20,6 +20,8 @@ public sealed record Ttmp2ResourceEntry(
         (ResourceType is "TEX" && FullPath.Contains("font", StringComparison.OrdinalIgnoreCase));
 
     public bool IsSafeCandidate => IsPathSafe && IsPayloadRangeValid;
+
+    public string ValidationStatus => IsSafeCandidate ? "Valid" : "Invalid";
 }
 
 public sealed record Ttmp2OptionSummary(
