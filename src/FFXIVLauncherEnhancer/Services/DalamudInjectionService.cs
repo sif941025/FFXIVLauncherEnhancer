@@ -245,6 +245,15 @@ public sealed class DalamudInjectionService
         if (!File.Exists(profilePaths.ConfigurationPath))
             File.WriteAllText(profilePaths.ConfigurationPath, "{}");
 
+        // Use a unique log name for every Fake Launch run so an earlier
+        // successful session cannot make a later failed run look successful.
+        var logName = "fake-launch-" + DalamudInjectionDiagnostics.CreateLogName(
+            Environment.ProcessId, DateTime.UtcNow);
+        var injectorLogPath = Path.Combine(
+            profilePaths.LogsDirectory, $"dalamud.injector-{logName}.log");
+        var bootLogPath = Path.Combine(
+            profilePaths.LogsDirectory, $"dalamud.boot-{logName}.log");
+
         var arguments = DalamudFakeLaunchCommand.BuildArguments(
             normalizedGamePath,
             workingDirectory,
@@ -255,7 +264,8 @@ public sealed class DalamudInjectionService
             profilePaths.LogsDirectory,
             install.ClientLanguage,
             install.InjectionDelayMs,
-            loadPlugins);
+            loadPlugins,
+            logName);
 
         var startInfo = new ProcessStartInfo
         {
@@ -290,33 +300,73 @@ public sealed class DalamudInjectionService
         {
             await injector.WaitForExitAsync(timeout.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             try
             {
                 if (!injector.HasExited)
-                    injector.Kill();
+                    injector.Kill(entireProcessTree: true);
             }
             catch
             {
-                // Keep the timeout error as the actionable failure.
+                // Preserve the timeout/cancellation diagnostics below.
             }
 
+            try
+            {
+                await injector.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch
+            {
+                // Continue with the output and log data available so far.
+            }
+
+            var timeoutStdout = await TryReadInjectorOutputAsync(stdoutTask);
+            var timeoutStderr = await TryReadInjectorOutputAsync(stderrTask);
+            var timeoutInjectorLog = DalamudInjectionDiagnostics.ReadLogTail(injectorLogPath);
+            var timeoutBootLog = DalamudInjectionDiagnostics.ReadLogTail(bootLogPath);
+            var timeoutExitCode = injector.HasExited ? injector.ExitCode : -1;
+            var timeoutDetails = DalamudInjectionDiagnostics.BuildFailureDetails(
+                timeoutExitCode,
+                profilePaths.LogsDirectory,
+                injectorLogPath,
+                bootLogPath,
+                timeoutStdout,
+                timeoutStderr,
+                timeoutInjectorLog,
+                timeoutBootLog);
+
+            if (cancellationToken.IsCancellationRequested)
+                throw new OperationCanceledException(
+                    "Fake Launch was cancelled. " + timeoutDetails,
+                    cancellationToken);
+
             throw new TimeoutException(
-                "Dalamud Injector did not finish starting the Fake Launch session within 120 seconds. Check the FakeLaunch injector log.");
+                "Dalamud Injector did not finish starting the Fake Launch session within 120 seconds." +
+                Environment.NewLine + timeoutDetails);
         }
 
         var stdout = await stdoutTask;
         var stderr = await stderrTask;
+        var injectorLog = DalamudInjectionDiagnostics.ReadLogTail(injectorLogPath);
+        var bootLog = DalamudInjectionDiagnostics.ReadLogTail(bootLogPath);
 
-        if (injector.ExitCode != 0)
+        if (!DalamudInjectionDiagnostics.IsSuccessful(
+                injector.ExitCode, stdout, stderr, injectorLog, bootLog))
         {
-            var details = string.Join(
-                Environment.NewLine,
-                new[] { stderr.Trim(), stdout.Trim() }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            var details = DalamudInjectionDiagnostics.BuildFailureDetails(
+                injector.ExitCode,
+                profilePaths.LogsDirectory,
+                injectorLogPath,
+                bootLogPath,
+                stdout,
+                stderr,
+                injectorLog,
+                bootLog);
 
             throw new InvalidOperationException(
-                $"Official Dalamud Fake Launch failed with exit code {injector.ExitCode}.{Environment.NewLine}{details}");
+                "Official Dalamud Fake Launch did not confirm successful boot initialization." +
+                Environment.NewLine + details);
         }
 
         int? gameProcessId = null;
