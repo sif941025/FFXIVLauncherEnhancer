@@ -315,10 +315,10 @@ public sealed class SqPackFontApplyService
             throw new InvalidOperationException(
                 $"The backup belongs to FFXIV version {manifest.GameVersion}, but this installation is now {currentVersion}. Restore was blocked to protect the updated game files.");
 
-        ValidateManifestPaths(manifest, sqPackDirectory);
-        VerifyBackups(manifest);
-
         var targets = GetTargetFiles(sqPackDirectory);
+        ValidateTargetFiles(targets);
+        ValidateManifestPaths(manifest, sqPackDirectory, targets);
+        VerifyBackups(manifest);
         EnsureNoGameClientInstance();
 
         var rollbackFiles = new List<SqPackManifestFile>();
@@ -443,13 +443,22 @@ public sealed class SqPackFontApplyService
         if (!Directory.Exists(backupRoot))
             return null;
 
-        return Directory.EnumerateFiles(backupRoot, "transaction.json", SearchOption.AllDirectories)
+        var targets = GetTargetFiles(sqPackDirectory);
+        var manifests = Directory.EnumerateFiles(backupRoot, "transaction.json", SearchOption.AllDirectories)
             .Select(TryReadManifest)
             .Where(x => x is not null &&
                         string.Equals(x.GameDirectory, gameDirectory, StringComparison.OrdinalIgnoreCase) &&
                         IsRestorableStatus(x.Status))
-            .OrderByDescending(x => x!.CreatedAtUtc)
-            .FirstOrDefault()?.BackupDirectory;
+            .Cast<SqPackFontTransactionManifest>()
+            .OrderByDescending(x => x.CreatedAtUtc);
+
+        foreach (var manifest in manifests)
+        {
+            ValidateManifestPaths(manifest, sqPackDirectory, targets);
+            return manifest.BackupDirectory;
+        }
+
+        return null;
     }
 
     private SqPackFontTransactionManifest CreateManifest(
@@ -1211,26 +1220,52 @@ public sealed class SqPackFontApplyService
 
     private static void ValidateManifestPaths(
         SqPackFontTransactionManifest manifest,
-        string sqPackDirectory)
+        string sqPackDirectory,
+        TargetFiles targets)
     {
-        var root = Path.GetFullPath(sqPackDirectory) + Path.DirectorySeparatorChar;
-        var backupRoot = Path.GetFullPath(Path.Combine(sqPackDirectory, BackupFolderName)) + Path.DirectorySeparatorChar;
+        if (!Guid.TryParseExact(manifest.TransactionId, "N", out _))
+            throw new InvalidDataException("The SqPack backup journal has an invalid transaction ID.");
 
-        if (!Path.GetFullPath(manifest.BackupDirectory).StartsWith(backupRoot, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("The SqPack backup journal points outside the managed backup directory.");
+        var expectedBackupDirectory = Path.GetFullPath(Path.Combine(
+            sqPackDirectory, BackupFolderName, manifest.TransactionId));
+        if (!string.Equals(
+                Path.GetFullPath(manifest.BackupDirectory),
+                expectedBackupDirectory,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("The SqPack backup journal points outside its transaction directory.");
+        }
 
-        var allowedNames = new HashSet<string>(
-            [DataFileName, Index1FileName, Index2FileName],
-            StringComparer.OrdinalIgnoreCase);
+        var expectedTargets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [DataFileName] = Path.GetFullPath(targets.Data),
+            [Index1FileName] = Path.GetFullPath(targets.Index1),
+            [Index2FileName] = Path.GetFullPath(targets.Index2)
+        };
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in manifest.Files)
         {
-            if (!allowedNames.Contains(file.Name) ||
-                !Path.GetFullPath(file.TargetPath).StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
-                !Path.GetFullPath(file.BackupPath).StartsWith(backupRoot, StringComparison.OrdinalIgnoreCase))
+            if (!expectedTargets.TryGetValue(file.Name, out var expectedTarget) ||
+                !seen.Add(file.Name) ||
+                !string.Equals(Path.GetFullPath(file.TargetPath), expectedTarget, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("The SqPack backup journal contains an unsafe file path.");
+                throw new InvalidDataException("The SqPack backup journal contains an unexpected or duplicate target path.");
+            }
+
+            var expectedBackup = Path.GetFullPath(Path.Combine(
+                expectedBackupDirectory, file.Name + ".bak"));
+            if (!string.Equals(
+                    Path.GetFullPath(file.BackupPath),
+                    expectedBackup,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("The SqPack backup journal contains an unsafe backup path.");
             }
         }
+
+        if (seen.Count != expectedTargets.Count)
+            throw new InvalidDataException("The SqPack backup journal does not contain the complete DAT0/INDEX/INDEX2 set.");
     }
 
     private static void VerifyBackups(SqPackFontTransactionManifest manifest)
