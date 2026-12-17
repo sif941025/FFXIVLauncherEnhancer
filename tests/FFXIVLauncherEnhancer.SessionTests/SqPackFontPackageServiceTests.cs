@@ -88,12 +88,12 @@ public static class SqPackFontPackageServiceTests
             Check("the apply plan preserves TTMPD offsets, sizes and DAT identities",
                 simplePlan.Resources.Any(x =>
                     x.FullPath.EndsWith(".fdt", StringComparison.OrdinalIgnoreCase) &&
-                    x.ModOffset == 0 && x.ModSize == CreateValidFdt().Length &&
+                    x.ModOffset == 0 && x.ModSize == CreateOpaqueSqPackFontPayload().Length &&
                     x.DatFile.Equals("000000", StringComparison.OrdinalIgnoreCase)));
 
             var extracted = service.ReadResourcePayloads(imported.Id, simplePlan);
             Check("resource extraction returns the exact MPD byte ranges for FDT and TEX",
-                extracted["common/font/sample.fdt"].SequenceEqual(CreateValidFdt()) &&
+                extracted["common/font/sample.fdt"].SequenceEqual(CreateOpaqueSqPackFontPayload()) &&
                 extracted["common/font/sample.tex"].SequenceEqual(Encoding.UTF8.GetBytes("4567")));
 
             var stalePlanRejected = false;
@@ -121,7 +121,7 @@ public static class SqPackFontPackageServiceTests
                 dat7Plan.Resources.Count == 2 &&
                 dat7Plan.Resources.All(x => x.DatFile.Equals("000000.win32.dat7", StringComparison.OrdinalIgnoreCase)) &&
                 service.ReadResourcePayloads(dat7Imported.Id, dat7Plan)["common/font/sample.fdt"]
-                    .SequenceEqual(CreateValidFdt()));
+                    .SequenceEqual(CreateOpaqueSqPackFontPayload()));
 
             var wizardImported = service.ImportPackage(wizardPackage, "Wizard Font");
             var wizardInspection = service.InspectProfile(wizardImported.Id);
@@ -186,22 +186,17 @@ public static class SqPackFontPackageServiceTests
             Check("packages containing unsafe font paths are rejected before staging",
                 unsafeRejected);
 
-            var invalidFdtPackage = Path.Combine(root, "invalid-fdt.ttmp2");
-            var invalidFdt = CreateValidFdt();
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(invalidFdt.AsSpan(0x24, 4), int.MaxValue);
-            CreateSimplePackage(invalidFdtPackage, fdtPayload: invalidFdt);
-            var invalidFdtRejected = false;
-            try
-            {
-                _ = service.ImportPackage(invalidFdtPackage, "Malformed FDT");
-            }
-            catch (InvalidDataException ex)
-            {
-                invalidFdtRejected = ex.Message.Contains("FDT", StringComparison.OrdinalIgnoreCase) ||
-                                     ex.Message.Contains("font", StringComparison.OrdinalIgnoreCase);
-            }
-            Check("malformed FDT table lengths are rejected before package staging",
-                invalidFdtRejected && service.GetProfiles().Count == 3);
+            var opaqueResourcePackage = Path.Combine(root, "opaque-sqpack-font.ttmp2");
+            var opaquePayload = CreateOpaqueSqPackFontPayload();
+            CreateSimplePackage(opaqueResourcePackage, fdtPayload: opaquePayload);
+            var opaqueImported = service.ImportPackage(opaqueResourcePackage, "Opaque SqPack Font");
+            var opaqueInspection = service.InspectProfile(opaqueImported.Id);
+            var opaquePlan = service.BuildApplyPlan(opaqueImported.Id);
+            var opaquePayloads = service.ReadResourcePayloads(opaqueImported.Id, opaquePlan);
+            Check("SqPack-encoded FDT payloads are kept opaque and are not rejected for lacking a raw fcsv header",
+                opaqueInspection.FdtResourceCount == 1 &&
+                opaquePlan.Resources.Any(x => x.FullPath.EndsWith(".fdt", StringComparison.OrdinalIgnoreCase)) &&
+                opaquePayloads["common/font/sample.fdt"].SequenceEqual(opaquePayload));
 
             var tamperPath = imported.PackagePath;
             File.AppendAllText(tamperPath, "tampered");
@@ -219,10 +214,11 @@ public static class SqPackFontPackageServiceTests
 
             service.DeleteProfile(wizardImported.Id);
             Check("a staged package can be safely removed without touching game files",
-                service.GetProfiles().Count == 2 &&
+                service.GetProfiles().Count == 3 &&
                 !Directory.Exists(Path.Combine(store, "SIF_SqPackFont_" + wizardImported.Id)) &&
                 service.GetProfiles().Any(x => x.Id == imported.Id) &&
-                service.GetProfiles().Any(x => x.Id == dat7Imported.Id));
+                service.GetProfiles().Any(x => x.Id == dat7Imported.Id) &&
+                service.GetProfiles().Any(x => x.Id == opaqueImported.Id));
 
             Console.WriteLine();
             Console.WriteLine($"{assertions - failures}/{assertions} SqPack font package tests passed.");
@@ -260,7 +256,7 @@ public static class SqPackFontPackageServiceTests
         string datFile = "000000",
         byte[]? fdtPayload = null)
     {
-        var fdt = fdtPayload ?? CreateValidFdt();
+        var fdt = fdtPayload ?? CreateOpaqueSqPackFontPayload();
         var texture = Encoding.UTF8.GetBytes("4567");
         var unrelated = Encoding.UTF8.GetBytes("89ab");
         var manifest = """
@@ -311,8 +307,8 @@ public static class SqPackFontPackageServiceTests
 
     private static void CreateWizardPackage(string path)
     {
-        var fdtA = CreateValidFdt();
-        var fdtB = CreateValidFdt();
+        var fdtA = CreateOpaqueSqPackFontPayload();
+        var fdtB = CreateOpaqueSqPackFontPayload();
         var manifest = """
         {
           "TTMPVersion": "1.3w",
@@ -391,40 +387,12 @@ public static class SqPackFontPackageServiceTests
         CreateArchive(path, manifest, new byte[4]);
     }
 
-    private static byte[] CreateValidFdt()
+    private static byte[] CreateOpaqueSqPackFontPayload()
     {
-        const int fontHeaderOffset = 0x20;
-        const int kerningHeaderOffset = 0x50;
-        var data = new byte[0x60];
-
-        Encoding.ASCII.GetBytes("fcsv").CopyTo(data, 0);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(0x08, 4), fontHeaderOffset);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(0x0C, 4), kerningHeaderOffset);
-
-        Encoding.ASCII.GetBytes("fthd").CopyTo(data, fontHeaderOffset);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x04, 4), 1);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x08, 4), 0);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(fontHeaderOffset + 0x10, 2), 256);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(fontHeaderOffset + 0x12, 2), 256);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(
-            data.AsSpan(fontHeaderOffset + 0x14, 4),
-            BitConverter.SingleToInt32Bits(12.0f));
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x18, 4), 16);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x1C, 4), 12);
-
-        // One visible '?' glyph. Each glyph record is 16 bytes.
-        var glyphOffset = fontHeaderOffset + 0x20;
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(glyphOffset, 4), 0x3F);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x04, 2), 0x3F);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x06, 2), 0);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x08, 2), 0);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x0A, 2), 0);
-        data[glyphOffset + 0x0C] = 1;
-        data[glyphOffset + 0x0D] = 1;
-
-        Encoding.ASCII.GetBytes("knhd").CopyTo(data, kerningHeaderOffset);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(kerningHeaderOffset + 0x04, 4), 0);
-        return data;
+        // MPD resources are SqPack-compressed blobs, not raw FDT files.
+        // This opaque test payload intentionally does not begin with "fcsv":
+        // only TexTools' decompression/resource pipeline may interpret it.
+        return Encoding.ASCII.GetBytes("SQPACK-TYPE2-OPAQUE-FDT-RESOURCE");
     }
 
     private static void CreateArchive(string path, string manifest, byte[] mpdData)
