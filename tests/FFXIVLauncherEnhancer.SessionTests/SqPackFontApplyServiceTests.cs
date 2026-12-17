@@ -26,6 +26,19 @@ public static class SqPackFontApplyServiceTests
             var indexFixture = CreateFixture(Path.Combine(root, "index-editor"));
             var originalIndex = File.ReadAllBytes(indexFixture.Index1);
             var editor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
+            Check("INDEX1 exposes its DAT file count",
+                editor.GetDataFileCount() == 1);
+            editor.SetDataFileCount(2);
+            var datCountIndexPath = Path.Combine(indexFixture.Root, "dat-count.index");
+            File.WriteAllBytes(datCountIndexPath, editor.ToArray());
+            var datCountReloaded = SqPackIndexEditor.Load(datCountIndexPath, isIndex2: false);
+            Check("INDEX1 DAT count changes survive header SHA-1 verification",
+                datCountReloaded.GetDataFileCount() == 2);
+            var invalidDatCountRejected = false;
+            try { editor.SetDataFileCount(9); }
+            catch (ArgumentOutOfRangeException) { invalidDatCountRejected = true; }
+            Check("INDEX rejects a DAT count greater than eight", invalidDatCountRejected);
+
             Check("INDEX1 resolves an existing font resource",
                 editor.GetDataOffset("common/font/axis_12.fdt") == 256u);
             Check("INDEX1 decodes DAT0 IDs and 8-byte absolute offsets",
