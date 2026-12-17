@@ -14,6 +14,7 @@ public static class SqPackFontPackageServiceTests
             Guid.NewGuid().ToString("N"));
         var store = Path.Combine(root, "FontProfiles");
         var simplePackage = Path.Combine(root, "simple-font.ttmp2");
+        var dat7Package = Path.Combine(root, "font-in-dat7.ttmp2");
         var wizardPackage = Path.Combine(root, "wizard-font.ttmp2");
         var unsafePackage = Path.Combine(root, "unsafe-font.ttmp2");
         var legacyPackage = Path.Combine(root, "legacy-font.ttmp");
@@ -22,6 +23,7 @@ public static class SqPackFontPackageServiceTests
         {
             Directory.CreateDirectory(root);
             CreateSimplePackage(simplePackage);
+            CreateSimplePackage(dat7Package, "000000.win32.dat7");
             CreateWizardPackage(wizardPackage);
             CreateUnsafePackage(unsafePackage);
             File.WriteAllText(legacyPackage, "legacy archive placeholder");
@@ -112,6 +114,14 @@ public static class SqPackFontPackageServiceTests
             }
             Check("MPD extraction rejects a plan whose offsets no longer match the package manifest",
                 stalePlanRejected);
+
+            var dat7Imported = service.ImportPackage(dat7Package, "Font Package DAT7");
+            var dat7Plan = service.BuildApplyPlan(dat7Imported.Id);
+            Check("TTMP2 font packages referencing DAT7 are accepted and retain their source DAT identity",
+                dat7Plan.Resources.Count == 2 &&
+                dat7Plan.Resources.All(x => x.DatFile.Equals("000000.win32.dat7", StringComparison.OrdinalIgnoreCase)) &&
+                service.ReadResourcePayloads(dat7Imported.Id, dat7Plan)["common/font/sample.fdt"]
+                    .SequenceEqual(Encoding.UTF8.GetBytes("0123")));
 
             var wizardImported = service.ImportPackage(wizardPackage, "Wizard Font");
             var wizardInspection = service.InspectProfile(wizardImported.Id);
@@ -226,7 +236,7 @@ public static class SqPackFontPackageServiceTests
         }
     }
 
-    private static void CreateSimplePackage(string path)
+    private static void CreateSimplePackage(string path, string datFile = "000000")
     {
         var manifest = """
         {
@@ -265,6 +275,8 @@ public static class SqPackFontPackageServiceTests
           ]
         }
         """;
+        if (!datFile.Equals("000000", StringComparison.OrdinalIgnoreCase))
+            manifest = manifest.Replace("\"DatFile\": \"000000\"", $"\"DatFile\": \"{datFile}\"", StringComparison.Ordinal);
         CreateArchive(path, manifest);
     }
 
