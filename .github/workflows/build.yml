@@ -38,6 +38,11 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Patch TexTools for .NET single-file application paths
+        shell: pwsh
+        run: |
+          ./scripts/ApplyTexToolsSingleFileCompatibility.ps1
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
