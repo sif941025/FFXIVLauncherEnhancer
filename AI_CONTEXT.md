@@ -8,6 +8,7 @@
 - Default branch at handoff creation: `main`.
 - Observed README feature baseline: includes account switching, launch modes, OTP, process association, stable/beta separation and isolated Dalamud profiles. README mentions profile isolation v0.1.19; verify the actual project/package version and branch HEAD before every task.
 - GitHub source, current branch and CI artifacts are authoritative. Chat history is supporting context only.
+- Stable remains v1.1.0 on `main`. Standalone Font Manager is being developed on `feature/standalone-font-manager` in Draft PR #28; it is not part of Stable until merged and released.
 
 ## Product purpose
 
@@ -24,6 +25,8 @@ Windows desktop companion for XIVLauncher. It enhances account selection, launch
 7. Profile copy/delete operations must respect active-game-process guards and preserve configuration path rebasing.
 8. Downloads/installers must be validated against expected official asset URLs and published hashes before execution.
 9. Do not commit secrets, account data, OTP material, personal logs or unredacted crash dumps.
+10. Font-pack imports must enforce archive size/path limits, copy only the expected TTMP manifest/data files, and create the XivAlexander `disable` marker before copying. New packs remain disabled until explicitly enabled.
+11. Do not enable, disable, or delete managed font profiles while any FFXIV client is running. Never inject XivAlexander DLLs or edit original game data as part of Font Manager.
 
 ## Current documented capabilities
 
@@ -37,6 +40,7 @@ Windows desktop companion for XIVLauncher. It enhances account selection, launch
 - Built-in and custom HTTP/HTTPS shortcuts.
 - Stable release v1.1.0; Beta channel uses separate install/data locations and validated Stable backup/rollback.
 - Shared or isolated Dalamud profiles, including plugin/config/UI/VFS data and standard devPlugins path rebasing.
+- Standalone Font Manager preview in Draft PR #28: verifies and installs the official FontChanger generator on demand, imports generated TTMP2 packs into `%APPDATA%\\XivAlexander\\TexToolsMods`, and supports enable/disable/delete. Requires XivAlexander Modding at runtime; profiles are shared across clients using the same XivAlexander data directory.
 
 ## Required workflow for every task
 
