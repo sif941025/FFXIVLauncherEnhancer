@@ -367,6 +367,13 @@ public partial class FontManagerWindow : Window
                     "XivAlexander config backup: {0}", _language, result.BackupPath);
             }
 
+            if (!result.RuntimeConfigFound)
+            {
+                message += Environment.NewLine + LocalizationService.Translate(
+                    "The default XivAlexander config was not found, so only Enhancer-managed profiles were reset. Check whether a custom config directory is in use.",
+                    _language);
+            }
+
             var remainingExternalPacks = _runtimeInspector
                 .Inspect(_fontModService.TexToolsModsDirectory)
                 .ActiveExternalModPacks.Count;

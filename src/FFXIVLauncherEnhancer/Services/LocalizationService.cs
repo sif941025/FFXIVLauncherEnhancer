@@ -1109,6 +1109,7 @@ public static class LocalizationService
         ("Original font reset complete. Disabled {0} Enhancer profile(s) and {1} native Font Replacement setting(s).", "原始字體還原完成。已停用 {0} 個 Enhancer 字體設定檔與 {1} 個原生 Font Replacement 設定。"),
         ("XivAlexander config backup: {0}", "XivAlexander 設定備份位置：{0}"),
         ("{0} active third-party TTMP pack(s) were left unchanged and may still replace fonts.", "仍有 {0} 個第三方 TTMP 模組未變更，它們可能仍會替換字體。"),
+        ("The default XivAlexander config was not found, so only Enhancer-managed profiles were reset. Check whether a custom config directory is in use.", "找不到 XivAlexander 預設設定檔，因此這次只停用了 Enhancer 管理的字體設定檔。請確認是否使用自訂設定資料夾。"),
         ("Unable to restore original fonts", "無法還原原始字體")
     );
 
