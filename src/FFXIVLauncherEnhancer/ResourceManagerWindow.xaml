@@ -4,8 +4,31 @@
         Title="Font Resource Manager"
         Width="1120" Height="760" MinWidth="850" MinHeight="600"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource ThemeBrush_111827}"
+        Background="{DynamicResource ThemeBrush_0B1019}"
         Foreground="{DynamicResource ThemeBrush_F3F4F6}">
+    <Window.Resources>
+        <Style x:Key="ResourceGridHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+            <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="ResourceGridCellStyle" TargetType="{x:Type DataGridCell}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+            <Setter Property="Padding" Value="7,4"/>
+        </Style>
+        <Style x:Key="ResourceGridRowStyle" TargetType="{x:Type DataGridRow}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Grid Margin="22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -89,7 +112,10 @@
                           Foreground="{DynamicResource ThemeBrush_F3F4F6}"
                           RowBackground="{DynamicResource ThemeBrush_191F2B}"
                           AlternatingRowBackground="{DynamicResource ThemeBrush_202938}"
-                          BorderBrush="{DynamicResource ThemeBrush_2C3545}">
+                          BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                          ColumnHeaderStyle="{StaticResource ResourceGridHeaderStyle}"
+                          CellStyle="{StaticResource ResourceGridCellStyle}"
+                          RowStyle="{StaticResource ResourceGridRowStyle}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Resource" Binding="{Binding Name}" Width="1.4*"/>
                         <DataGridTextColumn Header="Internal Path" Binding="{Binding FullPath}" Width="2.5*"/>
@@ -111,7 +137,10 @@
                           Foreground="{DynamicResource ThemeBrush_F3F4F6}"
                           RowBackground="{DynamicResource ThemeBrush_191F2B}"
                           AlternatingRowBackground="{DynamicResource ThemeBrush_202938}"
-                          BorderBrush="{DynamicResource ThemeBrush_2C3545}">
+                          BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                          ColumnHeaderStyle="{StaticResource ResourceGridHeaderStyle}"
+                          CellStyle="{StaticResource ResourceGridCellStyle}"
+                          RowStyle="{StaticResource ResourceGridRowStyle}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Page" Binding="{Binding PageIndex}" Width="65"/>
                         <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="1.2*"/>
