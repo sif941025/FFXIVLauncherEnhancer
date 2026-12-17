@@ -1038,6 +1038,7 @@ public static class LocalizationService
         ("Manage FFXIV font packs without Dalamud or Penumbra.", "不依賴 Dalamud 或 Penumbra，管理 FFXIV 字體包。"),
         ("Font Generator", "字體產生器"),
         ("Create a font pack from fonts installed on Windows, including CJK glyph coverage.", "使用 Windows 已安裝的字體建立字體包，並可加入中日韓字元支援。"),
+        ("For the International client, choose ChnAXIS to add Chinese glyphs; select a Windows font that contains the characters you need.", "國際服請選擇 ChnAXIS 補上中文字元，並選用包含所需字元的 Windows 字體。"),
         ("The official font generator can be installed on demand.", "可按需下載官方字體產生器。"),
         ("Download Font Generator", "下載字體產生器"),
         ("Open Font Generator", "開啟字體產生器"),
