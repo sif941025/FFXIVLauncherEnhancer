@@ -164,6 +164,12 @@ public partial class FontManagerWindow : Window
         if (sender is not Button { Tag: FontProfileRow row })
             return;
 
+        if (IsGameRunning())
+        {
+            ShowGameRunningWarning();
+            return;
+        }
+
         try
         {
             var updated = _fontModService.SetEnabled(row.Id, !row.IsEnabled);
@@ -189,6 +195,12 @@ public partial class FontManagerWindow : Window
     {
         if (sender is not Button { Tag: FontProfileRow row })
             return;
+
+        if (IsGameRunning())
+        {
+            ShowGameRunningWarning();
+            return;
+        }
 
         var answer = MessageBox.Show(this,
             LocalizationService.Format(
@@ -257,11 +269,37 @@ public partial class FontManagerWindow : Window
             MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
+    private void ShowGameRunningWarning()
+    {
+        var message = LocalizationService.Translate(
+            "Close all FFXIV game clients before changing font profiles. They share this folder, so profile changes are blocked while any game is running.",
+            _language);
+        StatusTextBlock.Text = message;
+        MessageBox.Show(this, message,
+            LocalizationService.Translate("Font Profiles In Use", _language),
+            MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private static bool IsGameRunning()
     {
         try
         {
-            return Process.GetProcessesByName("ffxiv_dx11").Length > 0;
+            foreach (var processName in new[] { "ffxiv_dx11", "ffxiv" })
+            {
+                var processes = Process.GetProcessesByName(processName);
+                try
+                {
+                    if (processes.Length > 0)
+                        return true;
+                }
+                finally
+                {
+                    foreach (var process in processes)
+                        process.Dispose();
+                }
+            }
+
+            return false;
         }
         catch
         {
