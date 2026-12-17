@@ -1056,8 +1056,7 @@ public static class LocalizationService
         ("Profiles are shared by game instances using the same XivAlexander data folder. Changes normally require a game restart.", "使用相同 XivAlexander 資料資料夾的遊戲實例會共用這些設定檔。變更通常需要重新啟動遊戲。"),
         ("New profiles are imported disabled. Enable a profile, then restart the game to apply it.", "新匯入的設定檔預設為停用。啟用後請重新啟動遊戲套用。"),
         ("Import Font Pack", "匯入字體包"),
-        ("Enabled", "已啟用"),
-        ("Imported {1}", "匯入時間：{1}"),
+        ("{0} · Imported {1}", "{0} · 匯入時間：{1}"),
         ("Disable", "停用"),
         ("Enable", "啟用"),
         ("Preparing the official font generator and verifying its SHA-256...", "正在準備官方字體產生器並驗證 SHA-256..."),
@@ -1068,7 +1067,6 @@ public static class LocalizationService
         ("Imported font profile '{0}'. It is disabled by default; enable it when ready.", "已匯入字體設定檔「{0}」。預設為停用，準備好後再啟用。"),
         ("Unable to import font pack: {0}", "無法匯入字體包：{0}"),
         ("Unable to import this font pack.\n\n{0}", "無法匯入此字體包。\n\n{0}"),
-        ("Font Generator launched. Export your font as a .ttmp2 pack, then import it here.", "字體產生器已啟動。請將字體匯出為 .ttmp2 字體包，再回到此處匯入。"),
         ("Font profile '{0}' is now {1}. Restart the game to apply the change.", "字體設定檔「{0}」現在為{1}。請重新啟動遊戲套用變更。"),
         ("A game process is running; the change will apply after you restart it.", "目前仍有遊戲程序執行；重新啟動遊戲後才會套用變更。"),
         ("Delete Font Profile", "刪除字體設定檔"),
@@ -1078,8 +1076,7 @@ public static class LocalizationService
         ("Unable to delete font profile", "無法刪除字體設定檔"),
         ("Unable to open the XivAlexander mod folder", "無法開啟 XivAlexander Mod 資料夾"),
         ("Unable to open the official XivAlexander releases page", "無法開啟 XivAlexander 官方下載頁面"),
-        ("Font profile is enabled", "字體設定檔已啟用"),
-        ("Font Generator", "字體產生器")
+        ("Font profile is enabled", "字體設定檔已啟用")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
