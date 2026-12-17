@@ -436,7 +436,7 @@ jobs:
             throw "The SQLite single-file configure directory must be set before application startup can construct a database connection."
           }
           $sqliteCompatibility = Get-Content "src/FFXIVLauncherEnhancer/Services/SQLiteSingleFileCompatibility.cs" -Raw
-          foreach ($required in @("SQLite_ConfigureDirectory", "Environment.SetEnvironmentVariable", "AppContext.BaseDirectory", "EnvironmentVariableTarget.Process")) {
+          foreach ($required in @("SQLite_ConfigureDirectory", "SQLite_NoConfigure", "Environment.SetEnvironmentVariable", "AppContext.BaseDirectory", "EnvironmentVariableTarget.Process")) {
             if (-not $sqliteCompatibility.Contains($required)) { throw "SQLite single-file compatibility setup is missing: $required" }
           }
           if (-not (Test-Path "tests/FFXIVLauncherEnhancer.SessionTests/SQLiteSingleFileCompatibilityTests.cs")) {
