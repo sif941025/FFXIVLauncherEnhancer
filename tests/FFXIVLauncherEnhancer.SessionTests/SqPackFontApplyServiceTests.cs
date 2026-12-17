@@ -75,22 +75,6 @@ public static class SqPackFontApplyServiceTests
             Check("a verified font apply transaction reaches Committed",
                 applied.Status == "Committed" && applied.ResourceCount == 2);
 
-            var alternateUnitFixture = CreateFixture(
-                Path.Combine(root, "alternate-8-byte-size-unit"),
-                dataSizeUnitBytes: 8);
-            var alternateApplied = service.Apply(
-                alternateUnitFixture.GameDirectory,
-                CreatePlan(),
-                CreatePayloads());
-            var alternateDatHeader = File.ReadAllBytes(alternateUnitFixture.Data);
-            var alternateDeclaredUnits = BinaryPrimitives.ReadUInt32LittleEndian(
-                alternateDatHeader.AsSpan(1024 + 0x0C, 4));
-            Check("DAT0 files using 8-byte data-size units are accepted and preserved",
-                alternateApplied.Status == "Committed" &&
-                alternateDeclaredUnits == (alternateDatHeader.Length - 2048) / 8);
-            var alternateRestored = service.RestoreLatest(alternateUnitFixture.GameDirectory);
-            Check("Restore Original also works after applying an 8-byte-unit DAT0",
-                alternateRestored.Status == "Restored");
             Check("the transaction stores a verified backup for all three SqPack files",
                 Directory.Exists(applied.BackupDirectory) &&
                 File.Exists(Path.Combine(applied.BackupDirectory, "000000.win32.dat0.bak")) &&
@@ -220,6 +204,55 @@ public static class SqPackFontApplyServiceTests
             Check("DAT0 data-area SHA-1 mismatch is rejected before any live write",
                 invalidDatDigestRejected && FilesEqual(invalidDatDigestFixture, invalidDatDigestSnapshot));
 
+            var trailingDatFixture = CreateFixture(Path.Combine(root, "trailing-dat-bytes"));
+            var trailingDatBytes = File.ReadAllBytes(trailingDatFixture.Data);
+            var trailingData = Enumerable.Repeat((byte)0xA5, 256).ToArray();
+            var trailingDatExpanded = trailingDatBytes.Concat(trailingData).ToArray();
+            File.WriteAllBytes(trailingDatFixture.Data, trailingDatExpanded);
+            var trailingDatSnapshot = CaptureTargets(trailingDatFixture);
+            var trailingDatRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    trailingDatFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("trailing bytes beyond the declared DAT0 data region", StringComparison.Ordinal) &&
+                ex.Message.Contains("Data SHA-1: mismatch", StringComparison.Ordinal))
+            {
+                trailingDatRejected = true;
+            }
+            Check("DAT0 trailing data with a stale header is rejected before any live write",
+                trailingDatRejected && FilesEqual(trailingDatFixture, trailingDatSnapshot));
+
+            var eightByteUnitFixture = CreateFixture(Path.Combine(root, "unsupported-8-byte-unit"));
+            var eightByteUnitBytes = File.ReadAllBytes(eightByteUnitFixture.Data);
+            WriteUInt32(
+                eightByteUnitBytes,
+                1024 + 0x0C,
+                (uint)((eightByteUnitBytes.Length - 2048) / 8));
+            WriteHeaderDigest(eightByteUnitBytes, 1024);
+            File.WriteAllBytes(eightByteUnitFixture.Data, eightByteUnitBytes);
+            var eightByteUnitSnapshot = CaptureTargets(eightByteUnitFixture);
+            var eightByteUnitRejected = false;
+            try
+            {
+                _ = service.Apply(
+                    eightByteUnitFixture.GameDirectory,
+                    CreatePlan(),
+                    CreatePayloads());
+            }
+            catch (InvalidDataException ex) when (
+                ex.Message.Contains("128-byte units", StringComparison.Ordinal) &&
+                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal))
+            {
+                eightByteUnitRejected = true;
+            }
+            Check("DAT0 size fields using the legacy 8-byte interpretation are rejected",
+                eightByteUnitRejected && FilesEqual(eightByteUnitFixture, eightByteUnitSnapshot));
+
             var invalidDatSizeFixture = CreateFixture(Path.Combine(root, "invalid-dat-size"));
             var invalidDatBytes = File.ReadAllBytes(invalidDatSizeFixture.Data);
             WriteUInt32(invalidDatBytes, 1024 + 0x0C, 1u);
@@ -235,14 +268,13 @@ public static class SqPackFontApplyServiceTests
                     CreatePayloads());
             }
             catch (InvalidDataException ex) when (
-                ex.Message.Contains("expected at 128-byte units", StringComparison.Ordinal) &&
-                ex.Message.Contains("expected at 8-byte units", StringComparison.Ordinal) &&
+                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
                 ex.Message.Contains("Data SHA-1: verified", StringComparison.Ordinal) &&
                 ex.Message.Contains("header[0x08]", StringComparison.Ordinal))
             {
                 invalidDatSizeRejected = true;
             }
-            Check("unrecognized DAT0 size values are rejected with both expected interpretations",
+            Check("unrecognized DAT0 size values are rejected using the 128-byte field definition",
                 invalidDatSizeRejected && FilesEqual(invalidDatSizeFixture, invalidDatSnapshot));
 
             var invalidDatCombinedFixture = CreateFixture(
@@ -262,7 +294,7 @@ public static class SqPackFontApplyServiceTests
                     CreatePayloads());
             }
             catch (InvalidDataException ex) when (
-                ex.Message.Contains("expected at 128-byte units", StringComparison.Ordinal) &&
+                ex.Message.Contains("expected header value for the physical length", StringComparison.Ordinal) &&
                 ex.Message.Contains("data SHA-1 digest", StringComparison.Ordinal))
             {
                 invalidDatCombinedRejected = true;
