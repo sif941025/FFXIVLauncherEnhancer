@@ -67,6 +67,9 @@ failures += backupFailures;
 var sqPackFontPackageFailures = SqPackFontPackageServiceTests.Run();
 failures += sqPackFontPackageFailures;
 
+var fontTextureCompatibilityFailures = FontTextureCompatibilityValidatorTests.Run();
+failures += fontTextureCompatibilityFailures;
+
 var injectionDiagnosticsFailures = DalamudInjectionDiagnosticsTests.Run();
 failures += injectionDiagnosticsFailures;
 

@@ -216,7 +216,7 @@ public partial class FontManagerWindow : Window
             errors.Count == files.Length ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
-    private void PreviewApplyPlanButton_Click(object sender, RoutedEventArgs e)
+    private async void PreviewApplyPlanButton_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilesListBox.SelectedItem is not SqPackFontProfile profile)
         {
@@ -225,9 +225,22 @@ public partial class FontManagerWindow : Window
             return;
         }
 
+        SetBusy(true);
+        _currentPlan = null;
         try
         {
             var plan = BuildCurrentPlan(profile);
+            StatusTextBlock.Text = "Checking FDT glyph references against FFXIV texture-page limits...";
+
+            var compatibilityIssues = await _texToolsService.ValidateFontPackageCompatibilityAsync(
+                profile.Id,
+                plan);
+            if (compatibilityIssues.Count > 0)
+            {
+                throw new InvalidDataException(
+                    FdtTextureCompatibilityValidator.FormatIssues(compatibilityIssues));
+            }
+
             _currentPlan = plan;
             PlannedResourcesDataGrid.ItemsSource = plan.Resources;
             PlanSummaryTextBlock.Text = LocalizationService.Format(
@@ -250,8 +263,10 @@ public partial class FontManagerWindow : Window
                 LocalizationService.Translate("Unable to Preview Font Package", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-
-        UpdateActionButtons();
+        finally
+        {
+            SetBusy(false);
+        }
     }
 
     private SqPackFontApplyPlan BuildCurrentPlan(SqPackFontProfile profile)

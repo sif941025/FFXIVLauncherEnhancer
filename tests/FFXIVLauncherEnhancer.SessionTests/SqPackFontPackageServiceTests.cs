@@ -96,6 +96,12 @@ public static class SqPackFontPackageServiceTests
                 extracted["common/font/sample.fdt"].SequenceEqual(CreateOpaqueSqPackFontPayload()) &&
                 extracted["common/font/sample.tex"].SequenceEqual(Encoding.UTF8.GetBytes("4567")));
 
+            var fdtOnly = service.ReadFdtResourcePayloads(imported.Id, simplePlan);
+            Check("FDT-only range reads do not load unrelated TEX blobs",
+                fdtOnly.Count == 1 &&
+                fdtOnly.ContainsKey("common/font/sample.fdt") &&
+                fdtOnly["common/font/sample.fdt"].SequenceEqual(CreateOpaqueSqPackFontPayload()));
+
             var stalePlanRejected = false;
             try
             {

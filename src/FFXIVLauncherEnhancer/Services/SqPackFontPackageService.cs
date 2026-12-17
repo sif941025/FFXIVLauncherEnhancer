@@ -258,9 +258,28 @@ public sealed class SqPackFontPackageService
     /// </summary>
     public IReadOnlyDictionary<string, byte[]> ReadResourcePayloads(
         string profileId,
-        SqPackFontApplyPlan plan)
+        SqPackFontApplyPlan plan) =>
+        ReadResourcePayloadsCore(profileId, plan, static _ => true);
+
+    /// <summary>
+    /// Reads only the opaque SqPack-encoded FDT ranges from the MPD. The returned
+    /// payloads are not raw FDT files; decode them with TexTools' Dat.ReadSqPackFile.
+    /// </summary>
+    public IReadOnlyDictionary<string, byte[]> ReadFdtResourcePayloads(
+        string profileId,
+        SqPackFontApplyPlan plan) =>
+        ReadResourcePayloadsCore(
+            profileId,
+            plan,
+            static item => Path.GetExtension(item.FullPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase));
+
+    private IReadOnlyDictionary<string, byte[]> ReadResourcePayloadsCore(
+        string profileId,
+        SqPackFontApplyPlan plan,
+        Func<SqPackFontApplyPlanEntry, bool> includeResource)
     {
         ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(includeResource);
         if (!string.Equals(plan.ProfileId, profileId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The selected apply plan belongs to a different font package.");
 
@@ -309,7 +328,7 @@ public sealed class SqPackFontPackageService
         var payloads = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var ranges = new Dictionary<(long Offset, long Size), byte[]>();
 
-        foreach (var item in plan.Resources)
+        foreach (var item in plan.Resources.Where(includeResource))
         {
             if (!manifestResources.TryGetValue(item.FullPath, out var manifestResource) ||
                 manifestResource.ModOffset != item.ModOffset ||
