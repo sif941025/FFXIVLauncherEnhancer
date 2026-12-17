@@ -211,6 +211,7 @@ public sealed class SqPackFontApplyService
                 plan,
                 payloads,
                 newOffsets,
+                dataSizeUnitBytes,
                 cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -656,6 +657,7 @@ public sealed class SqPackFontApplyService
         SqPackFontApplyPlan plan,
         IReadOnlyDictionary<string, byte[]> payloads,
         IReadOnlyDictionary<string, uint> newOffsets,
+        int dataSizeUnitBytes,
         CancellationToken cancellationToken)
     {
         var index1 = SqPackIndexEditor.Load(staged.Index1, isIndex2: false);
@@ -687,11 +689,14 @@ public sealed class SqPackFontApplyService
                 throw new InvalidDataException($"The staged DAT0 resource did not match its TTMP2 payload: {entry.FullPath}.");
         }
 
-        UpdateDatHeaderCheck(staged.Data);
+        UpdateDatHeaderCheck(staged.Data, dataSizeUnitBytes);
     }
 
-    private static void UpdateDatHeaderCheck(string path)
+    private static void UpdateDatHeaderCheck(string path, int dataSizeUnitBytes)
     {
+        if (dataSizeUnitBytes is not (SqPackAlignment or AlternateSqPackDataSizeUnitBytes))
+            throw new ArgumentOutOfRangeException(nameof(dataSizeUnitBytes));
+
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length < SqPackDataStart)
             throw new InvalidDataException("The staged DAT0 file is truncated.");
@@ -700,8 +705,10 @@ public sealed class SqPackFontApplyService
         stream.Position = 1024;
         stream.ReadExactly(header);
         var fileUnits = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x0C, 4));
-        if ((long)fileUnits * SqPackAlignment != stream.Length - SqPackDataStart)
-            throw new InvalidDataException("The staged DAT0 size header does not match the file length.");
+        var dataBytes = stream.Length - SqPackDataStart;
+        if (dataBytes % dataSizeUnitBytes != 0 ||
+            (ulong)fileUnits != (ulong)(dataBytes / dataSizeUnitBytes))
+            throw new InvalidDataException("The staged DAT0 size header does not match the detected file-size unit.");
 
         var headerDigest = SHA1.HashData(header.AsSpan(0, 960));
         if (!CryptographicOperations.FixedTimeEquals(headerDigest, header.AsSpan(960, 20)))
