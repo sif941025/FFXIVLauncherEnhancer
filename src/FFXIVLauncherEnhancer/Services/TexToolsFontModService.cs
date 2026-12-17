@@ -349,6 +349,10 @@ public sealed class TexToolsFontModService
                 XivCache.GameWriteEnabled = oldGameWriteState;
             }
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             var diagnosticPath = WriteFontOperationDiagnosticLog(
