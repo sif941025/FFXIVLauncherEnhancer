@@ -2,6 +2,19 @@
 
 > Working checklist only. Reconcile against current source, GitHub Issues/PRs and latest CI before assigning status.
 
+## Resource loader — `feature/sqpack-resource-loader`
+
+- [x] Confirm Scheme A: pre-launch SqPack resource management; remove XivAlexander from the text/font replacement path.
+- [x] Inspect the supplied legacy TTMP2 package and document its `1.3s` manifest structure.
+- [x] Add read-only TTMP2 manifest inspection and automated tests for simple/wizard packages, payload bounds, and unsafe paths.
+- [ ] Add UI for selecting a font package and reviewing its exact resource list.
+- [ ] Resolve the `xivModdingFramework` GPL-3.0 worker distribution approach before packaging it with Enhancer.
+- [ ] Implement verified backup manifests and recovery snapshots for affected index/DAT files.
+- [ ] Implement installation-wide active-game-process detection; fail closed on unknown process state.
+- [ ] Add FDT/TEX header validation and a dry-run SqPack transaction.
+- [ ] Implement guarded apply/restore only after backup and interruption-recovery tests pass.
+- [ ] Validate the same installation with multiple game instances and no XivAlexander resource hook.
+
 ## Immediate verification
 
 - [ ] Confirm current app version, branch HEAD and latest installer/portable artifacts.
