@@ -26,7 +26,7 @@ public sealed record SqPackFontTransactionResult(
 public sealed class SqPackFontApplyService
 {
     private const string DataFileBase = "000000";
-    private const string DataFileName = DataFileBase + ".win32.dat0";
+    private const string DataFileNamePrefix = DataFileBase + ".win32.dat";
     private const string Index1FileName = DataFileBase + ".win32.index";
     private const string Index2FileName = DataFileBase + ".win32.index2";
     private const string BackupFolderName = ".ffxiv-launcher-enhancer-backups";
