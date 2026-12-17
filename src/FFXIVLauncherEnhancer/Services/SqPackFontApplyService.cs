@@ -1143,7 +1143,7 @@ public sealed class SqPackFontApplyService
                 checked((int)compressedSize),
                 writable: false,
                 publiclyVisible: true);
-            using var decompressor = new ZLibStream(
+            using var decompressor = new DeflateStream(
                 compressedStream,
                 CompressionMode.Decompress,
                 leaveOpen: false);
@@ -1170,7 +1170,7 @@ public sealed class SqPackFontApplyService
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
             throw new InvalidDataException(
-                $"The compressed {resourceKind} block is not a valid ZLib stream: '{path}'.",
+                $"The compressed {resourceKind} block is not a valid raw DEFLATE stream: '{path}'.",
                 ex);
         }
     }
