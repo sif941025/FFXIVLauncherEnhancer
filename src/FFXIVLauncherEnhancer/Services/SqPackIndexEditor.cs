@@ -124,12 +124,35 @@ public sealed class SqPackIndexEditor
         return crc;
     }
 
+    /// <summary>
+    /// Returns the packed INDEX location value, including the DAT file ID in bits 1-3.
+    /// </summary>
     public uint GetDataOffset(string internalPath)
     {
         var normalizedPath = NormalizeResourcePath(internalPath);
         var synonymOffsetField = FindSynonymOffsetField(normalizedPath);
         var position = synonymOffsetField ?? FindPrimaryEntryOffsetField(normalizedPath);
         return ReadUInt32(position);
+    }
+
+    /// <summary>
+    /// Gets the DAT file ID encoded in bits 1-3 of an INDEX location value.
+    /// DAT IDs 0-7 map to the corresponding .dat0-.dat7 file.
+    /// </summary>
+    public byte GetDataFileId(string internalPath)
+    {
+        var raw = GetDataOffset(internalPath);
+        return (byte)((raw & 0x0Eu) >> 1);
+    }
+
+    /// <summary>
+    /// Gets the byte offset encoded by an INDEX location value.
+    /// The low four bits are flags / DAT ID and are not part of the offset.
+    /// </summary>
+    public long GetDataByteOffset(string internalPath)
+    {
+        var raw = GetDataOffset(internalPath);
+        return checked((long)(raw & 0xFFFFFFF0u) * 8L);
     }
 
     public bool HasSynonymEntry(string internalPath)
@@ -142,12 +165,28 @@ public sealed class SqPackIndexEditor
     /// True when the matching resource also needs the primary entry updated in this index.
     /// This value is determined from the synonym state of the paired INDEX/INDEX2 file.
     /// </param>
-    public void SetDataOffset(string internalPath, uint rawOffset, bool updatePrimaryEntry)
-    {
-        if ((rawOffset & 0x0F) != 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(rawOffset), "This font writer only supports DAT0 offsets.");
+    public void SetDataOffset(string internalPath, uint rawOffset, bool updatePrimaryEntry) =>
+        SetDataOffset(internalPath, rawOffset, dataFileId: 0, updatePrimaryEntry);
 
+    /// <summary>
+    /// Updates a resource's packed INDEX location while selecting its target DAT file.
+    /// rawOffset is the offset component in 8-byte units with its low four bits clear.
+    /// </summary>
+    public void SetDataOffset(
+        string internalPath,
+        uint rawOffset,
+        byte dataFileId,
+        bool updatePrimaryEntry)
+    {
+        if ((rawOffset & 0x0F) != 0 || rawOffset > 0x0FFFFFF0u)
+            throw new ArgumentOutOfRangeException(
+                nameof(rawOffset), "The SqPack resource offset must fit the 28-bit, 8-byte-aligned INDEX field.");
+        if (dataFileId > 7)
+            throw new ArgumentOutOfRangeException(
+                nameof(dataFileId), "SqPack supports DAT file IDs from 0 through 7.");
+
+        // Bits 1-3 identify the data file; bit 0 remains reserved.
+        var packedOffset = rawOffset | ((uint)dataFileId << 1);
         var normalizedPath = NormalizeResourcePath(internalPath);
         var synonymOffsetField = FindSynonymOffsetField(normalizedPath);
         var updatedFileSegment = false;
@@ -155,7 +194,7 @@ public sealed class SqPackIndexEditor
 
         if (synonymOffsetField is int synonymPosition)
         {
-            WriteUInt32(synonymPosition, rawOffset);
+            WriteUInt32(synonymPosition, packedOffset);
             updatedSynonymSegment = true;
         }
 
@@ -165,7 +204,7 @@ public sealed class SqPackIndexEditor
         if (updatePrimaryEntry || synonymOffsetField is null)
         {
             var primaryPosition = FindPrimaryEntryOffsetField(normalizedPath);
-            WriteUInt32(primaryPosition, rawOffset);
+            WriteUInt32(primaryPosition, packedOffset);
             updatedFileSegment = true;
         }
 
