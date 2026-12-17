@@ -820,22 +820,38 @@ public sealed class SqPackFontApplyService
     {
         foreach (var file in manifest.Files.Where(x => replaced.Contains(x.TargetPath, StringComparer.OrdinalIgnoreCase)))
         {
-            if (!File.Exists(file.BackupPath) ||
-                !string.Equals(ComputeSha256(file.BackupPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+            if (file.OriginalExists)
             {
-                throw new InvalidDataException($"Cannot rollback because the verified backup is missing or corrupted: {file.Name}");
+                if (!File.Exists(file.BackupPath) ||
+                    !string.Equals(ComputeSha256(file.BackupPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"Cannot rollback because the verified backup is missing or corrupted: {file.Name}");
+                }
+
+                var rollbackPath = file.TargetPath + "." + manifest.TransactionId + ".rollback";
+                File.Copy(file.BackupPath, rollbackPath, overwrite: true);
+                ReplaceFileAtomically(rollbackPath, file.TargetPath);
+            }
+            else
+            {
+                TryDeleteFile(file.TargetPath);
             }
 
-            var rollbackPath = file.TargetPath + "." + manifest.TransactionId + ".rollback";
-            File.Copy(file.BackupPath, rollbackPath, overwrite: true);
-            ReplaceFileAtomically(rollbackPath, file.TargetPath);
-            Report(progress, 0.95, "Rollback", "Restored original " + file.Name);
+            Report(progress, 0.95, "Rollback", "Restored original state for " + file.Name);
         }
 
         foreach (var file in manifest.Files)
         {
-            if (!string.Equals(ComputeSha256(file.TargetPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Rollback verification failed for {file.Name}.");
+            if (file.OriginalExists)
+            {
+                if (!File.Exists(file.TargetPath) ||
+                    !string.Equals(ComputeSha256(file.TargetPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Rollback verification failed for {file.Name}.");
+            }
+            else if (File.Exists(file.TargetPath))
+            {
+                throw new InvalidDataException($"Rollback did not remove newly created file {file.Name}.");
+            }
         }
     }
 
@@ -1377,15 +1393,19 @@ public sealed class SqPackFontApplyService
     private static StagingPaths CreateStagingPaths(TargetFiles targets, string id) =>
         new(
             targets.Data + "." + id + ".stage",
+            targets.DataName,
             targets.Index1 + "." + id + ".stage",
             targets.Index2 + "." + id + ".stage");
 
     private static void ReplaceFileAtomically(string stagedPath, string targetPath)
     {
-        if (!File.Exists(stagedPath) || !File.Exists(targetPath))
-            throw new FileNotFoundException("A staged or destination SqPack file is missing.", !File.Exists(stagedPath) ? stagedPath : targetPath);
+        if (!File.Exists(stagedPath))
+            throw new FileNotFoundException("The staged SqPack file is missing.", stagedPath);
 
-        File.Replace(stagedPath, targetPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
+        if (File.Exists(targetPath))
+            File.Replace(stagedPath, targetPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
+        else
+            File.Move(stagedPath, targetPath);
     }
 
     private static void WriteDurableFile(string path, byte[] bytes)
@@ -1450,7 +1470,7 @@ public sealed class SqPackFontApplyService
 
         var expectedTargets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [DataFileName] = Path.GetFullPath(targets.Data),
+            [targets.DataName] = Path.GetFullPath(targets.Data),
             [Index1FileName] = Path.GetFullPath(targets.Index1),
             [Index2FileName] = Path.GetFullPath(targets.Index2)
         };
@@ -1477,16 +1497,23 @@ public sealed class SqPackFontApplyService
         }
 
         if (seen.Count != expectedTargets.Count)
-            throw new InvalidDataException("The SqPack backup journal does not contain the complete DAT0/INDEX/INDEX2 set.");
+            throw new InvalidDataException("The SqPack backup journal does not contain the selected DAT file and both indexes.");
     }
 
     private static void VerifyBackups(SqPackFontTransactionManifest manifest)
     {
         if (manifest.Files.Count != 3)
-            throw new InvalidDataException("The SqPack backup journal does not contain all three required files.");
+            throw new InvalidDataException("The SqPack backup journal does not contain the selected DAT file and both indexes.");
 
         foreach (var file in manifest.Files)
         {
+            if (!file.OriginalExists)
+            {
+                if (File.Exists(file.BackupPath))
+                    throw new InvalidDataException($"The journal marks {file.Name} as newly created but a backup unexpectedly exists.");
+                continue;
+            }
+
             if (!File.Exists(file.BackupPath) ||
                 new FileInfo(file.BackupPath).Length != file.OriginalLength ||
                 !string.Equals(ComputeSha256(file.BackupPath), file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
@@ -1529,7 +1556,7 @@ public sealed class SqPackFontApplyService
             "RestoreRollbackFailed";
 
     private static int RestoreOrder(string name) =>
-        name.Equals(DataFileName, StringComparison.OrdinalIgnoreCase) ? 0 :
+        Regex.IsMatch(name, "^000000\\.win32\\.dat[0-7]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? 0 :
         name.Equals(Index1FileName, StringComparison.OrdinalIgnoreCase) ? 1 : 2;
 
     private static void CleanupStaging(StagingPaths paths)
@@ -1557,11 +1584,33 @@ public sealed class SqPackFontApplyService
         progress?.Report(new SqPackFontWriteProgress(
             Math.Clamp(percent, 0, 1), stage, message));
 
-    private sealed record TargetFiles(string Data, string Index1, string Index2);
+    private sealed record IndexTargets(string Index1, string Index2);
 
-    private sealed record StagingPaths(string Data, string Index1, string Index2)
+    private sealed record DataTarget(
+        byte DataFileId,
+        string Path,
+        bool Exists,
+        long Length,
+        uint DataFileCount);
+
+    private sealed record TargetFiles(
+        string Data,
+        byte DataFileId,
+        bool DataExists,
+        uint DataFileCount,
+        string Index1,
+        string Index2)
     {
-        public string ForName(string name) => name.Equals(DataFileName, StringComparison.OrdinalIgnoreCase)
+        public string DataName => Path.GetFileName(Data);
+    }
+
+    private sealed record StagingPaths(
+        string Data,
+        string DataName,
+        string Index1,
+        string Index2)
+    {
+        public string ForName(string name) => name.Equals(DataName, StringComparison.OrdinalIgnoreCase)
             ? Data
             : name.Equals(Index1FileName, StringComparison.OrdinalIgnoreCase) ? Index1
             : name.Equals(Index2FileName, StringComparison.OrdinalIgnoreCase) ? Index2
@@ -1590,6 +1639,7 @@ public sealed class SqPackManifestFile
     public string Name { get; set; } = "";
     public string TargetPath { get; set; } = "";
     public string BackupPath { get; set; } = "";
+    public bool OriginalExists { get; set; } = true;
     public long OriginalLength { get; set; }
     public string OriginalSha256 { get; set; } = "";
     public string StagedSha256 { get; set; } = "";
