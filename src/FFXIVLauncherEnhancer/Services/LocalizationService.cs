@@ -1070,6 +1070,8 @@ public static class LocalizationService
         ("Unable to import this font pack.\n\n{0}", "無法匯入此字體包。\n\n{0}"),
         ("Font profile '{0}' is now {1}. Restart the game to apply the change.", "字體設定檔「{0}」現在為{1}。請重新啟動遊戲套用變更。"),
         ("A game process is running; the change will apply after you restart it.", "目前仍有遊戲程序執行；重新啟動遊戲後才會套用變更。"),
+        ("Close all FFXIV game clients before changing font profiles. They share this folder, so profile changes are blocked while any game is running.", "變更字體設定檔前請先關閉所有 FFXIV 遊戲客戶端。由於這些遊戲共用同一資料夾，只要有任一遊戲執行中，就會禁止變更設定檔。"),
+        ("Font Profiles In Use", "字體設定檔正在使用中"),
         ("Delete Font Profile", "刪除字體設定檔"),
         ("Delete the font profile '{0}' from the XivAlexander mod folder?", "確定要從 XivAlexander Mod 資料夾刪除字體設定檔「{0}」嗎？"),
         ("Deleted font profile '{0}'.", "已刪除字體設定檔「{0}」。"),
