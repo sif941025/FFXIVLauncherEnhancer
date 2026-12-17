@@ -702,7 +702,7 @@ static int RunStandaloneFontProfileTests()
     }
 
     Console.WriteLine();
-    Console.WriteLine($"{10 - failures}/10 standalone font profile tests passed.");
+    Console.WriteLine($"{11 - failures}/11 standalone font profile tests passed.");
     return failures;
 
     void Check(string name, bool passed)
