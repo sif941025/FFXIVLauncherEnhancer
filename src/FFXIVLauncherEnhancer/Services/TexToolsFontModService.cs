@@ -1,6 +1,7 @@
 using System.Data.SQLite;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -657,6 +658,54 @@ public sealed class TexToolsFontModService
         }
 
         await XivCache.SetCacheWorkerState(false).ConfigureAwait(false);
+        EnsureFrameworkModListExists(sqPackDirectory);
+    }
+
+    /// <summary>
+    /// Some framework entry paths can initialize Modding before the selected game
+    /// is assigned, causing its static-constructor bootstrap to return early.
+    /// Re-run the pinned framework's own CreateModlist method after GameInfo is set.
+    /// A missing list on a clean installation is a valid empty-mod state, not an error.
+    /// </summary>
+    private static void EnsureFrameworkModListExists(string sqPackDirectory)
+    {
+        var gameRoot = new DirectoryInfo(sqPackDirectory).Parent?.Parent
+            ?? throw new DirectoryNotFoundException(
+                $"Cannot resolve the FFXIV game root from SqPack directory: {sqPackDirectory}");
+
+        var modListPath = Path.Combine(gameRoot.FullName, "XivMods.json");
+        if (File.Exists(modListPath))
+            return;
+
+        var createMethod = typeof(Modding).GetMethod(
+            "CreateModlist",
+            BindingFlags.Static | BindingFlags.NonPublic,
+            binder: null,
+            types: [typeof(bool)],
+            modifiers: null);
+
+        if (createMethod is null)
+        {
+            throw new MissingMethodException(
+                "The pinned TexTools framework does not expose its expected CreateModlist bootstrap method.");
+        }
+
+        try
+        {
+            createMethod.Invoke(null, [false]);
+        }
+        catch (TargetInvocationException ex)
+        {
+            throw new IOException(
+                $"TexTools could not create its mod list at '{modListPath}'. Check that the FFXIV game folder is writable and Enhancer has administrator permission.",
+                ex.InnerException ?? ex);
+        }
+
+        if (!File.Exists(modListPath))
+        {
+            throw new IOException(
+                $"TexTools did not create its required mod list: '{modListPath}'. A clean game installation may not have XivMods.json yet; Enhancer attempted the framework's empty-list bootstrap but the file is still missing.");
+        }
     }
 
     private static async Task<bool> ModPackExistsAsync(string modPackName)
