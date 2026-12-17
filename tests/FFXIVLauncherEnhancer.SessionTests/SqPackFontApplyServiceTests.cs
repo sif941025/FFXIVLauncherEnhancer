@@ -28,12 +28,47 @@ public static class SqPackFontApplyServiceTests
             var editor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
             Check("INDEX1 resolves an existing font resource",
                 editor.GetDataOffset("common/font/axis_12.fdt") == 256u);
+            Check("INDEX1 decodes DAT0 IDs and 8-byte absolute offsets",
+                editor.GetDataFileId("common/font/axis_12.fdt") == 0 &&
+                editor.GetDataByteOffset("common/font/axis_12.fdt") == 2048L);
             editor.SetDataOffset("common/font/axis_12.fdt", 512u, updatePrimaryEntry: false);
             var changedIndexPath = Path.Combine(indexFixture.Root, "changed.index");
             File.WriteAllBytes(changedIndexPath, editor.ToArray());
             var reloadedEditor = SqPackIndexEditor.Load(changedIndexPath, isIndex2: false);
             Check("INDEX1 offset changes survive SHA-1 verification and reload",
                 reloadedEditor.GetDataOffset("common/font/axis_12.fdt") == 512u);
+
+            var dat1Editor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
+            dat1Editor.SetDataOffset(
+                "common/font/axis_12.fdt",
+                512u,
+                dataFileId: 1,
+                updatePrimaryEntry: true);
+            var dat1IndexPath = Path.Combine(indexFixture.Root, "dat1.index");
+            File.WriteAllBytes(dat1IndexPath, dat1Editor.ToArray());
+            var dat1Reloaded = SqPackIndexEditor.Load(dat1IndexPath, isIndex2: false);
+            Check("INDEX1 can move a resource to DAT1 and preserve its 8-byte offset",
+                dat1Reloaded.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                dat1Reloaded.GetDataByteOffset("common/font/axis_12.fdt") == 4096L &&
+                dat1Reloaded.GetDataOffset("common/font/axis_12.fdt") == 514u);
+
+            var invalidDatIdRejected = false;
+            try
+            {
+                var invalidDatEditor = SqPackIndexEditor.Load(indexFixture.Index1, isIndex2: false);
+                invalidDatEditor.SetDataOffset(
+                    "common/font/axis_12.fdt",
+                    512u,
+                    dataFileId: 8,
+                    updatePrimaryEntry: true);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                invalidDatIdRejected = true;
+            }
+            Check("INDEX1 rejects DAT IDs outside the supported 0-7 range",
+                invalidDatIdRejected);
+
             Check("INDEX1 edits do not modify the original input file",
                 File.ReadAllBytes(indexFixture.Index1).AsSpan().SequenceEqual(originalIndex));
 
@@ -42,13 +77,20 @@ public static class SqPackFontApplyServiceTests
             var synonymEditor = SqPackIndexEditor.Load(synonymIndexPath, isIndex2: true);
             Check("INDEX2 resolves the exact resource path through the synonym table",
                 synonymEditor.GetDataOffset("common/font/axis_12.fdt") == 384u);
-            synonymEditor.SetDataOffset("common/font/axis_12.fdt", 768u, updatePrimaryEntry: false);
+            synonymEditor.SetDataOffset(
+                "common/font/axis_12.fdt",
+                768u,
+                dataFileId: 1,
+                updatePrimaryEntry: false);
             var synonymUpdated = synonymEditor.ToArray();
             var synonymUpdatedPath = Path.Combine(indexFixture.Root, "synonym-updated.index2");
             File.WriteAllBytes(synonymUpdatedPath, synonymUpdated);
             var synonymReloaded = SqPackIndexEditor.Load(synonymUpdatedPath, isIndex2: true);
             Check("INDEX2 updates the exact synonym entry and refreshes its digest",
-                synonymReloaded.GetDataOffset("common/font/axis_12.fdt") == 768u);
+                synonymReloaded.GetDataOffset("common/font/axis_12.fdt") == 770u);
+            Check("INDEX2 synonym entries preserve DAT1 ID and byte offset",
+                synonymReloaded.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                synonymReloaded.GetDataByteOffset("common/font/axis_12.fdt") == 6144L);
             Check("INDEX2 synonym updates preserve the primary hash-collision entry",
                 BinaryPrimitives.ReadUInt32LittleEndian(synonymUpdated.AsSpan(0x804, 4)) == 256u);
 
