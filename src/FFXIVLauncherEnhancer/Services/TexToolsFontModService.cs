@@ -148,6 +148,9 @@ public sealed class TexToolsFontModService
             }
 
             progress?.Report(new TexToolsFontEngineProgress(0.05, "Reading TTMP2 through TexTools..."));
+            // Use the pinned upstream TexTools manifest reader. The MPD resource
+            // offsets refer to SqPack-encoded blobs and must not be interpreted as
+            // raw FDT/TEX files by the launcher.
             var manifest = await TTMP.GetModpackList(profile.PackagePath).ConfigureAwait(false);
             var fontResources = SelectFontResources(manifest, plan);
             if (fontResources.Count == 0)
@@ -196,6 +199,9 @@ public sealed class TexToolsFontModService
                     writeEnabled: true,
                     modpack: modPack).ConfigureAwait(false);
 
+                // Delegate MPD extraction, compressed resource handling, SqPack
+                // decoding, index updates and rollback semantics to TexTools itself.
+                // Do not duplicate these steps in FFXIVLauncherEnhancer.
                 var importResult = await TTMP.ImportModPackAsync(
                     profile.PackagePath,
                     fontResources,
