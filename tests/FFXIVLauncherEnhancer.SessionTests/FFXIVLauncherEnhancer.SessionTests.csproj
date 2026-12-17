@@ -17,6 +17,7 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/FontGeneratorInstallerService.cs" Link="Services/FontGeneratorInstallerService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudFakeLaunchCommand.cs" Link="Services/DalamudFakeLaunchCommand.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudInjectionDiagnostics.cs" Link="Services/DalamudInjectionDiagnostics.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivLauncherGamePathReader.cs" Link="Services/XivLauncherGamePathReader.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/Ttmp2InspectionResult.cs" Link="Models/Ttmp2InspectionResult.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/Ttmp2Inspector.cs" Link="Services/Ttmp2Inspector.cs" />
