@@ -28,6 +28,63 @@
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_512D38}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_A34B5C}"/>
         </Style>
+        <Style x:Key="SqPackDataGridColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+            <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="SqPackDataGridRowStyle" TargetType="{x:Type DataGridRow}">
+            <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Style.Triggers>
+                <Trigger Property="AlternationIndex" Value="1">
+                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_202938}"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_29334A}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SqPackDataGridCellStyle" TargetType="{x:Type DataGridCell}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SqPackDataGridTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="SqPackDataGridCheckBoxStyle" TargetType="{x:Type CheckBox}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+
         <Style TargetType="{x:Type ListBoxItem}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -241,17 +298,29 @@
                     <DataGrid Grid.Row="4" x:Name="PlannedResourcesDataGrid"
                               AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" CanUserDeleteRows="False"
-                              HeadersVisibility="Column"
+                              CanUserReorderColumns="False" CanUserResizeRows="False"
+                              HeadersVisibility="Column" RowHeaderWidth="0"
                               Background="{DynamicResource ThemeBrush_111722}"
                               Foreground="{DynamicResource ThemeBrush_F3F4F6}"
                               BorderBrush="{DynamicResource ThemeBrush_2C3545}"
-                              GridLinesVisibility="Horizontal">
+                              HorizontalGridLinesBrush="{DynamicResource ThemeBrush_2C3545}"
+                              VerticalGridLinesBrush="{DynamicResource ThemeBrush_2C3545}"
+                              GridLinesVisibility="Horizontal"
+                              AlternationCount="2"
+                              ColumnHeaderStyle="{StaticResource SqPackDataGridColumnHeaderStyle}"
+                              RowStyle="{StaticResource SqPackDataGridRowStyle}"
+                              CellStyle="{StaticResource SqPackDataGridCellStyle}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="SqPack path" Binding="{Binding FullPath}" Width="2*"/>
-                            <DataGridTextColumn Header="DAT file" Binding="{Binding DatFile}" Width="*"/>
-                            <DataGridTextColumn Header="Offset" Binding="{Binding ModOffset}" Width="85"/>
-                            <DataGridTextColumn Header="Bytes" Binding="{Binding ModSize}" Width="75"/>
-                            <DataGridCheckBoxColumn Header="Default" Binding="{Binding IsDefault}" Width="65"/>
+                            <DataGridTextColumn Header="SqPack path" Binding="{Binding FullPath}" Width="2*"
+                                                ElementStyle="{StaticResource SqPackDataGridTextStyle}"/>
+                            <DataGridTextColumn Header="DAT file" Binding="{Binding DatFile}" Width="*"
+                                                ElementStyle="{StaticResource SqPackDataGridTextStyle}"/>
+                            <DataGridTextColumn Header="Offset" Binding="{Binding ModOffset}" Width="85"
+                                                ElementStyle="{StaticResource SqPackDataGridTextStyle}"/>
+                            <DataGridTextColumn Header="Bytes" Binding="{Binding ModSize}" Width="75"
+                                                ElementStyle="{StaticResource SqPackDataGridTextStyle}"/>
+                            <DataGridCheckBoxColumn Header="Default" Binding="{Binding IsDefault}" Width="65"
+                                                    ElementStyle="{StaticResource SqPackDataGridCheckBoxStyle}"/>
                         </DataGrid.Columns>
                     </DataGrid>
 
