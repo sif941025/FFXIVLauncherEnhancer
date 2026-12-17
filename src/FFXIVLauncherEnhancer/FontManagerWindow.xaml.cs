@@ -11,10 +11,13 @@ namespace FFXIVLauncherEnhancer;
 public partial class FontManagerWindow : Window
 {
     private const string XivAlexanderReleasesUrl = "https://github.com/Soreepeong/XivAlexander/releases";
+
     private readonly string _language;
     private readonly StandaloneFontModService _fontModService = new();
     private readonly FontGeneratorInstallerService _fontGeneratorInstaller = new();
     private readonly XivAlexanderFontRuntimeInspector _runtimeInspector = new();
+    private readonly XivAlexanderClientConfigStore _configStore = new();
+    private readonly XivAlexanderInjectionDetector _injectionDetector = new();
     private readonly XivAlexanderFontResetService _fontResetService;
     private readonly ObservableCollection<FontProfileRow> _profiles = [];
     private bool _runtimeDetailsExpanded;
@@ -62,47 +65,77 @@ public partial class FontManagerWindow : Window
                 LocalizationService.Translate(profile.IsEnabled ? "Disable" : "Enable", _language)));
         }
 
-        EmptyProfilesTextBlock.Visibility = _profiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyProfilesTextBlock.Visibility = _profiles.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void RefreshRuntimeStatus()
     {
         var diagnostics = _runtimeInspector.Inspect(_fontModService.TexToolsModsDirectory);
-        var lines = new List<string>();
+        var injection = _injectionDetector.Inspect();
         var profileCount = _fontModService.GetProfiles().Count;
+
+        if (!injection.GameRunning)
+        {
+            InjectionStatusTextBlock.Text = LocalizationService.Translate(
+                "FFXIV is not running; injection can only be verified while the game is open.",
+                _language);
+        }
+        else if (injection.InjectionDetected)
+        {
+            InjectionStatusTextBlock.Text = LocalizationService.Format(
+                "XivAlexander is injected into FFXIV (PID {0}, version {1}).",
+                _language,
+                injection.ProcessId ?? 0,
+                injection.Version ?? LocalizationService.Translate("version unknown", _language));
+        }
+        else if (injection.ModuleInspectionSucceeded)
+        {
+            InjectionStatusTextBlock.Text = LocalizationService.Translate(
+                "FFXIV is running, but no XivAlexander module was found in its loaded modules.",
+                _language);
+        }
+        else
+        {
+            InjectionStatusTextBlock.Text = LocalizationService.Format(
+                "FFXIV is running, but module inspection failed: {0}",
+                _language,
+                injection.ErrorMessage ?? "Unknown error");
+        }
 
         if (!diagnostics.ConfigFound)
         {
             RuntimeSummaryTextBlock.Text = LocalizationService.Translate(
-                "Runtime status unavailable. Default XivAlexander config was not found.",
+                "No XivAlexander per-client game configuration was found in the default config folder.",
                 _language);
-            lines.Add(LocalizationService.Translate(
-                "A custom config directory may be in use. This reset button will only change Enhancer-managed profiles unless the default config is present.",
-                _language));
+            RuntimeStatusTextBlock.Text = LocalizationService.Translate(
+                "A custom XivAlexander configuration folder may be in use. The default folder is %APPDATA%\\XivAlexander.",
+                _language);
         }
         else if (!diagnostics.ConfigReadable)
         {
             RuntimeSummaryTextBlock.Text = LocalizationService.Translate(
-                "XivAlexander config could not be read. Check the details before resetting fonts.",
+                "XivAlexander config could not be read. Check the details before enabling a font profile.",
                 _language);
-            lines.Add(LocalizationService.Format(
-                "XivAlexander runtime config could not be read: {0}",
+            RuntimeStatusTextBlock.Text = LocalizationService.Format(
+                "XivAlexander configuration read error: {0}",
                 _language,
-                diagnostics.ErrorMessage ?? "Unknown error"));
+                diagnostics.ErrorMessage ?? "Unknown error");
         }
         else if (diagnostics.ClientConfigurations.Count == 0)
         {
             RuntimeSummaryTextBlock.Text = LocalizationService.Translate(
-                "No FFXIV client settings were found in the XivAlexander config.",
+                "XivAlexander config files exist, but no FFXIV client settings were found.",
                 _language);
-            lines.Add(LocalizationService.Translate(
-                "No FFXIV client settings were found in config.runtime.json.",
-                _language));
+            RuntimeStatusTextBlock.Text = LocalizationService.Translate(
+                "No per-client ffxiv_dx11.exe or ffxiv.exe configuration entries were found.",
+                _language);
         }
         else
         {
             RuntimeSummaryTextBlock.Text = LocalizationService.Format(
-                "Modding {0}/{3}  ·  TTMP paths {1}/{3}  ·  Native fonts {2}/{3}  ·  Enhancer profiles {4}",
+                "Modding {0}/{3}  ·  TTMP path {1}/{3}  ·  Native fonts {2}/{3}  ·  Profiles {4}",
                 _language,
                 diagnostics.ModdingEnabledClientCount,
                 diagnostics.TexToolsSearchPathEnabledClientCount,
@@ -110,40 +143,38 @@ public partial class FontManagerWindow : Window
                 diagnostics.ClientConfigurations.Count,
                 profileCount);
 
-            lines.Add(LocalizationService.Format(
-                "XivAlexander Modding is enabled in {0}/{1} saved client configurations.",
-                _language,
-                diagnostics.ModdingEnabledClientCount,
-                diagnostics.ClientConfigurations.Count));
-            lines.Add(LocalizationService.Format(
-                "This TexToolsMods folder is enabled in {0}/{1} saved client configurations.",
-                _language,
-                diagnostics.TexToolsSearchPathEnabledClientCount,
-                diagnostics.ClientConfigurations.Count));
-            lines.Add(LocalizationService.Format(
-                "XivAlexander native Font Replacement is enabled in {0}/{1} saved client configurations.",
-                _language,
-                diagnostics.FontReplacementEnabledClientCount,
-                diagnostics.ClientConfigurations.Count));
+            var lines = new List<string>();
+            foreach (var client in diagnostics.ClientConfigurations)
+            {
+                lines.Add(LocalizationService.Format(
+                    "{0}: Modding {1}, TTMP search {2}, native Font Replacement {3}",
+                    _language,
+                    Path.GetFileName(client.ConfigFilePath),
+                    LocalizationService.Translate(client.ModdingEnabled ? "Enabled" : "Disabled", _language),
+                    LocalizationService.Translate(client.TexToolsSearchPathEnabled ? "Enabled" : "Disabled", _language),
+                    LocalizationService.Translate(client.FontReplacementEnabled ? "Enabled" : "Disabled", _language)));
+            }
+
+            if (diagnostics.ActiveExternalModPacks.Count > 0)
+            {
+                lines.Add(LocalizationService.Format(
+                    "Found {0} active TTMP pack(s) outside Enhancer. These are left untouched and may still affect fonts.",
+                    _language,
+                    diagnostics.ActiveExternalModPacks.Count));
+            }
+
+            lines.Add(LocalizationService.Translate(
+                "A profile's Enabled state means its disable marker is removed; it does not prove the game has loaded the font pack yet.",
+                _language));
+            lines.Add(LocalizationService.Translate(
+                "Close the game before changing profiles. Relaunch FFXIV after enabling a pack so XivAlexander can scan TexToolsMods.",
+                _language));
+            RuntimeStatusTextBlock.Text = string.Join(Environment.NewLine, lines);
         }
 
-        if (diagnostics.ActiveExternalModPacks.Count > 0)
-        {
-            lines.Add(LocalizationService.Format(
-                "Found {0} active TTMP pack(s) outside Enhancer. These are left untouched by Restore Original Fonts and may still change fonts.",
-                _language,
-                diagnostics.ActiveExternalModPacks.Count));
-        }
-
-        lines.Add(LocalizationService.Translate(
-            "Restore Original Fonts disables Enhancer-managed profiles and XivAlexander native Font Replacement only. Other TTMP packs and game files are not changed.",
-            _language));
-        lines.Add(LocalizationService.Translate(
-            "Disabling Dalamud does not unload XivAlexander. Fully exit FFXIV after changing settings, then relaunch the game.",
-            _language));
-
-        RuntimeStatusTextBlock.Text = string.Join(Environment.NewLine, lines);
-        RuntimeStatusTextBlock.Visibility = _runtimeDetailsExpanded ? Visibility.Visible : Visibility.Collapsed;
+        RuntimeStatusTextBlock.Visibility = _runtimeDetailsExpanded
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         RuntimeDetailsButton.Content = LocalizationService.Translate(
             _runtimeDetailsExpanded ? "Hide details" : "Show details", _language);
     }
@@ -213,39 +244,145 @@ public partial class FontManagerWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = LocalizationService.Translate("Import Font Pack", _language),
-            Filter = "TexTools Mod Packs (*.ttmp2)|*.ttmp2|All files (*.*)|*.*",
+            Filter = "TTMP/TTMP2 packs (*.ttmp;*.ttmp2)|*.ttmp;*.ttmp2|TTMPL manifest (*.mpl)|*.mpl|All supported font packs (*.ttmp;*.ttmp2;*.mpl)|*.ttmp;*.ttmp2;*.mpl",
             CheckFileExists = true,
-            Multiselect = false
+            Multiselect = true
         };
 
-        if (dialog.ShowDialog(this) != true)
-            return;
+        if (dialog.ShowDialog(this) == true)
+            ImportFontFiles(dialog.FileNames);
+    }
 
-        var profileName = string.IsNullOrWhiteSpace(ProfileNameTextBox.Text)
-            ? Path.GetFileNameWithoutExtension(dialog.FileName)
-            : ProfileNameTextBox.Text.Trim();
-
-        try
+    private void FontManager_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths &&
+            paths.Any(path =>
+                StandaloneFontModService.IsSupportedImportFile(path) || Directory.Exists(path)))
         {
-            var profile = _fontModService.ImportModPack(dialog.FileName, profileName);
+            e.Effects = DragDropEffects.Copy;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private void FontManager_PreviewDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+        {
+            var files = new List<string>();
+            foreach (var droppedPath in paths)
+            {
+                if (File.Exists(droppedPath) &&
+                    StandaloneFontModService.IsSupportedImportFile(droppedPath))
+                {
+                    files.Add(droppedPath);
+                }
+                else if (Directory.Exists(droppedPath))
+                {
+                    try
+                    {
+                        files.AddRange(Directory.EnumerateFiles(
+                                droppedPath, "*", SearchOption.AllDirectories)
+                            .Where(StandaloneFontModService.IsSupportedImportFile));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        StatusTextBlock.Text = LocalizationService.Format(
+                            "Unable to read dropped folder: {0}", _language, ex.Message);
+                    }
+                }
+            }
+
+            if (files.Count > 0)
+                ImportFontFiles(files);
+            else
+                StatusTextBlock.Text = LocalizationService.Translate(
+                    "No supported .ttmp, .ttmp2 or .mpl files were found.", _language);
+        }
+
+        e.Handled = true;
+    }
+
+    private void ImportFontFiles(IEnumerable<string> paths)
+    {
+        var files = paths
+            .Where(File.Exists)
+            .Where(StandaloneFontModService.IsSupportedImportFile)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (files.Length == 0)
+        {
+            StatusTextBlock.Text = LocalizationService.Translate(
+                "No supported .ttmp, .ttmp2 or .mpl files were found.", _language);
+            return;
+        }
+
+        var successes = new List<StandaloneFontProfile>();
+        var errors = new List<string>();
+        var customName = ProfileNameTextBox.Text.Trim();
+
+        foreach (var file in files)
+        {
+            var profileName = files.Length == 1 && !string.IsNullOrWhiteSpace(customName)
+                ? customName
+                : Path.GetFileNameWithoutExtension(file);
+
+            try
+            {
+                successes.Add(_fontModService.ImportModPack(file, profileName));
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{Path.GetFileName(file)}: {ex.Message}");
+            }
+        }
+
+        if (successes.Count > 0)
+        {
             ProfileNameTextBox.Clear();
             RefreshProfiles();
             RefreshRuntimeStatus();
 
-            StatusTextBlock.Text = LocalizationService.Format(
-                "Imported font profile '{0}'. It is disabled by default; enable it when ready.",
-                _language,
-                profile.Name);
+            var mostRecent = _profiles.LastOrDefault();
+            if (mostRecent is not null)
+            {
+                FontProfilesListBox.SelectedItem = mostRecent;
+                FontProfilesListBox.ScrollIntoView(mostRecent);
+            }
         }
-        catch (Exception ex)
+
+        if (errors.Count == 0)
         {
             StatusTextBlock.Text = LocalizationService.Format(
-                "Unable to import font pack: {0}", _language, ex.Message);
-            MessageBox.Show(this,
-                LocalizationService.Format("Unable to import this font pack.\n\n{0}", _language, ex.Message),
-                LocalizationService.Translate("Import Font Pack", _language),
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Imported {0} font profile(s). They are disabled by default; enable them and restart FFXIV to apply.",
+                _language,
+                successes.Count);
+            return;
         }
+
+        var errorText = string.Join(Environment.NewLine, errors);
+        StatusTextBlock.Text = LocalizationService.Format(
+            "Import finished: {0} succeeded, {1} failed.",
+            _language,
+            successes.Count,
+            errors.Count);
+        MessageBox.Show(this,
+            LocalizationService.Format(
+                "Import finished: {0} succeeded, {1} failed.\n\n{2}",
+                _language,
+                successes.Count,
+                errors.Count,
+                errorText),
+            LocalizationService.Translate("Import Font Pack", _language),
+            MessageBoxButton.OK,
+            errors.Count == files.Length ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
     private void ToggleProfileButton_Click(object sender, RoutedEventArgs e)
@@ -261,19 +398,74 @@ public partial class FontManagerWindow : Window
 
         try
         {
-            var updated = _fontModService.SetEnabled(row.Id, !row.IsEnabled);
+            var enabling = !row.IsEnabled;
+            var configBackups = Array.Empty<string>();
+
+            if (enabling)
+            {
+                var diagnostics = _runtimeInspector.Inspect(_fontModService.TexToolsModsDirectory);
+                if (!diagnostics.ConfigFound || diagnostics.ClientConfigurations.Count == 0)
+                {
+                    throw new InvalidOperationException(LocalizationService.Translate(
+                        "No XivAlexander per-client game configuration was found. Launch FFXIV once with XivAlexander, close the game, then try again.",
+                        _language));
+                }
+
+                if (!diagnostics.ConfigReadable)
+                {
+                    throw new InvalidOperationException(LocalizationService.Translate(
+                        "XivAlexander config could not be read. Check the details before enabling a font profile.",
+                        _language));
+                }
+
+                if (diagnostics.ModdingEnabledClientCount < diagnostics.ClientConfigurations.Count ||
+                    diagnostics.TexToolsSearchPathEnabledClientCount < diagnostics.ClientConfigurations.Count)
+                {
+                    var answer = MessageBox.Show(this,
+                        LocalizationService.Translate(
+                            "XivAlexander Modding is disabled in one or more saved game profiles. Enable it for those profiles now? Enhancer will back up each changed game configuration first. This does not inject XivAlexander; it prepares the next game launch.",
+                            _language),
+                        LocalizationService.Translate("Enable XivAlexander Modding", _language),
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question);
+                    if (answer != MessageBoxResult.Yes)
+                        return;
+
+                    var change = _configStore.EnsureModdingEnabled();
+                    if (!change.ConfigFound)
+                        throw new InvalidOperationException(LocalizationService.Translate(
+                            "No XivAlexander game configuration could be updated.", _language));
+
+                    configBackups = change.BackupPaths.ToArray();
+                    var updatedDiagnostics = _runtimeInspector.Inspect(_fontModService.TexToolsModsDirectory);
+                    if (!updatedDiagnostics.ConfigReadable ||
+                        updatedDiagnostics.ModdingEnabledClientCount < updatedDiagnostics.ClientConfigurations.Count ||
+                        updatedDiagnostics.TexToolsSearchPathEnabledClientCount < updatedDiagnostics.ClientConfigurations.Count)
+                    {
+                        throw new InvalidOperationException(LocalizationService.Translate(
+                            "XivAlexander Modding or the TexToolsMods search path could not be verified after updating the configuration.",
+                            _language));
+                    }
+                }
+            }
+
+            var updated = _fontModService.SetEnabled(row.Id, enabling);
             RefreshProfiles();
             RefreshRuntimeStatus();
 
             StatusTextBlock.Text = LocalizationService.Format(
-                "Font profile '{0}' is now {1}. Restart the game to apply the change.",
+                "Font profile '{0}' is now {1}. Close and relaunch FFXIV to apply the change.",
                 _language,
                 updated.Name,
                 LocalizationService.Translate(updated.IsEnabled ? "Enabled" : "Disabled", _language));
 
-            if (IsGameRunning())
-                StatusTextBlock.Text += " " + LocalizationService.Translate(
-                    "A game process is running; the change will apply after you restart it.", _language);
+            if (configBackups.Length > 0)
+            {
+                StatusTextBlock.Text += Environment.NewLine + LocalizationService.Format(
+                    "XivAlexander settings were updated. Backup created: {0}",
+                    _language,
+                    configBackups[0]);
+            }
         }
         catch (Exception ex)
         {
@@ -339,7 +531,7 @@ public partial class FontManagerWindow : Window
         }
 
         var confirmation = LocalizationService.Translate(
-            "This will disable every font profile imported by Enhancer and turn off XivAlexander native Font Replacement. A backup of config.runtime.json will be created before it is changed. Third-party TTMP packs and original game files will not be modified; other active font mods may still affect the result. Continue?",
+            "This will disable every font profile imported by Enhancer and turn off XivAlexander native Font Replacement. A backup of XivAlexander per-client game config files will be created before they are changed. Third-party TTMP packs and original game files will not be modified; other active font mods may still affect the result. Continue?",
             _language);
         var answer = MessageBox.Show(this, confirmation,
             LocalizationService.Translate("Restore Original Fonts", _language),
@@ -361,10 +553,10 @@ public partial class FontManagerWindow : Window
                 result.DisabledEnhancerProfileCount,
                 result.DisabledNativeFontReplacementCount);
 
-            if (!string.IsNullOrWhiteSpace(result.BackupPath))
+            if (result.BackupPaths.Count > 0)
             {
                 message += Environment.NewLine + LocalizationService.Format(
-                    "XivAlexander config backup: {0}", _language, result.BackupPath);
+                    "XivAlexander game config backup: {0}", _language, result.BackupPaths[0]);
             }
 
             if (!result.RuntimeConfigFound)
@@ -477,7 +669,8 @@ public partial class FontManagerWindow : Window
         }
         catch
         {
-            return false;
+            // When process state cannot be verified, do not modify live mod folders.
+            return true;
         }
     }
 

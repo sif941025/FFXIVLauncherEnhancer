@@ -611,8 +611,11 @@ static int RunStandaloneFontProfileTests()
     var failures = 0;
     var root = Path.Combine(Path.GetTempPath(), "FFXIVLauncherEnhancer-FontTests", Guid.NewGuid().ToString("N"));
     var archivePath = Path.Combine(root, "sample-font.ttmp2");
+    var legacyArchivePath = Path.Combine(root, "sample-font.ttmp");
     var invalidArchivePath = Path.Combine(root, "invalid-font.ttmp2");
+    var invalidManifestPath = Path.Combine(root, "invalid-manifest.ttmp2");
     var traversalArchivePath = Path.Combine(root, "traversal-font.ttmp2");
+    var standaloneManifestDirectory = Path.Combine(root, "StandaloneMpl");
     var modDirectory = Path.Combine(root, "XivAlexander", "TexToolsMods");
 
     try
@@ -634,6 +637,38 @@ static int RunStandaloneFontProfileTests()
         Check("profile is installed under the configured XivAlexander TexToolsMods directory",
             Path.GetDirectoryName(imported.DirectoryPath) == Path.GetFullPath(modDirectory));
 
+        File.Copy(archivePath, legacyArchivePath);
+        var legacyImport = service.ImportModPack(legacyArchivePath, "Legacy TTMP");
+        Check("legacy .ttmp archive imports as a disabled profile",
+            !legacyImport.IsEnabled && File.Exists(Path.Combine(legacyImport.DirectoryPath, "TTMPL.mpl")));
+
+        Directory.CreateDirectory(standaloneManifestDirectory);
+        var standaloneManifestPath = Path.Combine(standaloneManifestDirectory, "TTMPL.mpl");
+        File.WriteAllText(standaloneManifestPath,
+            """{"Name":"Standalone MPL Font","SimpleModsList":[],"ModPackPages":[]}""");
+        File.WriteAllText(Path.Combine(standaloneManifestDirectory, "TTMPD.mpd"), "standalone data");
+        var standaloneImport = service.ImportModPack(standaloneManifestPath, "Standalone MPL");
+        Check("standalone .mpl imports with its companion TTMPD.mpd",
+            !standaloneImport.IsEnabled &&
+            File.ReadAllText(Path.Combine(standaloneImport.DirectoryPath, "TTMPD.mpd")) == "standalone data");
+
+        var missingCompanionDirectory = Path.Combine(root, "MissingMpd");
+        Directory.CreateDirectory(missingCompanionDirectory);
+        var missingCompanionPath = Path.Combine(missingCompanionDirectory, "TTMPL.mpl");
+        File.WriteAllText(missingCompanionPath,
+            """{"Name":"Missing data","SimpleModsList":[],"ModPackPages":[]}""");
+        var missingCompanionRejected = false;
+        try
+        {
+            _ = service.ImportModPack(missingCompanionPath, "Missing companion");
+        }
+        catch (InvalidDataException)
+        {
+            missingCompanionRejected = true;
+        }
+        Check("standalone .mpl without its companion .mpd is rejected",
+            missingCompanionRejected);
+
         var enabled = service.SetEnabled(imported.Id, true);
         Check("enabling a profile removes its disable marker",
             enabled.IsEnabled && !File.Exists(Path.Combine(imported.DirectoryPath, "disable")));
@@ -644,7 +679,7 @@ static int RunStandaloneFontProfileTests()
 
         service.DeleteProfile(imported.Id);
         Check("deleting a profile removes only the selected Enhancer-owned folder",
-            !Directory.Exists(imported.DirectoryPath) && service.GetProfiles().Count == 0);
+            !Directory.Exists(imported.DirectoryPath) && service.GetProfiles().Count == 2);
 
         CreateArchive(invalidArchivePath, includeModPack: false);
         var invalidRejected = false;
@@ -657,6 +692,24 @@ static int RunStandaloneFontProfileTests()
             invalidRejected = true;
         }
         Check("archives without both TTMP metadata and data files are rejected", invalidRejected);
+
+        using (var invalidManifestArchive = System.IO.Compression.ZipFile.Open(
+                   invalidManifestPath, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            WriteEntry(invalidManifestArchive, "ExportedFont/TTMPL.mpl", "not valid JSON");
+            WriteEntry(invalidManifestArchive, "ExportedFont/TTMPD.mpd", "dummy data");
+        }
+        var invalidManifestRejected = false;
+        try
+        {
+            _ = service.ImportModPack(invalidManifestPath, "Bad manifest");
+        }
+        catch (InvalidDataException)
+        {
+            invalidManifestRejected = true;
+        }
+        Check("archives with an invalid TTMPL manifest are rejected with a useful validation error",
+            invalidManifestRejected);
 
         CreateTraversalArchive(traversalArchivePath);
         var traversalRejected = false;
@@ -750,6 +803,76 @@ static int RunStandaloneFontProfileTests()
             diagnostics.ActiveExternalModPacks.Count == 1 &&
             diagnostics.ActiveExternalModPacks[0] == "Legacy_Font_Pack");
 
+        var legacyConfigDirectory = Path.Combine(root, "LegacyXivAlexander");
+        Directory.CreateDirectory(legacyConfigDirectory);
+        var legacyConfigPath = Path.Combine(legacyConfigDirectory, "game.JP.2026.11.25.0000.0000.json");
+        File.WriteAllText(legacyConfigPath, """
+        {
+          "C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe": {
+            "UseModding": true,
+            "AdditionalTexToolsModPackSearchDirectories": [],
+            "FontReplacement": { "Enabled": false }
+          }
+        }
+        """);
+        var legacyDiagnostics = new XivAlexanderFontRuntimeInspector(legacyConfigDirectory)
+            .Inspect(modDirectory);
+        Check("runtime inspector discovers XivAlexander 1.14.9.3 game.*.json files",
+            legacyDiagnostics.ConfigFound && legacyDiagnostics.ConfigReadable &&
+            legacyDiagnostics.ClientConfigurations.Count == 1);
+        Check("runtime inspector reads the legacy UseModding setting",
+            legacyDiagnostics.ModdingEnabledClientCount == 1);
+        Check("an empty legacy AdditionalTexToolsModPackSearchDirectories array still uses the upstream default config folder",
+            legacyDiagnostics.TexToolsSearchPathEnabledClientCount == 1);
+
+        var legacyDisabledDirectory = Path.Combine(root, "LegacyDisabled");
+        Directory.CreateDirectory(legacyDisabledDirectory);
+        var legacyDisabledPath = Path.Combine(legacyDisabledDirectory, "game.JP.test.json");
+        File.WriteAllText(legacyDisabledPath, """
+        {
+          "C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe": {
+            "UseModding": false,
+            "AdditionalTexToolsModPackSearchDirectories": []
+          }
+        }
+        """);
+        var legacyEnableStore = new XivAlexanderClientConfigStore(legacyDisabledDirectory);
+        var legacyEnableResult = legacyEnableStore.EnsureModdingEnabled();
+        var enabledLegacyRoot = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(legacyDisabledPath))!;
+        Check("EnsureModdingEnabled turns on legacy UseModding",
+            enabledLegacyRoot["C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe"]?["UseModding"]?.GetValue<bool>() == true);
+        Check("legacy Modding repair creates a backup before changing the client config",
+            legacyEnableResult.BackupPaths.Count == 1 &&
+            File.Exists(legacyEnableResult.BackupPaths[0]) &&
+            System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(legacyEnableResult.BackupPaths[0]))?["C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe"]?["UseModding"]?.GetValue<bool>() == false);
+        Check("legacy Modding repair preserves the upstream default TTMP search directory behavior",
+            new XivAlexanderFontRuntimeInspector(legacyDisabledDirectory)
+                .Inspect(modDirectory).TexToolsSearchPathEnabledClientCount == 1);
+
+        var modernCustomDirectory = Path.Combine(root, "ModernCustom");
+        Directory.CreateDirectory(modernCustomDirectory);
+        var modernCustomPath = Path.Combine(modernCustomDirectory, "config.runtime.json");
+        File.WriteAllText(modernCustomPath, """
+        {
+          "C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe": {
+            "Modding": {
+              "Enabled": false,
+              "Ttmp": { "SearchDirectories": [] }
+            }
+          }
+        }
+        """);
+        var modernEnableStore = new XivAlexanderClientConfigStore(modernCustomDirectory);
+        var modernEnableResult = modernEnableStore.EnsureModdingEnabled();
+        var enabledModernRoot = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(modernCustomPath))!;
+        var enabledModernClient = enabledModernRoot["C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe"]!;
+        Check("modern Modding repair enables Modding.Enabled and inserts TexToolsMods into a customized empty search list",
+            enabledModernClient["Modding"]?["Enabled"]?.GetValue<bool>() == true &&
+            enabledModernClient["Modding"]?["Ttmp"]?["SearchDirectories"]?[0]?["path"]?.GetValue<string>() == "<config>\\TexToolsMods");
+        Check("modern Modding repair backs up the original per-client config",
+            modernEnableResult.BackupPaths.Count == 1 &&
+            File.Exists(modernEnableResult.BackupPaths[0]));
+
         var resetProfile = service.ImportModPack(archivePath, "還原測試字體");
         service.SetEnabled(resetProfile.Id, enabled: true);
         var runtimeConfigPath = Path.Combine(runtimeConfigDirectory, "config.runtime.json");
@@ -813,7 +936,7 @@ static int RunStandaloneFontProfileTests()
     }
 
     Console.WriteLine();
-    Console.WriteLine($"{25 - failures}/25 standalone font manager and reset tests passed.");
+    Console.WriteLine($"{37 - failures}/37 standalone font manager, import, and config tests passed.");
     return failures;
 
     void Check(string name, bool passed)
@@ -828,7 +951,7 @@ static int RunStandaloneFontProfileTests()
         using var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
         if (includeModPack)
         {
-            WriteEntry(archive, "ExportedFont/TTMPL.mpl", "TTMPL placeholder");
+            WriteEntry(archive, "ExportedFont/TTMPL.mpl", """{"Name":"Test Font","SimpleModsList":[],"ModPackPages":[]}""");
             WriteEntry(archive, "ExportedFont/TTMPD.mpd", "TTMPD placeholder");
             WriteEntry(archive, "ExportedFont/choices.json", "[]");
         }
@@ -842,7 +965,7 @@ static int RunStandaloneFontProfileTests()
     {
         using var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
         WriteEntry(archive, "../escape.txt", "outside");
-        WriteEntry(archive, "ExportedFont/TTMPL.mpl", "TTMPL placeholder");
+        WriteEntry(archive, "ExportedFont/TTMPL.mpl", """{"Name":"Test Font","SimpleModsList":[],"ModPackPages":[]}""");
         WriteEntry(archive, "ExportedFont/TTMPD.mpd", "TTMPD placeholder");
     }
 
