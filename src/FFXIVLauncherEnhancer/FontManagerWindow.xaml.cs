@@ -415,6 +415,84 @@ public partial class FontManagerWindow : Window
         }
     }
 
+    private async void RestoreDefaultFontsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(GameFolderTextBox.Text))
+        {
+            StatusTextBlock.Text = LocalizationService.Translate(
+                "Select the FFXIV game folder containing ffxiv_dx11.exe.", _language);
+            return;
+        }
+
+        var managedCount = _texToolsService.GetManagedFontInstallCount(GameFolderTextBox.Text);
+        if (managedCount == 0)
+        {
+            StatusTextBlock.Text = LocalizationService.Translate(
+                "No Enhancer-managed font mods are installed in this FFXIV installation.", _language);
+            UpdateActionButtons();
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            this,
+            LocalizationService.Format(
+                "Remove all {0} Enhancer-managed font mod pack(s) from this FFXIV installation? TexTools will restore each resource to the offset recorded before Enhancer installed it. Other TexTools/Penumbra mods will not be removed, and imported TTMP2 packages will be kept. If a base font was already modified before installation, this cannot recreate the official original file; XIVLauncher Repair game files may still be required.",
+                _language,
+                managedCount),
+            LocalizationService.Translate("Restore Default Fonts", _language),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        SetBusy(true);
+        try
+        {
+            var progress = new Progress<TexToolsFontEngineProgress>(value =>
+            {
+                StatusTextBlock.Text = LocalizationService.Format(
+                    "{0:P0} · {1}", _language, value.Percent, value.Message);
+            });
+
+            var result = await _texToolsService.RestoreDefaultFontsAsync(
+                GameFolderTextBox.Text,
+                progress);
+
+            RefreshSelectedProfileState();
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Restored {0} Enhancer-managed font mod(s) to their previously recorded resource offsets. Cleaned {1} stale install record(s). Restart FFXIV to load the restored font state.",
+                _language,
+                result.RemovedModPacks,
+                result.StaleInstallRecordsCleaned);
+
+            MessageBox.Show(
+                this,
+                StatusTextBlock.Text + Environment.NewLine + Environment.NewLine +
+                LocalizationService.Translate(
+                    "Imported TTMP2 packages were kept. This restores TexTools' recorded pre-install offsets, not a byte-for-byte copy of official game files.",
+                    _language),
+                LocalizationService.Translate("Restore Default Fonts Complete", _language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Unable to restore default fonts: {0}", _language, ex.Message);
+            MessageBox.Show(this, ex.Message,
+                LocalizationService.Translate("Restore Default Fonts Failed", _language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+            RefreshSelectedProfileState();
+            UpdateActionButtons();
+        }
+    }
+
     private void GameFolderTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         RefreshSelectedProfileState();
@@ -472,6 +550,8 @@ public partial class FontManagerWindow : Window
         RestoreOriginalFontsButton.IsEnabled = !_isBusy && hasProfile && hasGamePath &&
                                                _installState.IsInstalled && _installState.IsEnabled;
         RestoreOriginalFontsButton.Content = LocalizationService.Translate("Disable Font Mod", _language);
+        RestoreDefaultFontsButton.IsEnabled = !_isBusy && hasGamePath &&
+            _texToolsService.GetManagedFontInstallCount(GameFolderTextBox.Text) > 0;
         DeleteProfileButton.Content = _installState.IsInstalled
             ? LocalizationService.Translate("Uninstall & Delete", _language)
             : LocalizationService.Translate("Delete Package", _language);
