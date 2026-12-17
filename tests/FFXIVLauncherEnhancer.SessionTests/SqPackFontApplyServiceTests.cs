@@ -140,11 +140,79 @@ public static class SqPackFontApplyServiceTests
             catch (InvalidDataException) { badHashRejected = true; }
             Check("INDEX1 file-segment corruption is rejected before editing", badHashRejected);
 
+            var service = new SqPackFontApplyService(() => false);
+
+            // The live FFXIV common/font index can contain optional FDT
+            // resources whose SqPack Type 2 header has zero decompressed bytes
+            // and zero blocks. TexTools reads these as empty resources; the
+            // writer must allow replacing them instead of treating them as
+            // corrupt DAT pointers.
+            const string emptyFontPath = "common/font/chnaxis_120.fdt";
+            var emptyType2Fixture = CreateFixture(
+                Path.Combine(root, "empty-type2-font"),
+                includeIndex2FdtSynonym: false,
+                markDat0Modded: true);
+            var emptyIndex1 = SqPackIndexEditor.Load(emptyType2Fixture.Index1, isIndex2: false)
+                .WithAddedDataOffset(emptyFontPath, 256u, dataFileId: 0);
+            var emptyIndex2 = SqPackIndexEditor.Load(emptyType2Fixture.Index2, isIndex2: true)
+                .WithAddedDataOffset(emptyFontPath, 256u, dataFileId: 0);
+            File.WriteAllBytes(emptyType2Fixture.Index1, emptyIndex1.ToArray());
+            File.WriteAllBytes(emptyType2Fixture.Index2, emptyIndex2.ToArray());
+
+            var emptyDatBytes = File.ReadAllBytes(emptyType2Fixture.Data);
+            Array.Clear(emptyDatBytes, 2048, 128);
+            WriteUInt32(emptyDatBytes, 2048, 128u);
+            WriteUInt32(emptyDatBytes, 2048 + 4, 2u);
+            WriteUInt32(emptyDatBytes, 2048 + 8, 0u);
+            WriteUInt32(emptyDatBytes, 2048 + 12, 0x4E4u);
+            WriteUInt32(emptyDatBytes, 2048 + 16, 0u);
+            WriteUInt32(emptyDatBytes, 2048 + 20, 0u);
+            WriteDigest(emptyDatBytes, 1024 + 0x20, SHA1.HashData(emptyDatBytes.AsSpan(2048)));
+            WriteHeaderDigest(emptyDatBytes, 1024);
+            File.WriteAllBytes(emptyType2Fixture.Data, emptyDatBytes);
+
+            var emptyType2Original = CaptureTargets(emptyType2Fixture);
+            var emptyBasePlan = CreatePlan();
+            var emptyPlan = emptyBasePlan with
+            {
+                Resources =
+                [
+                    new SqPackFontApplyPlanEntry(
+                        "Chinese Axis Font",
+                        emptyFontPath,
+                        "000000",
+                        0,
+                        256,
+                        true,
+                        null,
+                        null,
+                        null)
+                ]
+            };
+            var emptyPayloads = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                [emptyFontPath] = BuildFdtBlock()
+            };
+            var emptyApplied = service.Apply(
+                emptyType2Fixture.GameDirectory,
+                emptyPlan,
+                emptyPayloads);
+            var emptyAppliedIndex1 = SqPackIndexEditor.Load(emptyType2Fixture.Index1, isIndex2: false);
+            var emptyAppliedIndex2 = SqPackIndexEditor.Load(emptyType2Fixture.Index2, isIndex2: true);
+            Check("a valid empty Type 2 font resource (zero size and zero blocks) can be replaced",
+                emptyApplied.Status == "Committed" &&
+                emptyApplied.ResourceCount == 1 &&
+                emptyAppliedIndex1.GetDataOffset(emptyFontPath) == emptyAppliedIndex2.GetDataOffset(emptyFontPath) &&
+                emptyAppliedIndex1.GetDataOffset(emptyFontPath) > 256u);
+            var emptyType2Restored = service.RestoreLatest(emptyType2Fixture.GameDirectory);
+            Check("Restore Original returns the empty Type 2 resource and its indexes byte-identically",
+                emptyType2Restored.Status == "Restored" &&
+                FilesEqual(emptyType2Fixture, emptyType2Original));
+
             var successfulFixture = CreateFixture(Path.Combine(root, "success"), includeIndex2FdtSynonym: true, markDat0Modded: true);
             var originalFiles = CaptureTargets(successfulFixture);
             var plan = CreatePlan();
             var payloads = CreatePayloads();
-            var service = new SqPackFontApplyService(() => false);
 
             var applied = service.Apply(
                 successfulFixture.GameDirectory,

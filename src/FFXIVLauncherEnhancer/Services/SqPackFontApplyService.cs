@@ -1257,11 +1257,32 @@ public sealed class SqPackFontApplyService
         var uncompressedSize = BinaryPrimitives.ReadUInt32LittleEndian(resourceHeader.Slice(8, 4));
         var blockCount = BinaryPrimitives.ReadUInt32LittleEndian(resourceHeader.Slice(20, 4));
 
+        var blockTableBytes = resourceType switch
+        {
+            2u => 24L + (long)blockCount * 8L,
+            4u => 24L + (long)blockCount * 20L,
+            _ => long.MaxValue
+        };
+
+        // SqPack Type 2 permits an empty resource stub: zero decompressed
+        // bytes and zero data blocks. TexTools' ReadSqPackType2 reads this
+        // as an empty byte array. It is common for optional font resources
+        // that are indexed by the client but not populated in the base game.
+        var validEmptyType2 = resourceType == 2u &&
+                              uncompressedSize == 0 &&
+                              blockCount == 0;
+
+        var invalidBlockTable =
+            blockTableBytes > headerSize ||
+            (resourceType == 2u && blockCount > 8192) ||
+            (!validEmptyType2 && blockCount == 0);
+
         if (headerSize is < 24 or > 64 * 1024 ||
+            headerSize % 8 != 0 ||
             resourceType is not (2u or 4u) ||
-            uncompressedSize == 0 ||
+            (uncompressedSize == 0 && !validEmptyType2) ||
             byteOffset > length - headerSize ||
-            (resourceType == 2 && blockCount is 0 or > 8192))
+            invalidBlockTable)
         {
             throw new InvalidDataException(
                 $"The resource header for '{resourcePath}' is invalid at DAT{dataFileId}+0x{byteOffset:X}.");
