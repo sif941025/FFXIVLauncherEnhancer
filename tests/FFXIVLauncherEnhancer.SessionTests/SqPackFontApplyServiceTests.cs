@@ -41,7 +41,7 @@ public static class SqPackFontApplyServiceTests
             File.WriteAllBytes(synonymIndexPath, BuildIndex2WithSynonym());
             var synonymEditor = SqPackIndexEditor.Load(synonymIndexPath, isIndex2: true);
             Check("INDEX2 resolves the exact resource path through the synonym table",
-                synonymEditor.GetDataOffset("common/font/axis_12.fdt") == 512u);
+                synonymEditor.GetDataOffset("common/font/axis_12.fdt") == 384u);
             synonymEditor.SetDataOffset("common/font/axis_12.fdt", 768u, updatePrimaryEntry: false);
             var synonymUpdated = synonymEditor.ToArray();
             var synonymUpdatedPath = Path.Combine(indexFixture.Root, "synonym-updated.index2");
@@ -86,7 +86,7 @@ public static class SqPackFontApplyServiceTests
             var texOffset = liveIndex1.GetDataOffset("common/font/font1.tex");
             Check("INDEX1 primary and INDEX2 synonym point the FDT resource to the same new DAT0 offset",
                 fdtOffset == liveIndex2.GetDataOffset("common/font/axis_12.fdt") &&
-                fdtOffset > 512);
+                fdtOffset > 384);
             Check("INDEX1 and INDEX2 primary entries point the non-synonym TEX resource to the same new DAT0 offset",
                 texOffset == liveIndex2.GetDataOffset("common/font/font1.tex") &&
                 texOffset > fdtOffset);
@@ -257,7 +257,7 @@ public static class SqPackFontApplyServiceTests
         var index1 = Path.Combine(sqPack, "000000.win32.index");
         var index2 = Path.Combine(sqPack, "000000.win32.index2");
         File.WriteAllBytes(data, BuildDat0());
-        File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 512u : 256u));
+        File.WriteAllBytes(index1, BuildIndex1(fdtOffset: includeIndex2FdtSynonym ? 384u : 256u));
         File.WriteAllBytes(index2, includeIndex2FdtSynonym ? BuildIndex2WithSynonym() : BuildIndex2());
 
         return new TestFixture(root, game, data, index1, index2);
@@ -362,7 +362,7 @@ public static class SqPackFontApplyServiceTests
         var texHash = SqPackIndexEditor.ComputePathHash("common/font/font1.tex");
 
         // The primary FDT hash entry belongs to a colliding path at offset 256.
-        // The exact FDT path is represented by its INDEX2 synonym at offset 512.
+        // The exact FDT path is represented by its INDEX2 synonym at offset 384.
         WriteUInt32(bytes, fileSegmentOffset, fdtHash);
         WriteUInt32(bytes, fileSegmentOffset + 4, 256);
         WriteUInt32(bytes, fileSegmentOffset + 8, texHash);
@@ -370,7 +370,7 @@ public static class SqPackFontApplyServiceTests
 
         WriteUInt32(bytes, synonymSegmentOffset, fdtHash);
         WriteUInt32(bytes, synonymSegmentOffset + 4, 0);
-        WriteUInt32(bytes, synonymSegmentOffset + 8, 512);
+        WriteUInt32(bytes, synonymSegmentOffset + 8, 384);
         WriteUInt32(bytes, synonymSegmentOffset + 12, 0);
         Encoding.UTF8.GetBytes("common/font/axis_12.fdt")
             .CopyTo(bytes, synonymSegmentOffset + 16);
