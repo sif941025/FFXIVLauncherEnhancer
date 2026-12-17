@@ -1,0 +1,61 @@
+# Standalone Font Manager — Design and Implementation Notes
+
+## Goal
+
+Provide a font workflow that remains usable when Dalamud is unavailable. Users should be able to prepare and manage FFXIV font packs without installing Penumbra or importing a Dalamud plugin.
+
+This feature is deliberately separate from the existing account, OTP, launch-mode, and Dalamud-profile flows.
+
+## Recommended architecture
+
+1. **Font authoring:** use the standalone `Soreepeong/FFXIV-FontChanger` Windows font generator. Its documented export format is a TexTools `.ttmp2` mod pack. It can create font replacements and add glyph coverage for scripts not present in a regional client.
+2. **Pack management:** Enhancer imports a generated `.ttmp2` archive into an Enhancer-owned directory under XivAlexander's user-level `TexToolsMods` folder. It can enable, disable, list, and remove only the profiles it owns.
+3. **Runtime overlay:** XivAlexander remains an optional external runtime dependency. Its TTMP overlay presents replacement resources to the game process without editing the original game data files. The manager must not silently install its native DLL or turn on global auto-loading.
+4. **Dalamud:** no Dalamud API or plugin is used by this feature. The `FontChanger.DalamudPlugin` project is explicitly not the runtime path for this requirement.
+
+## Compatibility facts verified during implementation
+
+- The XivAlexander stable release visible in its official Releases page is `v1.14.9.3`; the newer `v1.14.10.0-TESTING` release is explicitly a testing prerelease and includes untested / higher-breakage-risk options. Do not silently install the testing build.
+- XivAlexander's v1.14.9.0 release notes say several more invasive modding features were removed while TTMP / file replacement support remained.
+- XivAlexander's Modding documentation describes extracting TTMP archives into `TexToolsMods` subfolders containing `TTMPL.mpl` and `TTMPD.mpd`, with a `disable` marker to disable a pack. It also describes path-order loading.
+- The official font generator's latest published release located for this work is `0.0.0.13`, asset `XivRes.FontGenerator64.zip`. The official release metadata publishes SHA-256 `a0c1cd0427c32e8f6bd7848182b7a7111ed8ec184ef76e386ca340509568169b`.
+- Both upstream projects publish Apache-2.0 licenses. Any future redistribution must preserve the required license and notice files.
+
+## Current implementation in this branch
+
+- Added `StandaloneFontModService`.
+- Supports importing `.ttmp2` files exported by the official font generator into Enhancer-owned XivAlexander mod folders.
+- Newly imported profiles are disabled by default.
+- Supports listing, enabling, disabling, and deleting profiles.
+- Uses a staging directory and validates archive paths, symbolic links, entry count, expanded size, and the required TTMP manifest/data pair.
+- Copies only `TTMPL.mpl`, `TTMPD.mpd`, and optional `choices.json` into the managed folder.
+- Does not edit FFXIV game data, inject a DLL, launch XivAlexander, or manipulate game processes.
+
+## Important limitations for the first milestone
+
+- The first milestone uses the XivAlexander user-level mod directory and therefore treats font packs as a **shared profile set**, not per-XIVLauncher-account settings. Multiple game clients using the same XivAlexander data directory can see the same enabled packs.
+- Importing a pack does not hot-reload the game. Enabling, disabling, or deleting profiles is blocked while a detected FFXIV game process is running; close all game clients first, then restart after changing a profile.
+- The user must have XivAlexander installed and its Modding feature enabled for the overlay to be active. Enhancer will not enable global automatic loading or modify the game folder as a side effect.
+- Fonts must contain the glyphs required by the target language. Selecting a font without Chinese glyph coverage cannot make missing Chinese characters appear.
+- Some in-game text uses fonts outside the standard AXIS / Jupiter / Meidinger / TrumpGothic families. The font generator documents these unaffected areas.
+
+## UI delivered in this branch
+
+- Added a **Fonts** button on the main window and a separate Font Manager window; it does not reuse the Dalamud profile selector.
+- Shows the XivAlexander user-level `TexToolsMods` directory and can open it in Explorer.
+- Imports the official FontChanger-generated `.ttmp2` package, assigns an optional display name, and adds it as a disabled profile.
+- Lists Enhancer-owned profiles and supports enable, disable, and delete.
+- Downloads the official standalone FontChanger v0.0.0.13 generator on demand, verifies the exact upstream SHA-256, extracts it into the Enhancer tools folder, and opens it.
+- Does not yet detect every possible XivAlexander portable/custom installation or allow changing the TexToolsMods directory. Users must confirm their XivAlexander installation and Modding setting themselves.
+- Does not automatically close, restart, or hot-reload a game. Importing a new pack leaves it disabled; enabling, disabling, or deleting profiles is blocked while any detected FFXIV game process is running.
+
+## Chinese glyph coverage
+
+- For the International client, the FontChanger README documents `ChnAXIS` for generating Chinese glyph coverage; `KrnAXIS` is for Korean.
+- The FontChanger resource menu also includes `TCAXIS`, described in its release history as the Traditional Chinese font for the Userjoy Games client. This is a separate regional-client preset, not the general choice for an International client.
+- The selected Windows font still needs to contain the Chinese glyphs required by the user. A replacement preset cannot create missing glyphs from a font that does not include them.
+- Some interface or decorative text is outside the font families documented by FontChanger and will not be changed by this workflow.
+
+## Release target
+
+Treat this as a new feature milestone, tentatively `v1.2.0`. Do not change the Stable version metadata or publish a release until CI, compatibility checks, Beta testing, and Windows manual validation are complete.
