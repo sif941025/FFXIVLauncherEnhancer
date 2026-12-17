@@ -69,6 +69,30 @@ public sealed class TexToolsFontModService
             state.ModPackName);
     }
 
+    /// <summary>
+    /// Counts only install records created by this Enhancer instance for the
+    /// selected FFXIV installation. This deliberately ignores every other
+    /// TexTools mod pack.
+    /// </summary>
+    public int GetManagedFontInstallCount(string gameFolderPath)
+    {
+        if (string.IsNullOrWhiteSpace(gameFolderPath))
+            return 0;
+
+        string sqPackDirectory;
+        try
+        {
+            sqPackDirectory = ResolveSqPackDirectory(gameFolderPath);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return 0;
+        }
+
+        return FindManagedFontInstallations(sqPackDirectory).Count;
+    }
+
     public async Task<TexToolsFontInstallResult> InstallOrEnableAsync(
         string gameFolderPath,
         SqPackFontProfile profile,
@@ -313,6 +337,87 @@ public sealed class TexToolsFontModService
                 DeleteInstallState(profile);
                 progress?.Report(new TexToolsFontEngineProgress(
                     1.0, "TexTools removed the font mod. The resource offsets have been returned to their previous state."));
+            }
+            finally
+            {
+                XivCache.GameWriteEnabled = oldWriteState;
+            }
+        }
+        finally
+        {
+            OperationGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Removes every font mod pack that Enhancer itself installed into the
+    /// selected game installation, using TexTools' own uninstall transaction.
+    /// Imported TTMP2 packages are retained for later reuse.
+    /// </summary>
+    public async Task<TexToolsFontResetResult> RestoreDefaultFontsAsync(
+        string gameFolderPath,
+        IProgress<TexToolsFontEngineProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        await OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureNoGameClientProcesses();
+
+            var sqPackDirectory = ResolveSqPackDirectory(gameFolderPath);
+            var installations = FindManagedFontInstallations(sqPackDirectory);
+            if (installations.Count == 0)
+                return new TexToolsFontResetResult(0, 0);
+
+            await EnsureFrameworkInitializedAsync(sqPackDirectory, cancellationToken).ConfigureAwait(false);
+
+            var oldWriteState = XivCache.GameWriteEnabled;
+            var removedModPacks = 0;
+            var staleRecordsCleaned = 0;
+            try
+            {
+                XivCache.GameWriteEnabled = true;
+
+                for (var index = 0; index < installations.Count; index++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var (profile, state) = installations[index];
+                    var percent = (double)index / installations.Count;
+                    progress?.Report(new TexToolsFontEngineProgress(
+                        0.1 + percent * 0.85,
+                        $"Restoring font defaults ({index + 1}/{installations.Count}): {profile.Name}..."));
+
+                    try
+                    {
+                        if (await ModPackExistsAsync(state.ModPackName).ConfigureAwait(false))
+                        {
+                            await Modding.DeleteModPack(state.ModPackName).ConfigureAwait(false);
+                            removedModPacks++;
+                        }
+                        else
+                        {
+                            // The game no longer contains this recorded pack. Remove
+                            // only Enhancer's stale sidecar record; never touch other packs.
+                            staleRecordsCleaned++;
+                        }
+
+                        DeleteInstallState(profile);
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new InvalidOperationException(
+                            $"Font restore stopped after processing {removedModPacks + staleRecordsCleaned} of {installations.Count} Enhancer-managed font profile(s). " +
+                            $"The remaining install records were preserved so you can safely retry. Failed profile: '{profile.Name}'.",
+                            ex);
+                    }
+                }
+
+                progress?.Report(new TexToolsFontEngineProgress(
+                    1.0,
+                    "Enhancer-managed font mods have been removed through TexTools. Restart FFXIV to load the previous resource state."));
+
+                return new TexToolsFontResetResult(removedModPacks, staleRecordsCleaned);
             }
             finally
             {
@@ -883,6 +988,43 @@ public sealed class TexToolsFontModService
         }
     }
 
+    private IReadOnlyList<(SqPackFontProfile Profile, FontInstallMetadata State)> FindManagedFontInstallations(
+        string sqPackDirectory)
+    {
+        var targetDirectory = NormalizeDirectoryPath(sqPackDirectory);
+        var installations = new List<(SqPackFontProfile Profile, FontInstallMetadata State)>();
+
+        foreach (var profile in _packageService.GetProfiles())
+        {
+            var state = ReadInstallState(profile);
+            if (state is null ||
+                !string.Equals(state.ProfileId, profile.Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(
+                    state.ModPackName,
+                    $"{ModPackNamePrefix} {profile.Id}",
+                    StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (string.Equals(
+                    NormalizeDirectoryPath(state.GameSqPackDirectory),
+                    targetDirectory,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                installations.Add((profile, state));
+            }
+        }
+
+        return installations
+            .OrderBy(x => x.State.InstalledAtUtc)
+            .ThenBy(x => x.Profile.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static string NormalizeDirectoryPath(string path) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
     private FontInstallMetadata? ReadInstallState(SqPackFontProfile profile)
     {
         var directory = GetProfileDirectory(profile);
@@ -949,3 +1091,7 @@ public sealed record TexToolsFontInstallResult(
 public sealed record TexToolsFontEngineProgress(
     double Percent,
     string Message);
+
+public sealed record TexToolsFontResetResult(
+    int RemovedModPacks,
+    int StaleInstallRecordsCleaned);
