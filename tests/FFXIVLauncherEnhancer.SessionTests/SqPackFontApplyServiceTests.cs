@@ -37,6 +37,21 @@ public static class SqPackFontApplyServiceTests
             Check("INDEX1 edits do not modify the original input file",
                 File.ReadAllBytes(indexFixture.Index1).AsSpan().SequenceEqual(originalIndex));
 
+            var synonymIndexPath = Path.Combine(indexFixture.Root, "synonym.index2");
+            File.WriteAllBytes(synonymIndexPath, BuildIndex2WithSynonym());
+            var synonymEditor = SqPackIndexEditor.Load(synonymIndexPath, isIndex2: true);
+            Check("INDEX2 resolves the exact resource path through the synonym table",
+                synonymEditor.GetDataOffset("common/font/axis_12.fdt") == 512u);
+            synonymEditor.SetDataOffset("common/font/axis_12.fdt", 768u);
+            var synonymUpdated = synonymEditor.ToArray();
+            var synonymUpdatedPath = Path.Combine(indexFixture.Root, "synonym-updated.index2");
+            File.WriteAllBytes(synonymUpdatedPath, synonymUpdated);
+            var synonymReloaded = SqPackIndexEditor.Load(synonymUpdatedPath, isIndex2: true);
+            Check("INDEX2 updates the exact synonym entry and refreshes its digest",
+                synonymReloaded.GetDataOffset("common/font/axis_12.fdt") == 768u);
+            Check("INDEX2 synonym updates preserve the primary hash-collision entry",
+                BinaryPrimitives.ReadUInt32LittleEndian(synonymUpdated.AsSpan(0x804, 4)) == 256u);
+
             var badHashPath = Path.Combine(indexFixture.Root, "bad-hash.index");
             var badHash = (byte[])originalIndex.Clone();
             badHash[0x800] ^= 0x01;
@@ -319,6 +334,39 @@ public static class SqPackFontApplyServiceTests
         WriteUInt32(bytes, fileSegmentOffset + 12, 256);
 
         WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, fileSegmentSize);
+        WriteIndexHeaderDigest(bytes);
+        return bytes;
+    }
+
+    private static byte[] BuildIndex2WithSynonym()
+    {
+        const int fileSegmentOffset = 0x800;
+        const int fileSegmentSize = 8;
+        const int synonymSegmentOffset = 0x808;
+        const int synonymSegmentSize = 256;
+        var bytes = BuildIndexHeader(
+            isIndex2: true,
+            length: synonymSegmentOffset + synonymSegmentSize,
+            fileSegmentOffset,
+            fileSegmentSize,
+            0,
+            0);
+
+        var pathHash = SqPackIndexEditor.ComputePathHash("common/font/axis_12.fdt");
+        WriteUInt32(bytes, fileSegmentOffset, pathHash);
+        WriteUInt32(bytes, fileSegmentOffset + 4, 256);
+
+        WriteUInt32(bytes, synonymSegmentOffset, pathHash);
+        WriteUInt32(bytes, synonymSegmentOffset + 4, 0);
+        WriteUInt32(bytes, synonymSegmentOffset + 8, 512);
+        WriteUInt32(bytes, synonymSegmentOffset + 12, 0);
+        Encoding.UTF8.GetBytes("common/font/axis_12.fdt")
+            .CopyTo(bytes, synonymSegmentOffset + 16);
+
+        WriteUInt32(bytes, 0x454, synonymSegmentOffset);
+        WriteUInt32(bytes, 0x458, synonymSegmentSize);
+        WriteSegmentDigest(bytes, 0x410, fileSegmentOffset, fileSegmentSize);
+        WriteSegmentDigest(bytes, 0x45C, synonymSegmentOffset, synonymSegmentSize);
         WriteIndexHeaderDigest(bytes);
         return bytes;
     }
