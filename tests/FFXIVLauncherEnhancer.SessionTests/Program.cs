@@ -680,6 +680,43 @@ static int RunFakeLaunchCommandTests()
     Check("Fake Launch leaves plugin loading enabled only when explicitly selected",
         !argumentsWithPlugins.Contains("--no-plugin"));
 
+    var uniqueLogArguments = DalamudFakeLaunchCommand.BuildArguments(
+        gamePath,
+        @"C:\\Dalamud\\Injector",
+        profilePaths.ConfigurationPath,
+        profilePaths.PluginDirectory,
+        @"C:\\Dalamud\\Assets",
+        profilePaths.TempDirectory,
+        profilePaths.LogsDirectory,
+        "english",
+        delayInitializeMs: 0,
+        loadPlugins: false,
+        logName: "fake-launch-test-001");
+    Check("Fake Launch accepts a unique per-run log name",
+        uniqueLogArguments.Contains("--logname=fake-launch-test-001"));
+
+    var invalidLogNameRejected = false;
+    try
+    {
+        _ = DalamudFakeLaunchCommand.BuildArguments(
+            gamePath,
+            @"C:\\Dalamud\\Injector",
+            profilePaths.ConfigurationPath,
+            profilePaths.PluginDirectory,
+            @"C:\\Dalamud\\Assets",
+            profilePaths.TempDirectory,
+            profilePaths.LogsDirectory,
+            "english",
+            delayInitializeMs: 0,
+            loadPlugins: false,
+            logName: "../stale-log");
+    }
+    catch (ArgumentException)
+    {
+        invalidLogNameRejected = true;
+    }
+    Check("Fake Launch rejects path traversal in log names", invalidLogNameRejected);
+
     var invalidGamePathRejected = false;
     try
     {
@@ -702,7 +739,7 @@ static int RunFakeLaunchCommandTests()
     Check("Fake Launch rejects a non-FFXIV executable", invalidGamePathRejected);
 
     Console.WriteLine();
-    Console.WriteLine($"{7 - failures}/7 Fake Launch command tests passed.");
+    Console.WriteLine($"{9 - failures}/9 Fake Launch command tests passed.");
     return failures;
 
     void Check(string name, bool passed)
