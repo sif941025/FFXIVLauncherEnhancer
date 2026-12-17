@@ -205,6 +205,7 @@
                 <TextBlock Text="A companion utility for XIVLauncher" Margin="0,6,0,0" FontSize="14" Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
             </StackPanel>
             <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Settings" Click="SettingsButton_Click" Margin="0" Padding="16,9" VerticalAlignment="Center"/>
+            <Button x:Name="FontResourcesButton" DockPanel.Dock="Right" Content="Font Resources" Click="FontResourcesButton_Click" Margin="0,0,8,0" Padding="14,9" VerticalAlignment="Center"/>
             <Button x:Name="BetaUpdateButton" DockPanel.Dock="Right" Content="Update Beta" Click="BetaUpdateButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center" Background="{DynamicResource ThemeBrush_5140A5}" Foreground="{DynamicResource AccentForegroundBrush}" BorderBrush="{DynamicResource ThemeBrush_8069E8}" Visibility="Collapsed"/>
         </DockPanel>
 
