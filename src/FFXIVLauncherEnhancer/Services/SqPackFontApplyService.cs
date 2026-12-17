@@ -508,9 +508,9 @@ public sealed class SqPackFontApplyService
     {
         var files = new[]
         {
-            CreateManifestFile(DataFileName, targets.Data, backupDirectory),
-            CreateManifestFile(Index1FileName, targets.Index1, backupDirectory),
-            CreateManifestFile(Index2FileName, targets.Index2, backupDirectory)
+            CreateManifestFile(targets.DataName, targets.Data, backupDirectory, targets.DataExists),
+            CreateManifestFile(Index1FileName, targets.Index1, backupDirectory, originalExists: true),
+            CreateManifestFile(Index2FileName, targets.Index2, backupDirectory, originalExists: true)
         }.ToList();
 
         return new SqPackFontTransactionManifest
@@ -527,18 +527,32 @@ public sealed class SqPackFontApplyService
         };
     }
 
-    private static SqPackManifestFile CreateManifestFile(string name, string target, string backupDirectory) =>
+    private static SqPackManifestFile CreateManifestFile(
+        string name,
+        string target,
+        string backupDirectory,
+        bool originalExists) =>
         new()
         {
             Name = name,
             TargetPath = target,
-            BackupPath = Path.Combine(backupDirectory, name + ".bak")
+            BackupPath = Path.Combine(backupDirectory, name + ".bak"),
+            OriginalExists = originalExists
         };
 
     private static void CreateVerifiedBackups(SqPackFontTransactionManifest manifest, TargetFiles targets)
     {
         foreach (var file in manifest.Files)
         {
+            if (!file.OriginalExists)
+            {
+                if (File.Exists(file.TargetPath))
+                    throw new IOException($"{file.Name} appeared after target selection. Re-scan the SqPack repository and retry.");
+                file.OriginalLength = 0;
+                file.OriginalSha256 = "";
+                continue;
+            }
+
             if (!File.Exists(file.TargetPath))
                 throw new FileNotFoundException("A required SqPack file is missing.", file.TargetPath);
 
