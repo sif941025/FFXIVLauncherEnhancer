@@ -393,7 +393,7 @@ jobs:
             if (-not $injectionService.Contains($required)) { throw "Dalamud boot-aware injection diagnostics are missing: $required" }
           }
           $injectionDiagnostics = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionDiagnostics.cs" -Raw
-          foreach ($required in @('"Dalamud.Boot::Initialize returned"', '"Operation failed."', '"Done"', '"--logname="', '"--fix-acl"', '"--se-debug-privilege"')) {
+          foreach ($required in @('"Dalamud.Boot::Initialize returned"', '"Operation failed."', '"Done"', '"--logname={"', '"--fix-acl"', '"--se-debug-privilege"')) {
             if (-not $injectionDiagnostics.Contains($required)) { throw "Official Injector result verification is missing: $required" }
           }
           $mainWindowCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
