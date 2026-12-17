@@ -431,6 +431,97 @@ public sealed class TexToolsFontModService
         return true;
     }
 
+    /// <summary>
+    /// Restores the pinned TexTools SQL schemas and root databases from the
+    /// Enhancer assembly. This makes the single-file Beta installer and the
+    /// standalone portable EXE self-contained even when no Resources folder
+    /// was installed beside the executable.
+    /// </summary>
+    private static void EnsureFrameworkRuntimeResources()
+    {
+        const string sqlPrefix = "FFXIVLauncherEnhancer.TexTools.Resources.SQL.";
+        const string dbPrefix = "FFXIVLauncherEnhancer.TexTools.Resources.DB.";
+        var assembly = typeof(TexToolsFontModService).Assembly;
+        var resourceNames = assembly.GetManifestResourceNames();
+
+        var requiredResources = new[]
+        {
+            sqlPrefix + "CreateCacheDB.sql",
+            sqlPrefix + "CreateRootCacheDB.sql",
+            dbPrefix + "item_sets.db",
+            dbPrefix + "shader_info.db",
+            dbPrefix + "uv_heuristics.db"
+        };
+
+        var missingEmbedded = requiredResources
+            .Where(name => !resourceNames.Contains(name, StringComparer.Ordinal))
+            .ToArray();
+        if (missingEmbedded.Length > 0)
+        {
+            throw new InvalidDataException(
+                "The TexTools runtime resources were not embedded in this Enhancer build: " +
+                string.Join(", ", missingEmbedded) +
+                ". Reinstall the latest complete Beta package.");
+        }
+
+        foreach (var resourceName in resourceNames)
+        {
+            string? relativePath = null;
+            if (resourceName.StartsWith(sqlPrefix, StringComparison.Ordinal))
+                relativePath = Path.Combine("Resources", "SQL", resourceName[sqlPrefix.Length..]);
+            else if (resourceName.StartsWith(dbPrefix, StringComparison.Ordinal))
+                relativePath = Path.Combine("Resources", "DB", resourceName[dbPrefix.Length..]);
+
+            if (relativePath is null)
+                continue;
+
+            var destination = Path.Combine(AppContext.BaseDirectory, relativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+
+            using var resourceStream = assembly.GetManifestResourceStream(resourceName)
+                ?? throw new InvalidDataException($"Embedded TexTools resource could not be opened: {resourceName}");
+
+            if (File.Exists(destination) && new FileInfo(destination).Length == resourceStream.Length)
+                continue;
+
+            var temporary = destination + ".tmp-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                using (var output = new FileStream(
+                           temporary,
+                           FileMode.CreateNew,
+                           FileAccess.Write,
+                           FileShare.None))
+                {
+                    resourceStream.CopyTo(output);
+                    output.Flush(flushToDisk: true);
+                }
+
+                File.Move(temporary, destination, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+        }
+
+        foreach (var required in new[]
+                 {
+                     Path.Combine(AppContext.BaseDirectory, "Resources", "SQL", "CreateCacheDB.sql"),
+                     Path.Combine(AppContext.BaseDirectory, "Resources", "SQL", "CreateRootCacheDB.sql"),
+                     Path.Combine(AppContext.BaseDirectory, "Resources", "DB", "item_sets.db"),
+                     Path.Combine(AppContext.BaseDirectory, "Resources", "DB", "shader_info.db"),
+                     Path.Combine(AppContext.BaseDirectory, "Resources", "DB", "uv_heuristics.db")
+                 })
+        {
+            if (!File.Exists(required))
+                throw new FileNotFoundException(
+                    "The TexTools runtime asset could not be extracted from the Enhancer executable.",
+                    required);
+        }
+    }
+
     private static void EnsureFrameworkCacheSchema(string sqPackDirectory)
     {
         var schemaPath = Path.Combine(
@@ -642,6 +733,7 @@ public sealed class TexToolsFontModService
         // the entry assembly directory. For single-file apps Assembly.Location
         // can be empty, so keep the process working directory at the app folder.
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        EnsureFrameworkRuntimeResources();
         EnsureFrameworkCacheSchema(sqPackDirectory);
 
         if (!XivCache.Initialized ||
