@@ -71,6 +71,11 @@ public sealed class StandaloneFontModService
             var packDirectory = FindModPackDirectory(stagingDirectory);
 
             Directory.CreateDirectory(destinationDirectory);
+
+            // Create the disable marker before copying any mod files. XivAlexander
+            // can scan this directory while the game is running, so it must never
+            // see a partially imported profile as enabled.
+            File.WriteAllText(Path.Combine(destinationDirectory, DisableFileName), "Disabled by FFXIV Launcher Enhancer.");
             CopyDirectoryContents(packDirectory, destinationDirectory);
 
             var metadata = new FontProfileMetadata(
@@ -81,7 +86,6 @@ public sealed class StandaloneFontModService
                 1);
 
             WriteMetadata(destinationDirectory, metadata);
-            File.WriteAllText(Path.Combine(destinationDirectory, DisableFileName), "Disabled by FFXIV Launcher Enhancer.");
 
             return ToProfile(destinationDirectory, metadata);
         }
