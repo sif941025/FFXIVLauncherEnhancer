@@ -54,11 +54,12 @@ public static class SqPackFontPackageServiceTests
                 imported.FontResourceCount == 2 &&
                 File.Exists(imported.PackagePath));
 
-            Check("profile files are stored in the Enhancer-owned SqPack font package folder",
-                imported.PackagePath.Contains(
-                    Path.Combine("FFXIVLauncherEnhancer", "FontProfiles"),
-                    StringComparison.OrdinalIgnoreCase) &&
-                !imported.PackagePath.Contains("TexToolsMods", StringComparison.OrdinalIgnoreCase));
+            var normalizedPackagePath = Path.GetFullPath(imported.PackagePath);
+            var normalizedStorePath = Path.GetFullPath(store) + Path.DirectorySeparatorChar;
+            Check("profile files are stored inside the configured Enhancer-owned package folder",
+                normalizedPackagePath.StartsWith(normalizedStorePath, StringComparison.OrdinalIgnoreCase) &&
+                Path.GetFileName(normalizedPackagePath) == "package.ttmp2" &&
+                !normalizedPackagePath.Contains("TexToolsMods", StringComparison.OrdinalIgnoreCase));
 
             var listed = service.GetProfiles();
             Check("stored font profiles are listed as staged SqPack packages",
