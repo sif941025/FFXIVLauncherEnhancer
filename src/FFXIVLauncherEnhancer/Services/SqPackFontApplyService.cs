@@ -88,6 +88,15 @@ public sealed class SqPackFontApplyService
 
         using var mutex = AcquireWriterMutex(sqPackDirectory);
         EnsureNoGameClientInstance();
+
+        var activeBackup = GetLatestBackupDirectory(gameDirectory);
+        if (activeBackup is not null)
+        {
+            throw new InvalidOperationException(
+                "A previous font transaction is still active. Use Restore Original and verify the original SqPack files before applying another font package. Backup: " +
+                activeBackup);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         var targets = GetTargetFiles(sqPackDirectory);
