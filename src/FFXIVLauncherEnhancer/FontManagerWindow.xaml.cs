@@ -143,16 +143,11 @@ public partial class FontManagerWindow : Window
 
         var importedIds = new List<string>();
         var errors = new List<string>();
-        var customName = ProfileNameTextBoxValue();
-
         foreach (var file in files)
         {
             try
             {
-                var name = files.Length == 1 && !string.IsNullOrWhiteSpace(customName)
-                    ? customName
-                    : null;
-                var profile = _packageService.ImportPackage(file, name);
+                var profile = _packageService.ImportPackage(file);
                 importedIds.Add(profile.Id);
             }
             catch (Exception ex)
@@ -180,12 +175,6 @@ public partial class FontManagerWindow : Window
             MessageBoxButton.OK,
             errors.Length == files.Length ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
-
-    private string ProfileNameTextBoxValue() =>
-        ProfilesListBox.SelectedItem is SqPackFontProfile profile &&
-        string.IsNullOrWhiteSpace(profile.Name)
-            ? string.Empty
-            : string.Empty;
 
     private void PreviewApplyPlanButton_Click(object sender, RoutedEventArgs e)
     {
