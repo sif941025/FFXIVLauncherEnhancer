@@ -157,7 +157,7 @@ public sealed class StandaloneFontModService
     public void DeleteProfile(string profileId)
     {
         var directory = GetOwnedProfileDirectory(profileId);
-        TryDeleteDirectory(directory);
+        Directory.Delete(directory, recursive: true);
     }
 
     private string GetOwnedProfileDirectory(string profileId)
@@ -256,18 +256,21 @@ public sealed class StandaloneFontModService
 
     private static void CopyDirectoryContents(string sourceDirectory, string destinationDirectory)
     {
-        foreach (var directory in Directory.EnumerateDirectories(sourceDirectory, "*", SearchOption.AllDirectories))
+        // XivAlexander only needs the TTMP manifest/data pair and optional choices.
+        // Do not copy unrelated executables, scripts, or readme files from an archive.
+        var allowedFiles = new[] { "TTMPL.mpl", "TTMPD.mpd", "choices.json" };
+        foreach (var fileName in allowedFiles)
         {
-            var relative = Path.GetRelativePath(sourceDirectory, directory);
-            Directory.CreateDirectory(Path.Combine(destinationDirectory, relative));
-        }
+            var source = Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.TopDirectoryOnly)
+                .FirstOrDefault(path => string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase));
+            if (source is null)
+            {
+                if (fileName is "TTMPL.mpl" or "TTMPD.mpd")
+                    throw new InvalidDataException($"The mod pack is missing {fileName}.");
+                continue;
+            }
 
-        foreach (var file in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(sourceDirectory, file);
-            var destination = Path.Combine(destinationDirectory, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(file, destination, overwrite: false);
+            File.Copy(source, Path.Combine(destinationDirectory, fileName), overwrite: false);
         }
     }
 
