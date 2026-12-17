@@ -750,6 +750,45 @@ static int RunStandaloneFontProfileTests()
             diagnostics.ActiveExternalModPacks.Count == 1 &&
             diagnostics.ActiveExternalModPacks[0] == "Legacy_Font_Pack");
 
+        var resetProfile = service.ImportModPack(archivePath, "還原測試字體");
+        service.SetEnabled(resetProfile.Id, enabled: true);
+        var runtimeConfigPath = Path.Combine(runtimeConfigDirectory, "config.runtime.json");
+        var resetService = new XivAlexanderFontResetService(service, runtimeConfigPath);
+        var resetResult = resetService.RestoreOriginalFonts();
+        var resetConfig = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(runtimeConfigPath))!;
+        var resetGameSection = resetConfig["C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe"]!;
+        Check("restore action disables every Enhancer-managed active font profile",
+            resetResult.DisabledEnhancerProfileCount == 1 &&
+            !service.GetProfiles().Single(x => x.Id == resetProfile.Id).IsEnabled);
+        Check("restore action disables native Font Replacement for all configured clients that had it enabled",
+            resetResult.DisabledNativeFontReplacementCount == 1 &&
+            resetGameSection["FontReplacement"]?["Enabled"]?.GetValue<bool>() == false);
+        Check("restore action creates a backup containing the original enabled font setting",
+            resetResult.BackupPath is not null && File.Exists(resetResult.BackupPath) &&
+            System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(resetResult.BackupPath))?["C:\\Games\\FFXIV\\game\\ffxiv_dx11.exe"]?["FontReplacement"]?["Enabled"]?.GetValue<bool>() == true);
+        Check("restore action preserves unrelated Modding settings and TTMP search paths",
+            resetGameSection["Modding"]?["Enabled"]?.GetValue<bool>() == true &&
+            resetGameSection["Modding"]?["Ttmp"]?["SearchDirectories"]?[0]?["path"]?.GetValue<string>() == "<config>\\TexToolsMods");
+        Check("restore action leaves third-party TTMP packs untouched",
+            File.Exists(Path.Combine(activeExternalPack, "TTMPL.mpl")) &&
+            !File.Exists(Path.Combine(activeExternalPack, "disable")));
+
+        var malformedConfigPath = Path.Combine(runtimeConfigDirectory, "broken-config.runtime.json");
+        File.WriteAllText(malformedConfigPath, "{ invalid json");
+        var profileBeforeMalformedReset = service.ImportModPack(archivePath, "Malformed config guard");
+        service.SetEnabled(profileBeforeMalformedReset.Id, enabled: true);
+        var malformedConfigRejected = false;
+        try
+        {
+            _ = new XivAlexanderFontResetService(service, malformedConfigPath).RestoreOriginalFonts();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            malformedConfigRejected = true;
+        }
+        Check("malformed XivAlexander config is rejected before any font profile is disabled",
+            malformedConfigRejected && service.GetProfiles().Single(x => x.Id == profileBeforeMalformedReset.Id).IsEnabled);
+
         var missingConfigDiagnostics = new XivAlexanderFontRuntimeInspector(
             Path.Combine(root, "MissingXivAlexanderConfig")).Inspect(modDirectory);
         Check("runtime inspector marks a missing default config as unknown instead of assuming Modding is enabled",
@@ -774,7 +813,7 @@ static int RunStandaloneFontProfileTests()
     }
 
     Console.WriteLine();
-    Console.WriteLine($"{19 - failures}/19 standalone font manager and runtime tests passed.");
+    Console.WriteLine($"{25 - failures}/25 standalone font manager and reset tests passed.");
     return failures;
 
     void Check(string name, bool passed)

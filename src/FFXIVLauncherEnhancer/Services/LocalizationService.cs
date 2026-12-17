@@ -1093,7 +1093,24 @@ public static class LocalizationService
         ("Disabling Dalamud does not disable XivAlexander. Closing its control window does not unload its DLL from a running game; fully exit FFXIV after changing settings.", "停用 Dalamud 不會停用 XivAlexander。關閉 XivAlexander 控制視窗也不會卸載遊戲中已載入的 DLL；調整設定後必須完全結束 FFXIV 再重新啟動。"),
         ("Native Font Replacement is separate from TTMP profiles and can keep an older font replacement active.", "XivAlexander 原生 Font Replacement 與 TTMP 設定檔彼此獨立；若它仍啟用，舊字體替換就可能持續生效。"),
         ("XivAlexander native Font Replacement is enabled in {0}/{1} saved client configurations.", "XivAlexander 原生 Font Replacement 已在 {0}/{1} 個已儲存的客戶端設定中啟用。"),
-        ("XivAlexander font runtime status refreshed.", "已重新檢查 XivAlexander 字體執行狀態。")
+        ("XivAlexander font runtime status refreshed.", "已重新檢查 XivAlexander 字體執行狀態。"),
+        ("Show details", "顯示詳細資訊"),
+        ("Hide details", "收起詳細資訊"),
+        ("Runtime status unavailable. Default XivAlexander config was not found.", "無法取得執行狀態：找不到 XivAlexander 預設設定檔。"),
+        ("A custom config directory may be in use. This reset button will only change Enhancer-managed profiles unless the default config is present.", "你可能使用自訂設定資料夾。若找不到預設設定檔，還原功能只會停用 Enhancer 管理的字體設定檔。"),
+        ("XivAlexander config could not be read. Check the details before resetting fonts.", "無法讀取 XivAlexander 設定，請先查看詳細資訊再還原字體。"),
+        ("No FFXIV client settings were found in the XivAlexander config.", "XivAlexander 設定檔中找不到 FFXIV 客戶端設定。"),
+        ("Modding {0}/{3}  ·  TTMP paths {1}/{3}  ·  Native fonts {2}/{3}  ·  Enhancer profiles {4}", "Modding {0}/{3}  ·  TTMP 路徑 {1}/{3}  ·  原生字體 {2}/{3}  ·  Enhancer 設定檔 {4}"),
+        ("Found {0} active TTMP pack(s) outside Enhancer. These are left untouched by Restore Original Fonts and may still change fonts.", "發現 {0} 個 Enhancer 以外仍啟用的 TTMP 模組。還原功能不會修改它們，因此仍可能影響字體。"),
+        ("Restore Original Fonts disables Enhancer-managed profiles and XivAlexander native Font Replacement only. Other TTMP packs and game files are not changed.", "還原原始字體只會停用 Enhancer 管理的設定檔與 XivAlexander 原生 Font Replacement，不會修改其他 TTMP 模組或遊戲檔案。"),
+        ("Disabling Dalamud does not unload XivAlexander. Fully exit FFXIV after changing settings, then relaunch the game.", "停用 Dalamud 不會卸載 XivAlexander。更改設定後請完全結束 FFXIV，再重新啟動遊戲。"),
+        ("Restore Original Fonts", "還原原始字體"),
+        ("This will disable every font profile imported by Enhancer and turn off XivAlexander native Font Replacement. A backup of config.runtime.json will be created before it is changed. Third-party TTMP packs and original game files will not be modified; other active font mods may still affect the result. Continue?", "這會停用所有由 Enhancer 匯入的字體設定檔，並關閉 XivAlexander 原生 Font Replacement。修改前會先備份 config.runtime.json。其他第三方 TTMP 模組與遊戲原始檔案不會被修改，但其他仍啟用的字體模組仍可能影響結果。要繼續嗎？"),
+        ("Original font reset complete. Disabled {0} Enhancer profile(s) and {1} native Font Replacement setting(s).", "原始字體還原完成。已停用 {0} 個 Enhancer 字體設定檔與 {1} 個原生 Font Replacement 設定。"),
+        ("XivAlexander config backup: {0}", "XivAlexander 設定備份位置：{0}"),
+        ("{0} active third-party TTMP pack(s) were left unchanged and may still replace fonts.", "仍有 {0} 個第三方 TTMP 模組未變更，它們可能仍會替換字體。"),
+        ("The default XivAlexander config was not found, so only Enhancer-managed profiles were reset. Check whether a custom config directory is in use.", "找不到 XivAlexander 預設設定檔，因此這次只停用了 Enhancer 管理的字體設定檔。請確認是否使用自訂設定資料夾。"),
+        ("Unable to restore original fonts", "無法還原原始字體")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
