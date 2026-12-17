@@ -63,6 +63,7 @@ public sealed class SqPackFontPackageService
 
         var inspection = _inspector.Inspect(sourcePath);
         ValidateFontPackage(inspection);
+        ValidateFdtPayloads(sourcePath, inspection);
 
         var suggestedName = string.IsNullOrWhiteSpace(inspection.PackageName)
             ? Path.GetFileNameWithoutExtension(sourcePath)
@@ -156,6 +157,7 @@ public sealed class SqPackFontPackageService
 
         var result = _inspector.Inspect(packagePath);
         ValidateFontPackage(result);
+        ValidateFdtPayloads(packagePath, result);
         return result;
     }
 
@@ -334,6 +336,12 @@ public sealed class SqPackFontPackageService
             payloads.Add(item.FullPath, payload);
         }
 
+        foreach (var item in payloads.Where(x =>
+                     Path.GetExtension(x.Key).Equals(".fdt", StringComparison.OrdinalIgnoreCase)))
+        {
+            FdtFontFileValidator.Validate(item.Key, item.Value);
+        }
+
         return payloads;
     }
 
@@ -365,6 +373,61 @@ public sealed class SqPackFontPackageService
             if (selectedCount > 1)
                 throw new InvalidOperationException(
                     $"Only one option can be selected in the '{group.Key.GroupName}' group.");
+        }
+    }
+
+    private static void ValidateFdtPayloads(
+        string packagePath,
+        Ttmp2InspectionResult inspection)
+    {
+        var fontTables = inspection.Resources
+            .Where(x => x.ResourceType == "FDT")
+            .ToArray();
+        if (fontTables.Length == 0)
+            return;
+
+        using var archive = ZipFile.OpenRead(packagePath);
+        var dataEntries = archive.Entries
+            .Where(x => string.Equals(
+                x.FullName,
+                inspection.MpdEntryName,
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (dataEntries.Length != 1)
+            throw new InvalidDataException(
+                "The TTMP2 package must contain exactly one validated MPD data entry.");
+
+        var entry = dataEntries[0];
+        if (entry.Length != inspection.MpdLength ||
+            entry.Length <= 0 ||
+            entry.Length > MaximumMpdBytes ||
+            entry.Length > int.MaxValue)
+        {
+            throw new InvalidDataException(
+                "The TTMP2 MPD data entry changed or exceeds the supported size.");
+        }
+
+        var mpd = new byte[(int)entry.Length];
+        using (var stream = entry.Open())
+            stream.ReadExactly(mpd);
+
+        foreach (var resource in fontTables)
+        {
+            if (!resource.IsSafeCandidate ||
+                resource.ModOffset < 0 ||
+                resource.ModSize <= 0 ||
+                resource.ModOffset > mpd.LongLength ||
+                resource.ModSize > mpd.LongLength - resource.ModOffset ||
+                resource.ModSize > int.MaxValue)
+            {
+                throw new InvalidDataException(
+                    $"The FDT payload range is invalid for '{resource.FullPath}'.");
+            }
+
+            var payload = mpd.AsSpan(
+                checked((int)resource.ModOffset),
+                checked((int)resource.ModSize));
+            FdtFontFileValidator.Validate(resource.FullPath, payload);
         }
     }
 

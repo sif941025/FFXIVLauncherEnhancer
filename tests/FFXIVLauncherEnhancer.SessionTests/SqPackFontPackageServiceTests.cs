@@ -88,12 +88,12 @@ public static class SqPackFontPackageServiceTests
             Check("the apply plan preserves TTMPD offsets, sizes and DAT identities",
                 simplePlan.Resources.Any(x =>
                     x.FullPath.EndsWith(".fdt", StringComparison.OrdinalIgnoreCase) &&
-                    x.ModOffset == 0 && x.ModSize == 4 &&
+                    x.ModOffset == 0 && x.ModSize == CreateValidFdt().Length &&
                     x.DatFile.Equals("000000", StringComparison.OrdinalIgnoreCase)));
 
             var extracted = service.ReadResourcePayloads(imported.Id, simplePlan);
             Check("resource extraction returns the exact MPD byte ranges for FDT and TEX",
-                extracted["common/font/sample.fdt"].SequenceEqual(Encoding.UTF8.GetBytes("0123")) &&
+                extracted["common/font/sample.fdt"].SequenceEqual(CreateValidFdt()) &&
                 extracted["common/font/sample.tex"].SequenceEqual(Encoding.UTF8.GetBytes("4567")));
 
             var stalePlanRejected = false;
@@ -121,7 +121,7 @@ public static class SqPackFontPackageServiceTests
                 dat7Plan.Resources.Count == 2 &&
                 dat7Plan.Resources.All(x => x.DatFile.Equals("000000.win32.dat7", StringComparison.OrdinalIgnoreCase)) &&
                 service.ReadResourcePayloads(dat7Imported.Id, dat7Plan)["common/font/sample.fdt"]
-                    .SequenceEqual(Encoding.UTF8.GetBytes("0123")));
+                    .SequenceEqual(CreateValidFdt()));
 
             var wizardImported = service.ImportPackage(wizardPackage, "Wizard Font");
             var wizardInspection = service.InspectProfile(wizardImported.Id);
@@ -186,6 +186,23 @@ public static class SqPackFontPackageServiceTests
             Check("packages containing unsafe font paths are rejected before staging",
                 unsafeRejected);
 
+            var invalidFdtPackage = Path.Combine(root, "invalid-fdt.ttmp2");
+            var invalidFdt = CreateValidFdt();
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(invalidFdt.AsSpan(0x24, 4), int.MaxValue);
+            CreateSimplePackage(invalidFdtPackage, fdtPayload: invalidFdt);
+            var invalidFdtRejected = false;
+            try
+            {
+                _ = service.ImportPackage(invalidFdtPackage, "Malformed FDT");
+            }
+            catch (InvalidDataException ex)
+            {
+                invalidFdtRejected = ex.Message.Contains("FDT", StringComparison.OrdinalIgnoreCase) ||
+                                     ex.Message.Contains("font", StringComparison.OrdinalIgnoreCase);
+            }
+            Check("malformed FDT table lengths are rejected before package staging",
+                invalidFdtRejected && service.GetProfiles().Count == 3);
+
             var tamperPath = imported.PackagePath;
             File.AppendAllText(tamperPath, "tampered");
             var tamperRejected = false;
@@ -238,8 +255,14 @@ public static class SqPackFontPackageServiceTests
         }
     }
 
-    private static void CreateSimplePackage(string path, string datFile = "000000")
+    private static void CreateSimplePackage(
+        string path,
+        string datFile = "000000",
+        byte[]? fdtPayload = null)
     {
+        var fdt = fdtPayload ?? CreateValidFdt();
+        var texture = Encoding.UTF8.GetBytes("4567");
+        var unrelated = Encoding.UTF8.GetBytes("89ab");
         var manifest = """
         {
           "TTMPVersion": "1.3s",
@@ -252,7 +275,7 @@ public static class SqPackFontPackageServiceTests
               "Category": "Font",
               "FullPath": "common/font/sample.fdt",
               "ModOffset": 0,
-              "ModSize": 4,
+              "ModSize": __FDT_SIZE__,
               "DatFile": "000000",
               "IsDefault": true
             },
@@ -260,7 +283,7 @@ public static class SqPackFontPackageServiceTests
               "Name": "Font TEX",
               "Category": "Font",
               "FullPath": "common/font/sample.tex",
-              "ModOffset": 4,
+              "ModOffset": __TEX_OFFSET__,
               "ModSize": 4,
               "DatFile": "000000",
               "IsDefault": false
@@ -269,7 +292,7 @@ public static class SqPackFontPackageServiceTests
               "Name": "Unrelated model",
               "Category": "Model",
               "FullPath": "chara/human/c0101/obj/body/b0001/model.mdl",
-              "ModOffset": 8,
+              "ModOffset": __MODEL_OFFSET__,
               "ModSize": 4,
               "DatFile": "000000",
               "IsDefault": false
@@ -277,13 +300,19 @@ public static class SqPackFontPackageServiceTests
           ]
         }
         """;
+        manifest = manifest
+            .Replace("__FDT_SIZE__", fdt.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("__TEX_OFFSET__", fdt.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("__MODEL_OFFSET__", (fdt.Length + texture.Length).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         if (!datFile.Equals("000000", StringComparison.OrdinalIgnoreCase))
             manifest = manifest.Replace("\"DatFile\": \"000000\"", $"\"DatFile\": \"{datFile}\"", StringComparison.Ordinal);
-        CreateArchive(path, manifest);
+        CreateArchive(path, manifest, fdt.Concat(texture).Concat(unrelated).ToArray());
     }
 
     private static void CreateWizardPackage(string path)
     {
+        var fdtA = CreateValidFdt();
+        var fdtB = CreateValidFdt();
         var manifest = """
         {
           "TTMPVersion": "1.3w",
@@ -307,7 +336,7 @@ public static class SqPackFontPackageServiceTests
                           "Category": "Font",
                           "FullPath": "common/font/option-a.fdt",
                           "ModOffset": 0,
-                          "ModSize": 4,
+                          "ModSize": __FDT_SIZE__,
                           "DatFile": "000000",
                           "IsDefault": false
                         }
@@ -321,8 +350,8 @@ public static class SqPackFontPackageServiceTests
                           "Name": "Option B Font",
                           "Category": "Font",
                           "FullPath": "common/font/option-b.fdt",
-                          "ModOffset": 4,
-                          "ModSize": 4,
+                          "ModOffset": __SECOND_FDT_OFFSET__,
+                          "ModSize": __FDT_SIZE__,
                           "DatFile": "000000",
                           "IsDefault": false
                         }
@@ -335,7 +364,10 @@ public static class SqPackFontPackageServiceTests
           ]
         }
         """;
-        CreateArchive(path, manifest);
+        manifest = manifest
+            .Replace("__FDT_SIZE__", fdtA.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("__SECOND_FDT_OFFSET__", fdtA.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        CreateArchive(path, manifest, fdtA.Concat(fdtB).ToArray());
     }
 
     private static void CreateUnsafePackage(string path)
@@ -356,10 +388,46 @@ public static class SqPackFontPackageServiceTests
           ]
         }
         """;
-        CreateArchive(path, manifest);
+        CreateArchive(path, manifest, new byte[4]);
     }
 
-    private static void CreateArchive(string path, string manifest)
+    private static byte[] CreateValidFdt()
+    {
+        const int fontHeaderOffset = 0x20;
+        const int kerningHeaderOffset = 0x50;
+        var data = new byte[0x60];
+
+        Encoding.ASCII.GetBytes("fcsv").CopyTo(data, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(0x08, 4), fontHeaderOffset);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(0x0C, 4), kerningHeaderOffset);
+
+        Encoding.ASCII.GetBytes("fthd").CopyTo(data, fontHeaderOffset);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x04, 4), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x08, 4), 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(fontHeaderOffset + 0x10, 2), 256);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(fontHeaderOffset + 0x12, 2), 256);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(
+            data.AsSpan(fontHeaderOffset + 0x14, 4),
+            BitConverter.SingleToInt32Bits(12.0f));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x18, 4), 16);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(fontHeaderOffset + 0x1C, 4), 12);
+
+        // One visible '?' glyph. Each glyph record is 16 bytes.
+        var glyphOffset = fontHeaderOffset + 0x20;
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(glyphOffset, 4), 0x3F);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x04, 2), 0x3F);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x06, 2), 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x08, 2), 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(glyphOffset + 0x0A, 2), 0);
+        data[glyphOffset + 0x0C] = 1;
+        data[glyphOffset + 0x0D] = 1;
+
+        Encoding.ASCII.GetBytes("knhd").CopyTo(data, kerningHeaderOffset);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(kerningHeaderOffset + 0x04, 4), 0);
+        return data;
+    }
+
+    private static void CreateArchive(string path, string manifest, byte[] mpdData)
     {
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         var mpl = archive.CreateEntry("ExportedFont/TTMPL.mpl");
@@ -368,6 +436,6 @@ public static class SqPackFontPackageServiceTests
 
         var mpd = archive.CreateEntry("ExportedFont/TTMPD.mpd");
         using (var stream = mpd.Open())
-            stream.Write(Encoding.UTF8.GetBytes("0123456789abcdef"));
+            stream.Write(mpdData);
     }
 }
