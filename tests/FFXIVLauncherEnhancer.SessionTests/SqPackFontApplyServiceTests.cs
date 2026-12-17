@@ -167,6 +167,50 @@ public static class SqPackFontApplyServiceTests
             Check("Restore Original reproduces byte-identical DAT0, INDEX and INDEX2 backups",
                 FilesEqual(successfulFixture, originalFiles));
 
+            // A vanilla DAT must not be extended. The transaction should create
+            // DAT1, update both indexes, and remove DAT1 again on Restore Original.
+            var vanillaFixture = CreateFixture(
+                Path.Combine(root, "vanilla-dat0"),
+                includeIndex2FdtSynonym: true,
+                markDat0Modded: false);
+            var vanillaOriginal = CaptureTargets(vanillaFixture);
+            var vanillaDat0Original = File.ReadAllBytes(vanillaFixture.Data);
+            var vanillaDat1 = Path.Combine(
+                Path.GetDirectoryName(vanillaFixture.Data)!,
+                "000000.win32.dat1");
+            var vanillaApplied = service.Apply(
+                vanillaFixture.GameDirectory,
+                CreatePlan(),
+                CreatePayloads());
+            var vanillaIndex1 = SqPackIndexEditor.Load(vanillaFixture.Index1, isIndex2: false);
+            var vanillaIndex2 = SqPackIndexEditor.Load(vanillaFixture.Index2, isIndex2: true);
+            Check("vanilla DAT0 is preserved and a new modded DAT1 is created",
+                vanillaApplied.Status == "Committed" &&
+                File.Exists(vanillaDat1) &&
+                File.ReadAllBytes(vanillaFixture.Data).AsSpan().SequenceEqual(vanillaDat0Original));
+            Check("INDEX and INDEX2 both reference the new DAT1 and increment the DAT count",
+                vanillaIndex1.GetDataFileCount() == 2 &&
+                vanillaIndex2.GetDataFileCount() == 2 &&
+                vanillaIndex1.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                vanillaIndex2.GetDataFileId("common/font/axis_12.fdt") == 1 &&
+                vanillaIndex1.GetDataFileId("common/font/font1.tex") == 1 &&
+                vanillaIndex2.GetDataFileId("common/font/font1.tex") == 1);
+            var vanillaDat1Bytes = File.ReadAllBytes(vanillaDat1);
+            Check("new DAT1 has the expected identity and TexTools-compatible modded marker",
+                BinaryPrimitives.ReadUInt32LittleEndian(vanillaDat1Bytes.AsSpan(1024 + 0x10, 4)) == 2 &&
+                BinaryPrimitives.ReadUInt32LittleEndian(vanillaDat1Bytes.AsSpan(0x200, 4)) == 1337 &&
+                BinaryPrimitives.ReadUInt32LittleEndian(vanillaDat1Bytes.AsSpan(0x204, 4)) == 1337);
+            var vanillaFdtByteOffset = checked((int)vanillaIndex1.GetDataByteOffset("common/font/axis_12.fdt"));
+            Check("DAT1 contains the original TTMP2 FDT payload bytes",
+                vanillaDat1Bytes.AsSpan(vanillaFdtByteOffset, payloads["common/font/axis_12.fdt"].Length)
+                    .SequenceEqual(payloads["common/font/axis_12.fdt"]));
+            var vanillaRestored = service.RestoreLatest(vanillaFixture.GameDirectory);
+            Check("Restore Original removes a newly created DAT1 and restores both indexes",
+                vanillaRestored.Status == "Restored" &&
+                !File.Exists(vanillaDat1) &&
+                File.ReadAllBytes(vanillaFixture.Data).AsSpan().SequenceEqual(vanillaDat0Original) &&
+                FilesEqual(vanillaFixture, vanillaOriginal));
+
             var runningFixture = CreateFixture(Path.Combine(root, "game-running"));
             var runningOriginal = CaptureTargets(runningFixture);
             var runningService = new SqPackFontApplyService(() => true);
