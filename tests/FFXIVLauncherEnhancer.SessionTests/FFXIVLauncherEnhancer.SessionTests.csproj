@@ -30,5 +30,7 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SqPackFontPackageService.cs" Link="Services/SqPackFontPackageService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/FdtTextureCompatibilityValidator.cs" Link="Services/FdtTextureCompatibilityValidator.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/SQLiteSingleFileCompatibility.cs" Link="Services/SQLiteSingleFileCompatibility.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/TexToolsPenumbraDestinationPath.cs" Link="Services/TexToolsPenumbraDestinationPath.cs" />
+    <Compile Include="TexToolsPenumbraDestinationPathTests.cs" />
   </ItemGroup>
 </Project>
