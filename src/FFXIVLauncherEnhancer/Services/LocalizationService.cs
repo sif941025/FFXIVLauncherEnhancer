@@ -1931,7 +1931,7 @@ public static class LocalizationService
 
     private static void ApplyToElement(DependencyObject element, string language)
     {
-        if (element is TextBlock or Button or CheckBox or RadioButton or ComboBoxItem && IsLanguageSelectorContent(element))
+        if ((element is TextBlock or Button or CheckBox or RadioButton or ComboBoxItem) && IsLanguageSelectorContent(element))
             return;
 
         if (element is Window)
