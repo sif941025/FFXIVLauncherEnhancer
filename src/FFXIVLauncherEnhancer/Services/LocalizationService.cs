@@ -1312,7 +1312,7 @@ public static class LocalizationService
         ("Deletion cancelled. Hold Ctrl + Shift until the deletion is executed.", "已取消刪除。請持續按住 Ctrl + Shift，直到刪除程序執行。"),
         ("Confirm OTP Secret Deletion", "確認刪除 OTP 密鑰"),
         ("Continue?", "是否繼續？"),
-        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer 在五分鐘內沒有偵測到新帳號，現有帳號並未受到任何修改。\n\n請在 XIVLauncher 完成登入並儲存帳號，再重新同步。")
+        ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer 在五分鐘內沒有偵測到新帳號，現有帳號並未受到任何修改。\n\n請在 XIVLauncher 完成登入並儲存帳號，再重新同步。"),
         ("Yes", "是"),
         ("No", "否"),
         ("Enabled", "已啟用"),
@@ -1338,23 +1338,23 @@ public static class LocalizationService
         ("This profile could not be found. Reverted to shared settings.", "找不到此設定檔，已切回共用設定。"),
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "隔離環境：{0}。登入時會要求 XIVLauncher 不載入共用 Dalamud，再由 Enhancer 將此設定檔載入該帳號的遊戲程序。已安裝插件、標準 devPlugins、插件設定、介面與 VFS 都會使用這份隔離資料。"),
         ("Sync XIVLauncher Accounts", "同步 XIVLauncher 帳號"),
-        ("Local program path", "本機程式路徑")
-        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "已將帳號 {0} 新增至 XIVLauncher，並與 Enhancer 同步。")
+        ("Local program path", "本機程式路徑"),
+        ("Account {0} was added to XIVLauncher and synced with Enhancer.", "已將帳號 {0} 新增至 XIVLauncher，並與 Enhancer 同步。"),
         ("FFLogs", "FFLogs（戰鬥紀錄分析）"),
         ("https://... or local program path", "https://... 或本機程式路徑"),
-        ("Shortcut URL or local program path", "捷徑網址或本機程式路徑")
+        ("Shortcut URL or local program path", "捷徑網址或本機程式路徑"),
         ("Checking for the latest Beta...", "正在檢查最新測試版..."),
         ("Beta is up to date ({0}).", "測試版已是最新版本（{0}）。"),
         ("Current Beta {0} is up to date.", "目前 Beta 版本 {0} 已是最新版本。"),
         ("Beta update failed: {0}", "測試版更新失敗：{0}"),
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "測試版更新失敗，目前安裝的版本未受到變更。\n\n{0}"),
         ("Beta Update", "測試版更新"),
-        ("Beta Update Failed", "測試版更新失敗")
-        ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher 已關閉，尚未新增帳號。新增帳號按鈕已恢復，可以再次使用。")
+        ("Beta Update Failed", "測試版更新失敗"),
+        ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher 已關閉，尚未新增帳號。新增帳號按鈕已恢復，可以再次使用。"),
         ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "開啟官方 XIVLauncher（不自動登入），方便管理啟動器與帳號設定。"),
         ("Opened XIVLauncher without logging in.", "已開啟 XIVLauncher（未自動登入）。"),
         ("Unable to open XIVLauncher", "無法開啟 XIVLauncher"),
-        ("Unable to open XIVLauncher: {0}", "無法開啟 XIVLauncher：{0}")
+        ("Unable to open XIVLauncher: {0}", "無法開啟 XIVLauncher：{0}"),
         ("Google Authenticator Import", "Google Authenticator 匯入"),
         ("Import an exported Google Authenticator QR code or paste its migration link. Images and secrets are processed locally.", "匯入 Google Authenticator 匯出的 QR Code，或貼上遷移連結。圖片與密鑰都會在本機處理。"),
         ("Migration Link", "遷移連結"),
