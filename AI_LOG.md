@@ -4,7 +4,7 @@ This file is the canonical handoff record for AI-assisted development. Update it
 
 ## Current working rules
 
-- Latest published Beta baseline: `beta-1.1.0.704` (`0e1755b1`). Active follow-up branch: `fix/character-sync-ui-and-running-game-warning`, based on `beta`. New feature work should use task-specific branches based on the current integration branch.
+- Latest published Beta baseline: `beta-1.1.0.706` (`0bba509b`). Active follow-up branch: `fix/manual-xivlauncher-character-mapping`, based on `beta`. New feature work should use task-specific branches based on the current integration branch.
 - Do not commit feature work directly to `main` or `beta` unless the project owner explicitly requests it.
 - Do not publish a Beta/Stable release unless the project owner explicitly says to publish.
 - Keep unrelated changes isolated and use small, descriptive commits.
@@ -87,9 +87,9 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
   - Full FFXIV character-folder snapshot and copy, including nested directories and chat-history files, with complete pre-sync target backup, content verification, rollback, and manual restore.
   - Mode-aware character-sync relaunch behavior and refreshed snapshot handling.
   - Semantic Dark / Light themes, shared semantic component styles, and the AI/theme handoff documentation.
-- Character Sync preserves its folder validation, reparse-point rejection, complete target backup, snapshot hash checks, rollback, and Stable/Beta storage isolation. Full-folder sync includes local chat history; the UI/docs must keep that disclosure visible. The follow-up branch now warns rather than hard-blocking when an FFXIV client is running.
+- Character Sync preserves its folder validation, reparse-point rejection, complete target backup, snapshot hash checks, rollback, and Stable/Beta storage isolation. Full-folder sync includes local chat history; the UI/docs must keep that disclosure visible. The latest Beta warns rather than hard-blocking when an FFXIV client is running.
 - Latest PR validation: GitHub Actions run #702 (`50366223003`) succeeded for commit `e23fd4da544090ec5475e7a57a017682d9e5c341`. Session tests, semantic theme validation, WCAG contrast checks, WPF build/publish, Beta publish output, installer builds, icon checks, and artifact uploads all passed.
-- The Beta prerelease publication step was skipped on the pull-request event by design. After PR #64 is merged, the push to `beta` must run the workflow with `BUILD_CHANNEL=Beta`; verify the resulting `beta-1.1.0.<run-number>` release and both Setup and Portable Windows x64 assets before reporting publication complete.
+- PR #64 was merged into `beta` as `0e1755b1`; PR #65 was merged as `0bba509b`. The push workflow created public prerelease `beta-1.1.0.706` with Setup and Portable Windows x64 assets. Stable remained untouched.
 - Stable branch and Stable release must remain untouched.
 - Manual verification is still required on a real Windows desktop for Print Screen behavior, character-folder copy/restore against real game data, and Light/Dark visual states including dropdowns, focus, disabled controls, and dialogs. CI success does not replace these checks.
 
@@ -106,3 +106,19 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - CI should validate the explicit ComboBox templates, responsive work-area sizing, warning path, and absence of service-level `EnsureGameClosed` guards.
 - This follow-up has not been authorized for merge or Beta publication. Keep it on the task branch/PR until the owner explicitly approves release.
 - Manual Windows validation remains required: first-open fit on 16:9 and shorter screens, visible folder IDs/account display names in all four ComboBoxes, snapshot/copy/restore while the client is open after logging out to the title screen, and warning cancellation/continue behavior for automatic login sync.
+
+
+## Manual XIVLauncher account-to-character mapping — 2026-12-19
+
+- Owner reported that automatic-sync linking refused to save because `XivLauncherAccount.CharacterName` and `CharacterWorld` were empty even after logging into the alt and manually identifying its `FFXIV_CHR...` folder.
+- The app reads `ChosenCharacterName` and `ChosenCharacterWorld` from `%APPDATA%\\XIVLauncher\\accountsList.json`. These fields are optional in XIVLauncher's `XivAccount` model and may be empty. Do not tell users that simply logging in once guarantees these fields will be populated.
+- New `CharacterSyncIdentityGuard` policy:
+  - If both live account identity and saved mapping identity are present, compare name/world case-insensitively after trimming.
+  - If both are present and differ, block automatic sync to prevent overwriting the wrong character.
+  - If either side lacks a name or world, return `Unavailable`; do not treat missing metadata as a mismatch.
+- Manual linking now allows an account to be bound to the user-selected target folder after an explicit confirmation warning. Save optional character name/world as empty strings if XIVLauncher provides none.
+- Account mapping status explains that the selected folder is authoritative when identity is unavailable. Auto-login sync uses that target and reports that it could not independently verify the character identity.
+- Important limitation: the mapping is per XIVLauncher account ID, not an in-game character selection. If one service account can select multiple in-game characters and the launcher does not expose the selected character, user must ensure the next login is the intended character for the chosen folder.
+- Added `CharacterSyncIdentityGuardTests` for unavailable, matching, whitespace/case normalization, changed character, and changed world cases. CI validates the manual mapping confirmation and the mismatch-only blocking behavior.
+- This fix is in `fix/manual-xivlauncher-character-mapping`; it has not yet been authorized for merge or Beta publication. Stable remains untouched.
+- Manual Windows testing after Beta publication: select the known alt target folder, Link with missing launcher identity, confirm mapping saved; launch that account through Enhancer, verify the correct folder receives the source snapshot and status indicates identity was unavailable; verify that a known conflicting identity still blocks.
