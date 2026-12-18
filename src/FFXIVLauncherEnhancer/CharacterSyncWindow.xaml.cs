@@ -349,7 +349,7 @@ public partial class CharacterSyncWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = L("Unable to save source snapshot.") + " " + ex.Message;
-            MessageBox.Show(this, ex.Message, L("Character snapshot failed"),
+            MessageBox.Show(this, L(ex.Message), L("Character snapshot failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -436,7 +436,7 @@ public partial class CharacterSyncWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = L("Character sync failed.") + " " + ex.Message;
-            MessageBox.Show(this, ex.Message, L("Character sync failed"),
+            MessageBox.Show(this, L(ex.Message), L("Character sync failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -475,7 +475,7 @@ public partial class CharacterSyncWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = L("Unable to restore the target backup.") + " " + ex.Message;
-            MessageBox.Show(this, ex.Message, L("Restore failed"),
+            MessageBox.Show(this, L(ex.Message), L("Restore failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
