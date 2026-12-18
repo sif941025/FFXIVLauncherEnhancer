@@ -21,7 +21,7 @@
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style x:Key="AccountListBoxItemStyle" TargetType="{x:Type ListBoxItem}">
+        <Style x:Key="AccountListBoxItemStyle" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource BaseListBoxItemStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -52,13 +52,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style TargetType="TextBox">
+        <Style TargetType="TextBox" BasedOn="{StaticResource BaseTextBoxStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_374151}"/>
             <Setter Property="Padding" Value="9,7"/>
         </Style>
-        <Style x:Key="LaunchModeComboBoxItemStyle" TargetType="{x:Type ComboBoxItem}">
+        <Style x:Key="LaunchModeComboBoxItemStyle" TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource BaseComboBoxItemStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_191F2B}"/>
@@ -95,7 +95,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="LaunchModeComboBoxStyle" TargetType="{x:Type ComboBox}">
+        <Style x:Key="LaunchModeComboBoxStyle" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource BaseComboBoxStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_4A5670}"/>
