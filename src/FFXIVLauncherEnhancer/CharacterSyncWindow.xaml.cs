@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using Microsoft.Win32;
 using FFXIVLauncherEnhancer.Models;
@@ -11,15 +13,14 @@ public partial class CharacterSyncWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly CharacterSyncService _service = new();
+    private readonly CharacterSyncBatchService _batch;
     private readonly Action _saveSettings;
-    private readonly IReadOnlyList<XivLauncherAccount> _accounts;
     private readonly ObservableCollection<CharacterFolderChoice> _characters = [];
-    private readonly ObservableCollection<AccountChoice> _accountChoices = [];
+    private readonly ObservableCollection<SyncTargetChoice> _targetChoices = [];
     private bool _refreshing;
 
     public CharacterSyncWindow(
         AppSettings settings,
-        IReadOnlyList<XivLauncherAccount> accounts,
         string? gameExecutablePath,
         Action saveSettings)
     {
@@ -29,9 +30,13 @@ public partial class CharacterSyncWindow : Window
 
         _settings = settings;
         _saveSettings = saveSettings;
-        _accounts = accounts;
+        _batch = new CharacterSyncBatchService(_service);
         _settings.CharacterFolderLabels ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        _settings.CharacterSyncTargets ??= [];
         _settings.CharacterSyncAccountMappings ??= [];
+
+        if (CharacterSyncSettingsMigration.MigrateLegacyAccountMappings(_settings))
+            _saveSettings();
 
         LocalizationService.Apply(this, _settings.Language);
 
@@ -41,26 +46,15 @@ public partial class CharacterSyncWindow : Window
 
         SourceCharacterComboBox.ItemsSource = _characters;
         TargetCharacterComboBox.ItemsSource = _characters;
-        AccountTargetFolderComboBox.ItemsSource = _characters;
-
-        _accountChoices.Clear();
-        foreach (var account in _accounts.OrderBy(account => account.UserName, StringComparer.OrdinalIgnoreCase))
-        {
-            _accountChoices.Add(new AccountChoice(
-                account,
-                account.UserName + " — " + account.DisplayName));
-        }
-        AccountSyncComboBox.ItemsSource = _accountChoices;
+        SyncTargetsListView.ItemsSource = _targetChoices;
+        AutoSyncBeforeLaunchCheckBox.IsChecked = _settings.CharacterSyncAutoSyncBeforeLaunch;
 
         RefreshCharacters();
-
-        if (_accountChoices.Count > 0)
-            AccountSyncComboBox.SelectedIndex = 0;
-        else
-            AccountMappingStatusTextBlock.Text = L("No XIVLauncher accounts are currently available. Add or sync an account first.");
     }
 
     private string L(string text) => LocalizationService.Translate(text, _settings.Language);
+    private string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, _settings.Language, args);
 
     private void FitToWorkingArea()
     {
@@ -70,7 +64,6 @@ public partial class CharacterSyncWindow : Window
 
         var maxWidth = Math.Max(480, workArea.Width * 0.96);
         var maxHeight = Math.Max(360, workArea.Height * 0.92);
-
         MinWidth = Math.Min(MinWidth, maxWidth);
         MinHeight = Math.Min(MinHeight, maxHeight);
         MaxWidth = maxWidth;
@@ -92,9 +85,20 @@ public partial class CharacterSyncWindow : Window
             MessageBoxImage.Warning) == MessageBoxResult.Yes;
     }
 
+    private bool ConfirmSyncTargets(int targetCount)
+    {
+        var answer = MessageBox.Show(
+            this,
+            F("Copy the latest complete folder from the master character to {0} target character(s)? Matching files will be overwritten. Target-only files are kept. Each target receives a complete backup first. All nested folders, including local chat history, are included.", targetCount),
+            L("Confirm character sync"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        return answer == MessageBoxResult.Yes;
+    }
+
     private CharacterFolderChoice? SelectedSource => SourceCharacterComboBox.SelectedItem as CharacterFolderChoice;
-    private CharacterFolderChoice? SelectedTarget => TargetCharacterComboBox.SelectedItem as CharacterFolderChoice;
-    private AccountChoice? SelectedAccount => AccountSyncComboBox.SelectedItem as AccountChoice;
+    private CharacterFolderChoice? SelectedAddTarget => TargetCharacterComboBox.SelectedItem as CharacterFolderChoice;
+    private SyncTargetChoice? SelectedSyncTarget => SyncTargetsListView.SelectedItem as SyncTargetChoice;
 
     private void SaveCurrentPreferences()
     {
@@ -113,8 +117,7 @@ public partial class CharacterSyncWindow : Window
 
             CharacterDataDirectoryTextBox.Text = path;
             var previousSourceId = SelectedSource?.Id ?? _settings.CharacterSyncSourceFolderId;
-            var previousTargetId = SelectedTarget?.Id;
-            var previousAccountTargetId = (AccountTargetFolderComboBox.SelectedItem as CharacterFolderChoice)?.Id;
+            var previousAddTargetId = SelectedAddTarget?.Id;
 
             var folders = _service.GetCharacterFolders(path);
             _characters.Clear();
@@ -128,29 +131,31 @@ public partial class CharacterSyncWindow : Window
                 _characters.Add(new CharacterFolderChoice(folder, display));
             }
 
-            SourceCharacterComboBox.SelectedItem = _characters.FirstOrDefault(item =>
-                string.Equals(item.Id, previousSourceId, StringComparison.OrdinalIgnoreCase))
-                ?? _characters.FirstOrDefault();
+            // Never silently choose a master for the user. The source remains empty until
+            // the player explicitly selects the character whose settings should be authoritative.
+            SourceCharacterComboBox.SelectedItem = string.IsNullOrWhiteSpace(previousSourceId)
+                ? null
+                : _characters.FirstOrDefault(item =>
+                    string.Equals(item.Id, previousSourceId, StringComparison.OrdinalIgnoreCase));
 
             TargetCharacterComboBox.SelectedItem = _characters.FirstOrDefault(item =>
-                string.Equals(item.Id, previousTargetId, StringComparison.OrdinalIgnoreCase))
+                string.Equals(item.Id, previousAddTargetId, StringComparison.OrdinalIgnoreCase))
                 ?? _characters.FirstOrDefault(item =>
                     !string.Equals(item.Id, SelectedSource?.Id, StringComparison.OrdinalIgnoreCase));
 
-            AccountTargetFolderComboBox.SelectedItem = _characters.FirstOrDefault(item =>
-                string.Equals(item.Id, previousAccountTargetId, StringComparison.OrdinalIgnoreCase));
-
             _settings.CharacterDataDirectoryPath = path;
+            if (SelectedSource is not null)
+                _settings.CharacterSyncSourceFolderId = SelectedSource.Id;
             _saveSettings();
 
             UpdateTargetLabelText();
             UpdateSnapshotStatus();
+            RefreshTargetChoices();
 
             if (_characters.Count == 0)
                 StatusTextBlock.Text = L("No FFXIV_CHR character folders were found. Check the directory or choose another folder.");
             else
-                StatusTextBlock.Text = LocalizationService.Format(
-                    "Detected {0} character folder(s).", _settings.Language, _characters.Count);
+                StatusTextBlock.Text = F("Detected {0} character folder(s).", _characters.Count);
         }
         catch (Exception ex)
         {
@@ -160,8 +165,38 @@ public partial class CharacterSyncWindow : Window
         {
             _refreshing = false;
         }
+    }
 
-        UpdateAccountMappingStatus();
+    private void RefreshTargetChoices()
+    {
+        var selectedId = SelectedSyncTarget?.FolderId;
+        _targetChoices.Clear();
+
+        foreach (var target in _settings.CharacterSyncTargets)
+        {
+            var folder = _characters.FirstOrDefault(item =>
+                string.Equals(item.Id, target.FolderId, StringComparison.OrdinalIgnoreCase));
+            var displayName = folder?.DisplayName ?? F("{0} (not found)", target.FolderId);
+            _targetChoices.Add(new SyncTargetChoice(target, displayName, SaveTargetSettings));
+        }
+
+        SyncTargetsListView.SelectedItem = _targetChoices.FirstOrDefault(item =>
+            string.Equals(item.FolderId, selectedId, StringComparison.OrdinalIgnoreCase));
+        UpdateTargetListStatus();
+    }
+
+    private void UpdateTargetListStatus()
+    {
+        var enabled = _settings.CharacterSyncTargets.Count(target => target.AutoSyncEnabled);
+        TargetListStatusTextBlock.Text = F(
+            "{0} target(s) configured · {1} enabled for automatic sync.",
+            _settings.CharacterSyncTargets.Count, enabled);
+    }
+
+    private void SaveTargetSettings()
+    {
+        _saveSettings();
+        UpdateTargetListStatus();
     }
 
     private void UpdateSnapshotStatus()
@@ -169,14 +204,14 @@ public partial class CharacterSyncWindow : Window
         var source = SelectedSource;
         if (source is null)
         {
-            SourceSnapshotStatusTextBlock.Text = L("No source character is selected.");
+            SourceSnapshotStatusTextBlock.Text = L("No master character is selected.");
             return;
         }
 
         var snapshot = _service.GetLatestSnapshotDirectory(source.Id);
         if (snapshot is null)
         {
-            SourceSnapshotStatusTextBlock.Text = L("No saved snapshot for this source character yet.");
+            SourceSnapshotStatusTextBlock.Text = L("No saved snapshot for this master character yet. Launch-time sync creates a fresh snapshot automatically.");
             return;
         }
 
@@ -195,9 +230,9 @@ public partial class CharacterSyncWindow : Window
                 : L("Saved snapshot");
             var files = _service.GetSnapshotFileNames(snapshot);
             var directories = _service.GetSnapshotDirectoryNames(snapshot);
-            SourceSnapshotStatusTextBlock.Text = LocalizationService.Format(
-                "Full folder snapshot: {0} files · {1} folders · {2}",
-                _settings.Language, files.Count, directories.Count, captured);
+            SourceSnapshotStatusTextBlock.Text = F(
+                "Latest full-folder snapshot: {0} files · {1} folders · {2}",
+                files.Count, directories.Count, captured);
         }
         catch
         {
@@ -207,59 +242,15 @@ public partial class CharacterSyncWindow : Window
 
     private void UpdateTargetLabelText()
     {
-        if (SelectedTarget is null)
+        if (SelectedAddTarget is null)
         {
             TargetCharacterLabelTextBox.Text = string.Empty;
             return;
         }
 
-        _settings.CharacterFolderLabels.TryGetValue(SelectedTarget.Id, out var label);
+        _settings.CharacterFolderLabels.TryGetValue(SelectedAddTarget.Id, out var label);
         TargetCharacterLabelTextBox.Text = label ?? string.Empty;
     }
-
-    private void UpdateAccountMappingStatus()
-    {
-        if (SelectedAccount is null)
-        {
-            AccountMappingStatusTextBlock.Text = L("No XIVLauncher accounts are currently available. Add or sync an account first.");
-            return;
-        }
-
-        var mapping = FindMapping(SelectedAccount.Account.Id);
-        if (mapping is null)
-        {
-            AccountMappingStatusTextBlock.Text = L("This account has no automatic character sync mapping.");
-            return;
-        }
-
-        var target = _characters.FirstOrDefault(item =>
-            string.Equals(item.Id, mapping.TargetFolderId, StringComparison.OrdinalIgnoreCase));
-        if (target is null)
-        {
-            AccountMappingStatusTextBlock.Text = L("The linked character folder is not currently available. Refresh the folder list.");
-            return;
-        }
-
-        var identityStatus = CharacterSyncIdentityGuard.Compare(
-            SelectedAccount.Account.CharacterName,
-            SelectedAccount.Account.CharacterWorld,
-            mapping.CharacterName,
-            mapping.CharacterWorld);
-        AccountMappingStatusTextBlock.Text = identityStatus switch
-        {
-            CharacterSyncIdentityStatus.Matches => LocalizationService.Format(
-                "Linked to {0}. The remembered character is {1} @ {2}.",
-                _settings.Language, target.DisplayName, mapping.CharacterName, mapping.CharacterWorld),
-            CharacterSyncIdentityStatus.Mismatch => L("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder."),
-            _ => LocalizationService.Format(
-                "Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.",
-                _settings.Language, target.DisplayName)
-        };
-    }
-
-    private CharacterSyncAccountMapping? FindMapping(string accountId) =>
-        _settings.CharacterSyncAccountMappings.FirstOrDefault(mapping =>
-            string.Equals(mapping.AccountId, accountId, StringComparison.OrdinalIgnoreCase));
 
     private void RefreshCharactersButton_Click(object sender, RoutedEventArgs e) => RefreshCharacters();
 
@@ -287,8 +278,14 @@ public partial class CharacterSyncWindow : Window
         if (_refreshing)
             return;
 
+        if (SelectedSource is not null)
+        {
+            _settings.CharacterSyncSourceFolderId = SelectedSource.Id;
+            _saveSettings();
+        }
+
         UpdateSnapshotStatus();
-        UpdateAccountMappingStatus();
+        RefreshTargetChoices();
     }
 
     private void TargetCharacterComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -299,24 +296,71 @@ public partial class CharacterSyncWindow : Window
         UpdateTargetLabelText();
     }
 
-    private void SaveTargetCharacterLabelButton_Click(object sender, RoutedEventArgs e)
+    private void AutoSyncBeforeLaunchCheckBox_Click(object sender, RoutedEventArgs e)
     {
-        var target = SelectedTarget;
-        if (target is null)
+        _settings.CharacterSyncAutoSyncBeforeLaunch = AutoSyncBeforeLaunchCheckBox.IsChecked == true;
+        _saveSettings();
+        StatusTextBlock.Text = _settings.CharacterSyncAutoSyncBeforeLaunch
+            ? L("Automatic sync before launch is enabled.")
+            : L("Automatic sync before launch is disabled.");
+    }
+
+    private void AddTargetButton_Click(object sender, RoutedEventArgs e)
+    {
+        var target = SelectedAddTarget;
+        var source = SelectedSource;
+        if (target is null || source is null)
         {
-            StatusTextBlock.Text = L("Select a target character before saving its name.");
+            StatusTextBlock.Text = L("Select a master character and a target character folder first.");
+            return;
+        }
+
+        if (string.Equals(source.Id, target.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            StatusTextBlock.Text = L("The master character cannot also be a sync target.");
+            return;
+        }
+
+        if (_settings.CharacterSyncTargets.Any(item =>
+                string.Equals(item.FolderId, target.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusTextBlock.Text = L("This character folder is already in the sync target list.");
+            SyncTargetsListView.SelectedItem = _targetChoices.FirstOrDefault(item =>
+                string.Equals(item.FolderId, target.Id, StringComparison.OrdinalIgnoreCase));
             return;
         }
 
         var label = TargetCharacterLabelTextBox.Text.Trim();
-        if (label.Length == 0)
-            _settings.CharacterFolderLabels.Remove(target.Id);
-        else
+        if (label.Length > 0)
             _settings.CharacterFolderLabels[target.Id] = label;
 
+        _settings.CharacterSyncTargets.Add(new CharacterSyncTarget
+        {
+            FolderId = target.Id,
+            AutoSyncEnabled = true
+        });
+
         _saveSettings();
-        RefreshCharacters();
-        StatusTextBlock.Text = L("Character folder label saved.");
+        RefreshTargetChoices();
+        SyncTargetsListView.SelectedItem = _targetChoices.FirstOrDefault(item =>
+            string.Equals(item.FolderId, target.Id, StringComparison.OrdinalIgnoreCase));
+        StatusTextBlock.Text = F("Added {0} to the sync target list.", target.DisplayName);
+    }
+
+    private void RemoveSelectedTargetButton_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = SelectedSyncTarget;
+        if (selected is null)
+        {
+            StatusTextBlock.Text = L("Select a sync target to remove.");
+            return;
+        }
+
+        _settings.CharacterSyncTargets.RemoveAll(target =>
+            string.Equals(target.FolderId, selected.FolderId, StringComparison.OrdinalIgnoreCase));
+        _saveSettings();
+        RefreshTargetChoices();
+        StatusTextBlock.Text = F("Removed {0} from the sync target list.", selected.DisplayName);
     }
 
     private void SaveSourceSnapshotButton_Click(object sender, RoutedEventArgs e)
@@ -324,7 +368,7 @@ public partial class CharacterSyncWindow : Window
         var source = SelectedSource;
         if (source is null)
         {
-            StatusTextBlock.Text = L("Select a source character first.");
+            StatusTextBlock.Text = L("Select a master character first.");
             return;
         }
 
@@ -335,103 +379,71 @@ public partial class CharacterSyncWindow : Window
         {
             SaveCurrentPreferences();
             _settings.CharacterSyncSourceFolderId = source.Id;
-            _saveSettings();
-
             var result = _service.CreateFullFolderSnapshot(
                 CharacterDataDirectoryTextBox.Text.Trim(), source.Id);
 
             UpdateSnapshotStatus();
-            StatusTextBlock.Text = LocalizationService.Format(
-                "Full character folder snapshot saved: {0} files across {1} folders.",
-                _settings.Language, result.FileCount,
-                _service.GetSnapshotDirectoryNames(result.Location).Count);
+            StatusTextBlock.Text = F(
+                "Full master-character snapshot saved: {0} files across {1} folders.",
+                result.FileCount, _service.GetSnapshotDirectoryNames(result.Location).Count);
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = L("Unable to save source snapshot.") + " " + ex.Message;
+            StatusTextBlock.Text = L("Unable to save the master character snapshot.") + " " + ex.Message;
             MessageBox.Show(this, L(ex.Message), L("Character snapshot failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
-    private void ApplySnapshotButton_Click(object sender, RoutedEventArgs e)
+    private void SyncSelectedTargetButton_Click(object sender, RoutedEventArgs e)
+    {
+        var target = SelectedSyncTarget;
+        if (target is null)
+        {
+            StatusTextBlock.Text = L("Select a sync target first.");
+            return;
+        }
+
+        RunManualSync([target.Model]);
+    }
+
+    private void SyncAllEnabledTargetsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = _settings.CharacterSyncTargets.Where(target => target.AutoSyncEnabled).ToList();
+        if (enabled.Count == 0)
+        {
+            StatusTextBlock.Text = L("There are no enabled sync targets.");
+            return;
+        }
+
+        RunManualSync(enabled);
+    }
+
+    private void RunManualSync(IReadOnlyList<CharacterSyncTarget> targets)
     {
         var source = SelectedSource;
-        var target = SelectedTarget;
-        if (source is null || target is null)
+        if (source is null)
         {
-            StatusTextBlock.Text = L("Select both a source and target character.");
+            StatusTextBlock.Text = L("Select a master character first.");
             return;
         }
 
-        if (string.Equals(source.Id, target.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            StatusTextBlock.Text = L("The source and target must be different characters.");
+        if (targets.Count == 0 || !ConfirmContinueWhileGameRunning())
             return;
-        }
 
-        if (!ConfirmContinueWhileGameRunning())
+        if (!ConfirmSyncTargets(targets.Count))
             return;
 
         try
         {
-            var snapshot = _service.GetLatestSnapshotDirectory(source.Id);
-            if (snapshot is null || !_service.IsFullFolderSnapshot(snapshot))
-            {
-                var prompt = snapshot is null
-                    ? LocalizationService.Format(
-                        "No full-folder snapshot exists for {0}. Save the entire source character folder now?",
-                        _settings.Language, source.DisplayName)
-                    : LocalizationService.Format(
-                        "The latest snapshot for {0} is an older selective-file snapshot. Create a new full-folder snapshot before continuing?",
-                        _settings.Language, source.DisplayName);
-
-                var refreshAnswer = MessageBox.Show(
-                    this,
-                    prompt + Environment.NewLine + Environment.NewLine +
-                    L("The snapshot includes every file and subfolder, including chat logs."),
-                    L("Create full-folder snapshot"),
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-                if (refreshAnswer != MessageBoxResult.Yes)
-                    return;
-
-                SaveCurrentPreferences();
-                _settings.CharacterSyncSourceFolderId = source.Id;
-                _saveSettings();
-
-                var refreshed = _service.CreateFullFolderSnapshot(
-                    CharacterDataDirectoryTextBox.Text.Trim(), source.Id);
-                snapshot = refreshed.Location;
-                UpdateSnapshotStatus();
-                StatusTextBlock.Text = LocalizationService.Format(
-                    "Full character folder snapshot saved: {0} files across {1} folders.",
-                    _settings.Language, refreshed.FileCount,
-                    _service.GetSnapshotDirectoryNames(refreshed.Location).Count);
-            }
-
-            var answer = MessageBox.Show(
-                this,
-                LocalizationService.Format(
-                    "Copy the entire character folder from {0} to {1}? All matching files will be overwritten. Files that exist only in the target will be kept. A complete backup of the target folder will be created first. The copy includes subfolders and chat logs.",
-                    _settings.Language, source.DisplayName, target.DisplayName),
-                L("Confirm full character folder sync"),
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (answer != MessageBoxResult.Yes)
-                return;
-
             SaveCurrentPreferences();
             _settings.CharacterSyncSourceFolderId = source.Id;
+            var result = _batch.SyncTargets(
+                CharacterDataDirectoryTextBox.Text.Trim(), source.Id, targets);
             _saveSettings();
-
-            var result = _service.ApplyFullFolderSnapshot(
-                snapshot!, CharacterDataDirectoryTextBox.Text.Trim(), target.Id);
-
-            StatusTextBlock.Text = LocalizationService.Format(
-                "Copied {0} files to {1}. Complete target backup: {2}",
-                _settings.Language, result.FileCount, target.DisplayName,
-                result.BackupPath ?? result.Location);
+            UpdateSnapshotStatus();
+            RefreshTargetChoices();
+            ShowBatchResult(result);
         }
         catch (Exception ex)
         {
@@ -441,12 +453,38 @@ public partial class CharacterSyncWindow : Window
         }
     }
 
+    private void ShowBatchResult(CharacterSyncBatchResult result)
+    {
+        var summary = F(
+            "Sync finished: {0} target(s) updated, {1} failed, {2} file(s) copied.",
+            result.SuccessCount, result.FailureCount, result.TotalFilesCopied);
+        var details = result.Targets.Select(target =>
+        {
+            var name = _settings.CharacterFolderLabels.TryGetValue(target.FolderId, out var label) &&
+                       !string.IsNullOrWhiteSpace(label)
+                ? label
+                : target.FolderId;
+            return target.Success
+                ? F("✓ {0}: {1} file(s) copied.", name, target.FileCount)
+                : F("✗ {0}: {1}", name, L(target.Error ?? "Unknown sync error"));
+        });
+        var message = summary + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, details);
+        StatusTextBlock.Text = summary;
+
+        if (!result.Success)
+            MessageBox.Show(this, message, L("Some character sync targets failed"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        else
+            MessageBox.Show(this, message, L("Character sync completed"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void RestoreBackupButton_Click(object sender, RoutedEventArgs e)
     {
-        var target = SelectedTarget;
+        var target = SelectedSyncTarget;
         if (target is null)
         {
-            StatusTextBlock.Text = L("Select a target character first.");
+            StatusTextBlock.Text = L("Select a sync target first.");
             return;
         }
 
@@ -455,9 +493,8 @@ public partial class CharacterSyncWindow : Window
 
         var answer = MessageBox.Show(
             this,
-            LocalizationService.Format(
-                "Restore the latest pre-sync backup for {0}? This replaces the files included in that backup and removes files that did not exist before the sync.",
-                _settings.Language, target.DisplayName),
+            F("Restore the latest pre-sync backup for {0}? This replaces the files included in that backup and removes files that did not exist before the sync.",
+                target.DisplayName),
             L("Confirm restore"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
@@ -467,10 +504,10 @@ public partial class CharacterSyncWindow : Window
         try
         {
             var result = _service.RestoreLatestBackup(
-                CharacterDataDirectoryTextBox.Text.Trim(), target.Id);
-            StatusTextBlock.Text = LocalizationService.Format(
+                CharacterDataDirectoryTextBox.Text.Trim(), target.FolderId);
+            StatusTextBlock.Text = F(
                 "Backup restored for {0}. Restored or removed {1} file(s).",
-                _settings.Language, target.DisplayName, result.FileCount);
+                target.DisplayName, result.FileCount);
         }
         catch (Exception ex)
         {
@@ -478,102 +515,6 @@ public partial class CharacterSyncWindow : Window
             MessageBox.Show(this, L(ex.Message), L("Restore failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-    }
-
-    private void AccountSyncComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (_refreshing)
-            return;
-
-        var account = SelectedAccount?.Account;
-        var mapping = account is null ? null : FindMapping(account.Id);
-        AccountTargetFolderComboBox.SelectedItem = mapping is null
-            ? null
-            : _characters.FirstOrDefault(item =>
-                string.Equals(item.Id, mapping.TargetFolderId, StringComparison.OrdinalIgnoreCase));
-
-        UpdateAccountMappingStatus();
-    }
-
-    private void SaveAccountMappingButton_Click(object sender, RoutedEventArgs e)
-    {
-        var account = SelectedAccount?.Account;
-        var target = AccountTargetFolderComboBox.SelectedItem as CharacterFolderChoice;
-        var source = SelectedSource;
-        var sourceId = source?.Id;
-
-        if (account is null || target is null)
-        {
-            StatusTextBlock.Text = L("Select an XIVLauncher account and a target character folder.");
-            return;
-        }
-
-        var latestSourceSnapshot = string.IsNullOrWhiteSpace(sourceId)
-            ? null
-            : _service.GetLatestSnapshotDirectory(sourceId);
-        if (source is null || latestSourceSnapshot is null || !_service.IsFullFolderSnapshot(latestSourceSnapshot))
-        {
-            StatusTextBlock.Text = L("Save a full-folder source snapshot before creating an automatic login mapping.");
-            return;
-        }
-
-        if (string.Equals(sourceId, target.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            StatusTextBlock.Text = L("The automatic sync target must be different from the source character.");
-            return;
-        }
-
-        var hasRememberedIdentity =
-            !string.IsNullOrWhiteSpace(account.CharacterName) &&
-            !string.IsNullOrWhiteSpace(account.CharacterWorld);
-        if (!hasRememberedIdentity)
-        {
-            var manualLinkAnswer = MessageBox.Show(
-                this,
-                L("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?"),
-                L("Confirm manual character mapping"),
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (manualLinkAnswer != MessageBoxResult.Yes)
-                return;
-        }
-
-        _settings.CharacterSyncSourceFolderId = sourceId;
-        _settings.CharacterSyncAccountMappings.RemoveAll(mapping =>
-            string.Equals(mapping.AccountId, account.Id, StringComparison.OrdinalIgnoreCase));
-        _settings.CharacterSyncAccountMappings.Add(new CharacterSyncAccountMapping
-        {
-            AccountId = account.Id,
-            TargetFolderId = target.Id,
-            CharacterName = account.CharacterName?.Trim() ?? string.Empty,
-            CharacterWorld = account.CharacterWorld?.Trim() ?? string.Empty
-        });
-
-        _saveSettings();
-        UpdateAccountMappingStatus();
-        StatusTextBlock.Text = hasRememberedIdentity
-            ? LocalizationService.Format(
-                "Automatic sync linked: {0} will receive the source snapshot before login.",
-                _settings.Language, target.DisplayName)
-            : LocalizationService.Format(
-                "Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.",
-                _settings.Language, target.DisplayName);
-    }
-
-    private void RemoveAccountMappingButton_Click(object sender, RoutedEventArgs e)
-    {
-        var account = SelectedAccount?.Account;
-        if (account is null)
-            return;
-
-        var removed = _settings.CharacterSyncAccountMappings.RemoveAll(mapping =>
-            string.Equals(mapping.AccountId, account.Id, StringComparison.OrdinalIgnoreCase));
-
-        _saveSettings();
-        UpdateAccountMappingStatus();
-        StatusTextBlock.Text = removed > 0
-            ? L("Automatic sync mapping removed.")
-            : L("This account had no automatic sync mapping.");
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
@@ -585,9 +526,38 @@ public partial class CharacterSyncWindow : Window
         public string DisplayName { get; } = displayName;
     }
 
-    private sealed class AccountChoice(XivLauncherAccount account, string displayName)
+    private sealed class SyncTargetChoice : INotifyPropertyChanged
     {
-        public XivLauncherAccount Account { get; } = account;
-        public string DisplayName { get; } = displayName;
+        private readonly CharacterSyncTarget _model;
+        private readonly Action _changed;
+
+        public SyncTargetChoice(CharacterSyncTarget model, string displayName, Action changed)
+        {
+            _model = model;
+            DisplayName = displayName;
+            _changed = changed;
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public CharacterSyncTarget Model => _model;
+        public string FolderId => _model.FolderId;
+        public string DisplayName { get; }
+        public string LastSyncedDisplay => _model.LastSyncedUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? LocalizationService.Translate("Never", LocalizationService.CurrentLanguage);
+        public bool AutoSyncEnabled
+        {
+            get => _model.AutoSyncEnabled;
+            set
+            {
+                if (_model.AutoSyncEnabled == value)
+                    return;
+                _model.AutoSyncEnabled = value;
+                OnPropertyChanged();
+                _changed();
+            }
+        }
+
+        private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

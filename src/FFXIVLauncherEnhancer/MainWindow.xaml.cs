@@ -67,7 +67,10 @@ public partial class MainWindow : Window
         _settings = _settingsStore.Load();
         _settings.CharacterFolderLabels ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         _settings.CharacterSyncSelectedFiles ??= ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
+        _settings.CharacterSyncTargets ??= [];
         _settings.CharacterSyncAccountMappings ??= [];
+        if (CharacterSyncSettingsMigration.MigrateLegacyAccountMappings(_settings))
+            SaveSettings();
         _settings.Language = LocalizationService.Normalize(_settings.Language);
         _settings.Theme = ThemeService.Normalize(_settings.Theme);
         ThemeService.Apply(_settings.Theme);
@@ -875,7 +878,6 @@ public partial class MainWindow : Window
     {
         var window = new CharacterSyncWindow(
             _settings,
-            _accounts.ToList(),
             _gamePathReader.ReadGameExecutablePath(),
             SaveSettings)
         {
@@ -1134,48 +1136,28 @@ public partial class MainWindow : Window
         await LaunchAccountAsync(account, candidate, launchMode);
     }
 
-    private bool TryApplyAutomaticCharacterSync(XivLauncherAccount account)
+    private bool TryApplyAutomaticCharacterSync()
     {
-        var mapping = _settings.CharacterSyncAccountMappings?.FirstOrDefault(item =>
-            string.Equals(item.AccountId, account.Id, StringComparison.OrdinalIgnoreCase));
-        if (mapping is null)
+        if (!_settings.CharacterSyncAutoSyncBeforeLaunch)
             return true;
 
-        var identityStatus = CharacterSyncIdentityGuard.Compare(
-            account.CharacterName,
-            account.CharacterWorld,
-            mapping.CharacterName,
-            mapping.CharacterWorld);
-        if (identityStatus == CharacterSyncIdentityStatus.Mismatch)
-        {
-            var changedCharacterMessage =
-                "Automatic character sync was blocked because XIVLauncher now remembers a different character for this account. " +
-                "Open Character Sync and update or remove the account mapping before logging in.";
-            StatusTextBlock.Text = L(changedCharacterMessage);
-            MessageBox.Show(this, L(changedCharacterMessage), L("Character sync blocked"),
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return false;
-        }
+        var enabledTargets = _settings.CharacterSyncTargets
+            .Where(target => target.AutoSyncEnabled)
+            .ToList();
+        if (enabledTargets.Count == 0)
+            return true;
 
-        var identityCouldNotBeVerified = identityStatus == CharacterSyncIdentityStatus.Unavailable;
-
-        // A running game can still write character data. Warn the user but allow
-        // them to continue explicitly; cancelling skips only this automatic sync.
         if (CharacterSyncService.IsFfxivRunning())
         {
             var continueSync = MessageBox.Show(
                 this,
-                LocalizationService.Translate(
-                    "An FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?",
-                    _settings.Language),
-                LocalizationService.Translate("FFXIV is running", _settings.Language),
+                L("An FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?"),
+                L("FFXIV is running"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
             if (continueSync != MessageBoxResult.Yes)
             {
-                StatusTextBlock.Text = LocalizationService.Translate(
-                    "Automatic character sync was skipped because an FFXIV client is running.",
-                    _settings.Language);
+                StatusTextBlock.Text = L("Automatic character sync was skipped because an FFXIV client is running.");
                 return true;
             }
         }
@@ -1185,51 +1167,62 @@ public partial class MainWindow : Window
             var dataDirectory = string.IsNullOrWhiteSpace(_settings.CharacterDataDirectoryPath)
                 ? CharacterSyncService.GetDefaultCharacterDataDirectory(_gamePathReader.ReadGameExecutablePath())
                 : _settings.CharacterDataDirectoryPath;
-
             if (!Directory.Exists(dataDirectory))
-                throw new DirectoryNotFoundException("The configured FFXIV character data directory does not exist. Open Character Sync and select the correct folder.");
+                throw new DirectoryNotFoundException(L("The configured FFXIV character data directory does not exist. Open Character Sync and select the correct folder."));
 
             var sourceId = _settings.CharacterSyncSourceFolderId;
             if (string.IsNullOrWhiteSpace(sourceId))
-                throw new InvalidOperationException("No source character snapshot is configured. Open Character Sync and save a source snapshot first.");
+                throw new InvalidOperationException(L("No master character is configured. Open Character Sync and select a master character first."));
 
-            var service = new CharacterSyncService();
-            var snapshot = service.GetLatestSnapshotDirectory(sourceId);
-            if (snapshot is null || !service.IsFullFolderSnapshot(snapshot))
-                throw new DirectoryNotFoundException("A full-folder source snapshot is missing. Open Character Sync and save the entire source character folder first.");
-
-            var target = service.FindCharacterFolder(dataDirectory, mapping.TargetFolderId);
-            var result = service.ApplyFullFolderSnapshot(snapshot, dataDirectory, target.Id);
+            var batch = new CharacterSyncBatchService().SyncEnabledTargets(
+                dataDirectory, sourceId, _settings.CharacterSyncTargets);
 
             _settings.CharacterDataDirectoryPath = dataDirectory;
             SaveSettings();
-            StatusTextBlock.Text = identityCouldNotBeVerified
-                ? F("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", result.FileCount)
-                : F("Automatic character sync completed: {0} file(s).", result.FileCount);
+
+            var summary = F(
+                "Automatic character sync finished: {0} target(s) updated, {1} failed, {2} file(s) copied.",
+                batch.SuccessCount, batch.FailureCount, batch.TotalFilesCopied);
+            if (!batch.Success)
+            {
+                var details = batch.Targets
+                    .Where(target => !target.Success)
+                    .Select(target =>
+                    {
+                        var label = _settings.CharacterFolderLabels.TryGetValue(target.FolderId, out var name) &&
+                                    !string.IsNullOrWhiteSpace(name)
+                            ? name
+                            : target.FolderId;
+                        return F("{0}: {1}", label, L(target.Error ?? "Unknown sync error"));
+                    });
+                var message = summary + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, details);
+                StatusTextBlock.Text = summary;
+                MessageBox.Show(this, message, L("Automatic character sync incomplete"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
+            StatusTextBlock.Text = summary;
             return true;
         }
         catch (Exception ex)
         {
-            var message = LocalizationService.Format(
-                "Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}",
-                _settings.Language,
+            var message = F(
+                "Automatic character sync failed. Launch was cancelled to avoid starting with outdated or partially synchronized character data.\n\n{0}",
                 ex.Message);
-            StatusTextBlock.Text = L("Automatic character sync failed; login was cancelled.") + " " + ex.Message;
-            MessageBox.Show(this,
-                message,
-                LocalizationService.Translate("Character sync blocked", _settings.Language),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            StatusTextBlock.Text = L("Automatic character sync failed; launch was cancelled.") + " " + ex.Message;
+            MessageBox.Show(this, message, L("Automatic character sync failed"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
     }
 
-    private async Task LaunchAccountAsync(
+        private async Task LaunchAccountAsync(
         XivLauncherAccount account,
         LauncherCandidate candidate,
         LaunchMode launchMode)
     {
-        if (!TryApplyAutomaticCharacterSync(account))
+        if (!TryApplyAutomaticCharacterSync())
             return;
 
         string? otpSecret = null;

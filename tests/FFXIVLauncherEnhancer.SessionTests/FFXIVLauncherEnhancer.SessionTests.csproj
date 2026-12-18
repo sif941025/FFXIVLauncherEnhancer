@@ -10,6 +10,7 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/QuickLinkSetting.cs" Link="Models/QuickLinkSetting.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/DalamudProfile.cs" Link="Models/DalamudProfile.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/CharacterSyncAccountMapping.cs" Link="Models/CharacterSyncAccountMapping.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Models/CharacterSyncTarget.cs" Link="Models/CharacterSyncTarget.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/AppSettings.cs" Link="Models/AppSettings.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/AppDataBackupService.cs" Link="Services/AppDataBackupService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/TotpGenerator.cs" Link="Services/TotpGenerator.cs" />
@@ -21,6 +22,8 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudInjectionDiagnostics.cs" Link="Services/DalamudInjectionDiagnostics.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/XivLauncherGamePathReader.cs" Link="Services/XivLauncherGamePathReader.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/CharacterSyncService.cs" Link="Services/CharacterSyncService.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/CharacterSyncSettingsMigration.cs" Link="Services/CharacterSyncSettingsMigration.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/CharacterSyncBatchService.cs" Link="Services/CharacterSyncBatchService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/CharacterSyncIdentityGuard.cs" Link="Services/CharacterSyncIdentityGuard.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/Ttmp2InspectionResult.cs" Link="Models/Ttmp2InspectionResult.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/Ttmp2Inspector.cs" Link="Services/Ttmp2Inspector.cs" />

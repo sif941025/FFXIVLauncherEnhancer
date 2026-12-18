@@ -45,8 +45,15 @@ public sealed class AppSettings
     public List<string> CharacterSyncSelectedFiles { get; set; } =
         ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
 
-    // Optional per-XIVLauncher-account target folder. Character name/world are stored as a guard
-    // when XIVLauncher provides them; otherwise the user's explicit folder selection is used.
+    // When enabled, Enhancer refreshes the master snapshot and synchronizes every enabled target
+    // before starting the game. This is independent of the selected XIVLauncher account.
+    public bool CharacterSyncAutoSyncBeforeLaunch { get; set; }
+
+    // Explicit target character folders. Each target can independently opt in to launch-time sync.
+    public List<CharacterSyncTarget> CharacterSyncTargets { get; set; } = [];
+
+    // Legacy account mappings are retained only so existing installations can be migrated once.
+    // New code must not use this collection for sync decisions.
     public List<CharacterSyncAccountMapping> CharacterSyncAccountMappings { get; set; } = [];
 
     // Startup update notifications can be disabled permanently by the user.

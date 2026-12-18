@@ -170,11 +170,6 @@
                        TextTrimming="CharacterEllipsis"
                        ToolTip="{Binding DisplayName}"/>
         </DataTemplate>
-        <DataTemplate x:Key="AccountChoiceDisplayTemplate">
-            <TextBlock Text="{Binding DisplayName}"
-                       TextTrimming="CharacterEllipsis"
-                       ToolTip="{Binding DisplayName}"/>
-        </DataTemplate>
     </Window.Resources>
 
     <Grid Margin="20">
@@ -187,7 +182,7 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock Text="Character Settings Sync" FontSize="24" FontWeight="Bold"
                        Foreground="{DynamicResource Brush.Text.Primary}"/>
-            <TextBlock Text="Copy a complete character folder to another character, including all files and subfolders, with a full backup for restore."
+            <TextBlock Text="Choose one master character as the source, then manage the character folders that receive its settings."
                        Margin="0,6,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap"/>
         </StackPanel>
@@ -222,7 +217,7 @@
                     <Border Grid.Column="0" Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                             BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,6,0">
                         <StackPanel>
-                            <TextBlock Text="Source character" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock Text="Master character (source)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <ComboBox x:Name="SourceCharacterComboBox"
                                       ItemTemplate="{StaticResource CharacterFolderChoiceDisplayTemplate}"
                                       SelectionChanged="SourceCharacterComboBox_SelectionChanged"/>
@@ -236,11 +231,11 @@
                     <Border Grid.Column="1" Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                             BorderThickness="1" CornerRadius="10" Padding="14" Margin="6,0,0,0">
                         <StackPanel>
-                            <TextBlock Text="Target character" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock Text="Add a sync target" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <ComboBox x:Name="TargetCharacterComboBox"
                                       ItemTemplate="{StaticResource CharacterFolderChoiceDisplayTemplate}"
                                       SelectionChanged="TargetCharacterComboBox_SelectionChanged"/>
-                            <TextBlock Text="Friendly character name (optional)" Margin="0,10,0,4"
+                            <TextBlock Text="Friendly name (optional)" Margin="0,10,0,4"
                                        FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -249,8 +244,11 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBox x:Name="TargetCharacterLabelTextBox" Grid.Column="0" Height="36"
                                          VerticalContentAlignment="Center"/>
-                                <Button Grid.Column="1" Content="Save Name" Click="SaveTargetCharacterLabelButton_Click"/>
+                                <Button Grid.Column="1" Content="Add to sync list" Click="AddTargetButton_Click"/>
                             </Grid>
+                            <TextBlock Text="Only folders you add to the list below can be overwritten by automatic sync."
+                                       Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -271,37 +269,45 @@
                 <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="Optional: sync automatically before login" FontSize="14" FontWeight="SemiBold"/>
-                        <TextBlock Text="Link an XIVLauncher account to the character folder you have identified. When you click Launch Game, Enhancer copies the latest full source snapshot into that target before opening XIVLauncher. If XIVLauncher provides a remembered character name and world, Enhancer checks them; if not, the manually selected folder is used."
+                        <TextBlock Text="Sync target list" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="The master character is the single source of truth. Every target in this list can be updated from it; no XIVLauncher account-to-character detection is required."
                                    FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
-                                   TextWrapping="Wrap" Margin="0,5,0,10"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.2*"/>
-                                <ColumnDefinition Width="1.2*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                <TextBlock Text="XIVLauncher account" FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="AccountSyncComboBox"
-                                          ItemTemplate="{StaticResource AccountChoiceDisplayTemplate}"
-                                          SelectionChanged="AccountSyncComboBox_SelectionChanged"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                <TextBlock Text="Target character folder" FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="AccountTargetFolderComboBox"
-                                          ItemTemplate="{StaticResource CharacterFolderChoiceDisplayTemplate}"/>
-                            </StackPanel>
-                            <Button Grid.Column="2" Content="Link" Click="SaveAccountMappingButton_Click"
-                                    VerticalAlignment="Bottom"/>
-                            <Button Grid.Column="3" Content="Unlink" Click="RemoveAccountMappingButton_Click"
-                                    VerticalAlignment="Bottom" Margin="0"/>
-                        </Grid>
-                        <TextBlock x:Name="AccountMappingStatusTextBlock" Text="No automatic account mapping selected."
+                                   TextWrapping="Wrap" Margin="0,5,0,8"/>
+                        <CheckBox x:Name="AutoSyncBeforeLaunchCheckBox"
+                                  Content="Automatically sync enabled targets before launching FFXIV"
+                                  Click="AutoSyncBeforeLaunchCheckBox_Click"
+                                  Margin="0,0,0,8"/>
+                        <ListView x:Name="SyncTargetsListView" Height="165"
+                                  SelectionMode="Single"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Auto sync" Width="82">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding AutoSyncEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          HorizontalAlignment="Center"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Header="Character" Width="160" DisplayMemberBinding="{Binding DisplayName}"/>
+                                    <GridViewColumn Header="Folder ID" Width="220" DisplayMemberBinding="{Binding FolderId}"/>
+                                    <GridViewColumn Header="Last synced" Width="125" DisplayMemberBinding="{Binding LastSyncedDisplay}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Remove selected" Click="RemoveSelectedTargetButton_Click"/>
+                            <Button Content="Sync selected now" Click="SyncSelectedTargetButton_Click"/>
+                            <Button Content="Sync all enabled targets now" Click="SyncAllEnabledTargetsButton_Click"/>
+                            <Button Content="Restore selected backup" Click="RestoreBackupButton_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TargetListStatusTextBlock"
+                                   Text="No sync targets have been added."
                                    FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,8,0,0"/>
-                        <TextBlock Text="Automatic sync copies all files and subfolders, including local chat history. If XIVLauncher reports a different remembered character, sync is blocked. If it provides no character identity, Enhancer uses the target folder you manually selected when linking. If a client is already running, Enhancer asks before syncing; you can continue or cancel."
+                        <TextBlock Text="Full-folder sync overwrites matching files and copies all subfolders, including local chat history. Each target is fully backed up before it is changed. Targets with automatic sync disabled are not copied during launch-time sync."
                                    FontSize="11" Foreground="{DynamicResource Brush.Status.Warning}"
                                    TextWrapping="Wrap" Margin="0,5,0,0"/>
                     </StackPanel>
@@ -313,11 +319,6 @@
             <TextBlock x:Name="StatusTextBlock" Text="Ready." TextWrapping="Wrap"
                        Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="12" Margin="0,0,0,10"/>
             <WrapPanel HorizontalAlignment="Right">
-                <Button x:Name="ApplySnapshotButton" Content="Copy Full Folder to Target"
-                        Click="ApplySnapshotButton_Click" Background="{DynamicResource Brush.Accent.Primary}"
-                        BorderBrush="{DynamicResource Brush.Accent.Focus}"/>
-                <Button x:Name="RestoreBackupButton" Content="Restore Latest Backup"
-                        Click="RestoreBackupButton_Click"/>
                 <Button Content="Close" Click="CloseButton_Click" Margin="0"/>
             </WrapPanel>
         </StackPanel>

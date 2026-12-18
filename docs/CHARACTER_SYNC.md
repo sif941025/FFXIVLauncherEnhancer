@@ -1,56 +1,55 @@
 # Character Sync (Beta)
 
-Character Sync transfers a complete local FFXIV character folder (FFXIV_CHR...) to another character folder. This mirrors the normal Windows Explorer folder-copy workflow instead of limiting transfers to a fixed list of DAT files.
+Character Sync uses one selected master character as the source of truth and an explicit list of target character folders. It does not depend on XIVLauncher identifying the character selected for a particular account.
 
-## Workflow
+## Initial setup
 
-1. For the most consistent result, log out of the source character to the title screen before capturing its files. Closing the entire FFXIV client is safest, but is not required.
-2. Open Character Sync in Enhancer and confirm the FFXIV character data directory.
-3. Select the source character and click **Save Full Folder Snapshot**.
-4. Select the target character and click **Copy Full Folder to Target**.
-5. Confirm the operation. Enhancer backs up the entire target folder, verifies the snapshot, then copies every source file and subfolder into the target.
-6. Use **Restore Latest Backup** to return the target folder to its exact pre-sync contents.
+1. Open Character Sync and confirm the FFXIV character data directory.
+2. Select the character whose settings should be the master source. Give it a friendly name in the folder label field if desired.
+3. In **Add a sync target**, select another detected `FFXIV_CHR...` folder. Optionally enter a friendly name, then click **Add to sync list**.
+4. Repeat for every character that should receive the master settings. Only folders explicitly added to this list can be modified by this feature.
+5. Use the checkbox in the target list to opt each character into or out of automatic launch-time synchronization.
+6. Enable **Automatically sync enabled targets before launching FFXIV** only when the master and target list are ready.
 
-If an FFXIV client is still running, Enhancer displays a risk warning before a manual snapshot, copy or restore. You may cancel or continue without closing the client.
+The master folder cannot also be a sync target. If you change the master later and it is already in the target list, remove it from the list before syncing.
 
-## Automatic sync before login
+## Automatic sync before launch
 
-1. Save a full-folder snapshot from the source character.
-2. In **XIVLauncher account**, select the account you use to launch the target character.
-3. In **Target character folder**, select the target `FFXIV_CHR...` folder you have already identified.
-4. Click **Link**. If XIVLauncher does not provide a remembered character name and world, Enhancer asks you to confirm that this manually selected folder belongs to the character launched by this account.
-5. Later, launch that account from Enhancer. The latest source snapshot is copied into the linked target folder before XIVLauncher opens.
-6. Use **Unlink** to remove the automatic mapping.
+When the global automatic-sync switch is enabled, launching a game through Enhancer does the following before opening XIVLauncher:
 
-XIVLauncher's `ChosenCharacterName` and `ChosenCharacterWorld` fields are optional and may be empty even after a successful login. Empty fields no longer prevent a manual link. When both the current account and saved mapping contain a character name and world, Enhancer compares them and blocks the sync if they conflict. When that identity is unavailable, Enhancer uses the target folder explicitly selected by the user and reports that it could not verify the character identity.
+1. Reads the latest contents of the selected master character folder and creates a fresh full-folder snapshot. It does not reuse an old snapshot.
+2. Synchronizes every target whose **Auto sync** checkbox is enabled.
+3. Creates a complete, independent backup of each target before changing it.
+4. Verifies the snapshot payload and applies it to each target. A failed target is reported, while the remaining targets are still attempted.
+5. If every enabled target succeeds, Enhancer proceeds to launch XIVLauncher. If any target fails, the launch is cancelled so the player is not told that a partially completed batch succeeded.
 
-This mapping is per XIVLauncher account ID. If one service account can launch multiple in-game characters, make sure the account's next login is the character corresponding to the selected target folder. The launcher does not provide enough information to distinguish multiple in-game characters when those identity fields are empty.
+This does not use the selected XIVLauncher account, `ChosenCharacterName`, or `ChosenCharacterWorld`. It therefore works even if XIVLauncher does not expose the selected in-game character. The tradeoff is intentional: every enabled target is updated before every launch through Enhancer, not just the character associated with the selected launcher account.
 
-## Copy behavior
+The automatic-sync switch is off by default for new installations. Existing per-account mappings are migrated to target folders; if the old installation had mappings and no new target list yet, automatic sync is enabled to preserve the previous opt-in intent. Migrated mappings are then cleared and are no longer used.
+
+Automatic sync runs only when the game is launched through Enhancer. Starting XIVLauncher directly or using another shortcut bypasses this pre-launch step.
+
+## Manual synchronization
+
+- **Sync selected now** updates only the selected target, even if its automatic-sync checkbox is off.
+- **Sync all enabled targets now** updates every target whose checkbox is on.
+- **Restore selected backup** restores the last complete pre-sync backup for the selected target.
+- **Save Full Folder Snapshot** manually captures the current master folder. Launch-time and manual target syncs create a new fresh snapshot automatically, so saving a snapshot first is not required.
+
+A manual batch tries every selected target. Each successful target keeps its own backup. If one target fails, other targets are still attempted and the result lists successes and failures separately.
+
+## Copy behavior and safety
 
 - All files are copied, including unknown or newly added DAT files.
-- All nested folders are copied, including the log folder and chat history.
-- A source file overwrites a target file at the same relative path.
-- Files and folders that exist only in the target are kept, matching the normal Windows Explorer copy/replace behavior.
-- The target keeps its own FFXIV_CHR folder ID. Enhancer copies the contents into the existing target folder; it does not rename the target folder to the source ID.
-- Full automatic login sync uses this same full-folder behavior. The UI warns that this includes local chat-history files.
-
-Because the log folder is included, the source character's local chat-history files are copied too. Review this before using the feature on a character belonging to another person.
-
-## Safety behavior
-
-- Snapshot, apply and restore are allowed while an FFXIV game process is running, but Enhancer warns first and lets the user cancel or continue.
-- For best results, log out of the character to the title screen before copying. The open client may still write its in-memory character state to disk during saves or when the character/client exits, potentially overwriting copied data. Fully closing FFXIV remains the safest option.
-- Automatic sync before login also warns when a game client is already running. If the user cancels, that automatic copy is skipped for the launch, but launching through XIVLauncher is not blocked.
-- Missing XIVLauncher chosen-character fields do not block a manually confirmed account-to-folder mapping. If the launcher provides both saved and current character identity, mismatches are still blocked; if identity is unavailable, the explicitly selected target folder is used and the UI reports that it could not verify the character.
-- Only direct FFXIV_CHR child folders are accepted.
-- Character folders or nested entries that are symbolic links / reparse points are rejected rather than followed.
-- Every source snapshot file and every target backup file is recorded with a relative path, length and SHA-256 hash.
-- The entire target folder is backed up before a copy begins.
-- The snapshot payload is verified before any target file is changed.
-- If the copy fails, Enhancer attempts to restore the entire target folder from the pre-sync backup.
-- Manual restore removes files introduced after the backup and restores files and directories that existed before the sync.
-- The target folder ID is never changed.
+- All nested folders are copied, including the log folder and local chat history.
+- A master file overwrites a target file at the same relative path.
+- Files and folders that exist only on the target are kept, matching the normal Windows Explorer copy/replace behavior.
+- The target keeps its own `FFXIV_CHR` folder ID. Enhancer copies the contents into the existing target folder; it does not rename the target folder to the master's ID.
+- Every target is fully backed up before it is changed. Snapshot payloads are verified before target files are modified. If a copy fails, Enhancer attempts to restore that target from its complete pre-sync backup.
+- If an FFXIV client is running, Enhancer warns before manual or automatic synchronization. You may continue or cancel. Declining an automatic-sync warning skips that sync for the launch but does not block the game from opening.
+- For best results, log out of the source character to the title screen before syncing. An open client may still write its in-memory character state to disk during saves or when the character/client exits; closing FFXIV remains safest.
+- Only direct FFXIV_CHR child folders are accepted. Character folders or nested entries that are symbolic links / reparse points are rejected rather than followed.
+- Local chat history is included. Review the target list carefully before syncing folders used by another person.
 
 Snapshots and target backups are stored under:
 
@@ -58,7 +57,3 @@ Snapshots and target backups are stored under:
 - Beta: %LOCALAPPDATA%\SIF Shifts\FFXIVLauncherEnhancer-Beta\CharacterSync
 
 Stable and Beta storage are deliberately isolated.
-
-## Existing selective-file snapshots
-
-Older snapshots created by the previous selective-DAT implementation are retained on disk, but they are not used for full-folder sync. Save a new full-folder snapshot from the source character before applying or linking automatic sync.
