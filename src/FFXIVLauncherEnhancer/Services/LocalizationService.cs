@@ -1841,6 +1841,7 @@ public static class LocalizationService
         ("Game-file imports require FFXIV closed. Penumbra imports create a separate mod folder and do not change DAT/INDEX files.", "遊戲檔案匯入前必須關閉 FFXIV。Penumbra 匯入會建立獨立的模組資料夾，不會修改 DAT／INDEX。"),
         ("Choose Mod File", "選擇模組檔案"),
         ("Choose Penumbra Folder", "選擇 Penumbra 資料夾"),
+        ("Choose Existing Penumbra Mod Folder", "選擇既有的 Penumbra 模組資料夾"),
         ("Package options", "套件選項"),
         ("TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes.", "TexTools 的單選群組會以單選按鈕顯示；多選群組則會以核取方塊顯示。"),
         ("Import with TexTools", "使用 TexTools 匯入"),
