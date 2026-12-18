@@ -272,7 +272,7 @@
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="Optional: sync automatically before login" FontSize="14" FontWeight="SemiBold"/>
-                        <TextBlock Text="Link an XIVLauncher account to its remembered character folder. When you click Launch Game, Enhancer copies the latest full source character folder into the target before opening XIVLauncher. The remembered character name and world are checked each time."
+                        <TextBlock Text="Link an XIVLauncher account to the character folder you have identified. When you click Launch Game, Enhancer copies the latest full source snapshot into that target before opening XIVLauncher. If XIVLauncher provides a remembered character name and world, Enhancer checks them; if not, the manually selected folder is used."
                                    FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,5,0,10"/>
                         <Grid>
@@ -301,7 +301,7 @@
                         <TextBlock x:Name="AccountMappingStatusTextBlock" Text="No automatic account mapping selected."
                                    FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,8,0,0"/>
-                        <TextBlock Text="Automatic sync copies all files and subfolders, including local chat history. It is skipped if the remembered character no longer matches the saved mapping. If a client is already running, Enhancer asks before syncing; you can continue or cancel."
+                        <TextBlock Text="Automatic sync copies all files and subfolders, including local chat history. If XIVLauncher reports a different remembered character, sync is blocked. If it provides no character identity, Enhancer uses the target folder you manually selected when linking. If a client is already running, Enhancer asks before syncing; you can continue or cancel."
                                    FontSize="11" Foreground="{DynamicResource Brush.Status.Warning}"
                                    TextWrapping="Wrap" Margin="0,5,0,0"/>
                     </StackPanel>
