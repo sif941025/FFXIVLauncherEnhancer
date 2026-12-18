@@ -92,7 +92,7 @@ foreach ($file in $sourceFiles) {
             $key = ConvertFrom-Json -InputObject $jsonKey
         }
         catch {
-            throw "Could not decode a localization call in $file: $jsonKey"
+            throw "Could not decode a localization call in ${file}: $jsonKey"
         }
 
         if (-not $translations.Contains([string]$key)) {
