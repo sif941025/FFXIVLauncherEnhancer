@@ -26,21 +26,21 @@ public static class CharacterSyncSettingsMigrationTests
 
         var migrated = CharacterSyncSettingsMigration.MigrateLegacyAccountMappings(legacy);
         Check("legacy account mappings migrate to a unique target-folder list", migrated &&
-            legacy.CharacterSyncTargets.Count == 2, ref failures);
+            legacy.CharacterSyncTargets.Count == 2);
         Check("legacy automatic-sync intent is preserved for the migrated target list",
-            legacy.CharacterSyncAutoSyncBeforeLaunch, ref failures);
+            legacy.CharacterSyncAutoSyncBeforeLaunch);
         Check("migrated targets are enabled for automatic sync",
-            legacy.CharacterSyncTargets.All(target => target.AutoSyncEnabled), ref failures);
+            legacy.CharacterSyncTargets.All(target => target.AutoSyncEnabled));
         Check("the master character is not imported as its own target",
-            legacy.CharacterSyncTargets.All(target => target.FolderId != legacy.CharacterSyncSourceFolderId), ref failures);
+            legacy.CharacterSyncTargets.All(target => target.FolderId != legacy.CharacterSyncSourceFolderId));
         Check("legacy account mappings are cleared after migration",
-            legacy.CharacterSyncAccountMappings.Count == 0, ref failures);
+            legacy.CharacterSyncAccountMappings.Count == 0);
         Check("friendly folder labels remain independent and unchanged",
             legacy.CharacterFolderLabels["FFXIV_CHR_ALT_A"] == "Alt A" &&
-            legacy.CharacterFolderLabels["FFXIV_CHR_ALT_B"] == "Alt B", ref failures);
+            legacy.CharacterFolderLabels["FFXIV_CHR_ALT_B"] == "Alt B");
         Check("migration is idempotent",
             !CharacterSyncSettingsMigration.MigrateLegacyAccountMappings(legacy) &&
-            legacy.CharacterSyncTargets.Count == 2, ref failures);
+            legacy.CharacterSyncTargets.Count == 2);
 
         var configured = new AppSettings
         {
@@ -57,16 +57,16 @@ public static class CharacterSyncSettingsMigrationTests
         };
         CharacterSyncSettingsMigration.MigrateLegacyAccountMappings(configured);
         Check("migration merges missing legacy targets without duplicating configured targets",
-            configured.CharacterSyncTargets.Count == 2, ref failures);
+            configured.CharacterSyncTargets.Count == 2);
         Check("migration preserves a previously disabled target",
-            configured.CharacterSyncTargets.Single(x => x.FolderId == "FFXIV_CHR_EXISTING").AutoSyncEnabled == false, ref failures);
+            configured.CharacterSyncTargets.Single(x => x.FolderId == "FFXIV_CHR_EXISTING").AutoSyncEnabled == false);
         Check("migration does not override a user's existing global opt-out",
-            !configured.CharacterSyncAutoSyncBeforeLaunch, ref failures);
+            !configured.CharacterSyncAutoSyncBeforeLaunch);
 
         var fresh = new AppSettings();
         Check("fresh settings do not opt into launch-time sync",
             !CharacterSyncSettingsMigration.MigrateLegacyAccountMappings(fresh) &&
-            !fresh.CharacterSyncAutoSyncBeforeLaunch, ref failures);
+            !fresh.CharacterSyncAutoSyncBeforeLaunch);
 
         Console.WriteLine();
         Console.WriteLine($"Character Sync settings migration checks: {11 - failures}/11 passed.");
