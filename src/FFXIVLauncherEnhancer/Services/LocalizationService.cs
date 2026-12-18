@@ -2422,9 +2422,10 @@ public static class LocalizationService
             foreach (var column in dataGrid.Columns)
                 ApplyText(column, DataGridColumn.HeaderProperty, language);
         }
-        if (element is ListView listView && listView.View is GridView gridView)
+        if (element is ListView listViewControlForLocalization &&
+            listViewControlForLocalization.View is GridView gridViewForLocalizedHeaders)
         {
-            foreach (var column in gridView.Columns)
+            foreach (var column in gridViewForLocalizedHeaders.Columns)
                 ApplyText(column, GridViewColumn.HeaderProperty, language);
         }
         if (element is TextBlock)
