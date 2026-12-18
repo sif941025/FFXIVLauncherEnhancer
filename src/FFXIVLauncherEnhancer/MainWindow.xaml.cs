@@ -923,7 +923,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = LocalizationService.Format("Unable to open XIVLauncher: {0}", _settings.Language, ex.Message);
-            MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to open XIVLauncher", _settings.Language),
+            MessageBox.Show(this, L(ex.Message), L("Unable to open XIVLauncher"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2192,7 +2192,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, L("Unable to change plugin profile"),
+            MessageBox.Show(this, L(ex.Message), L("Unable to change plugin profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
         }
@@ -2258,7 +2258,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, L("Unable to Save Account Info"),
+            MessageBox.Show(this, L(ex.Message), L("Unable to Save Account Info"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2311,7 +2311,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, L("Unable to delete OTP secret"),
+            MessageBox.Show(this, L(ex.Message), L("Unable to delete OTP secret"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2367,7 +2367,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             OtpCodeTextBlock.Text = L("Error");
-            OtpCountdownTextBlock.Text = ex.Message;
+            OtpCountdownTextBlock.Text = L(ex.Message);
             OtpCountdownProgressBar.Value = 0;
             CopyOtpButton.IsEnabled = false;
             DeleteOtpButton.IsEnabled = false;
