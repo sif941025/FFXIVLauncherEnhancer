@@ -22,6 +22,8 @@ public static class LocalizationService
     }
 
     private static readonly ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, TextValueState>> TextValues = new();
+    private static readonly ConditionalWeakTable<DataGridColumn, TextValueState> DataGridColumnHeaders = new();
+    private static readonly ConditionalWeakTable<GridViewColumn, TextValueState> GridViewColumnHeaders = new();
 
     private static readonly Dictionary<string, string> JapaneseText = CreateMap(
         ("Settings", "設定"),
@@ -1933,23 +1935,49 @@ public static class LocalizationService
 
     private static void ApplyToElement(DependencyObject element, string language)
     {
-        if (element is TextBlock or Button or CheckBox or ComboBoxItem && IsLanguageSelectorContent(element))
+        if (element is TextBlock or Button or CheckBox or RadioButton or ComboBoxItem && IsLanguageSelectorContent(element))
             return;
 
         if (element is Window)
             ApplyText(element, Window.TitleProperty, language);
-        if (element is FrameworkElement)
+
+        if (element is FrameworkElement frameworkElement)
+        {
             ApplyText(element, FrameworkElement.ToolTipProperty, language);
-        if (element is TabItem)
+            if (frameworkElement.ToolTip is ToolTip toolTip)
+                Apply(toolTip, language);
+        }
+
+        // Translate headers on all WPF headered controls (GroupBox, TabItem, etc.).
+        if (element is HeaderedContentControl)
             ApplyText(element, HeaderedContentControl.HeaderProperty, language);
+
+        // ContentControl covers Label, Button, CheckBox, RadioButton, ComboBoxItem
+        // and ToolTip, so their visible captions and tooltip text use one path.
+        if (element is ContentControl)
+            ApplyText(element, ContentControl.ContentProperty, language);
+
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
-        if (element is Button)
-            ApplyText(element, Button.ContentProperty, language);
-        if (element is CheckBox)
-            ApplyText(element, CheckBox.ContentProperty, language);
-        if (element is ComboBoxItem)
-            ApplyText(element, ComboBoxItem.ContentProperty, language);
+
+        // Column headers are not part of the visual tree, so translate them explicitly.
+        if (element is DataGrid dataGrid)
+        {
+            foreach (var column in dataGrid.Columns)
+            {
+                ApplyObjectText(DataGridColumnHeaders, column, column.Header,
+                    translated => column.Header = translated, language);
+            }
+        }
+
+        if (element is ListView listView && listView.View is GridView gridView)
+        {
+            foreach (var column in gridView.Columns)
+            {
+                ApplyObjectText(GridViewColumnHeaders, column, column.Header,
+                    translated => column.Header = translated, language);
+            }
+        }
     }
 
     private static bool IsLanguageSelectorContent(DependencyObject element)
@@ -1969,6 +1997,29 @@ public static class LocalizationService
     private static bool IsLanguageOption(ComboBoxItem item) =>
         ItemsControl.ItemsControlFromItemContainer(item) is ComboBox comboBox &&
         string.Equals(comboBox.Name, "LanguageComboBox", StringComparison.Ordinal);
+
+    private static void ApplyObjectText<TKey>(
+        ConditionalWeakTable<TKey, TextValueState> states,
+        TKey key,
+        object? value,
+        Action<string> setValue,
+        string language)
+        where TKey : class
+    {
+        if (value is not string current)
+            return;
+
+        var state = states.GetValue(key, _ => new TextValueState(current));
+        if (!string.Equals(current, state.LastApplied, StringComparison.Ordinal) &&
+            !string.Equals(current, state.Source, StringComparison.Ordinal))
+        {
+            state.Source = current;
+        }
+
+        var translated = Translate(state.Source, language);
+        state.LastApplied = translated;
+        setValue(translated);
+    }
 
     private static void ApplyText(DependencyObject element, DependencyProperty property, string language)
     {
