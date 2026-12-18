@@ -540,7 +540,7 @@ public partial class CharacterSyncWindow : Window
         public CharacterSyncTarget Model => _model;
         public string FolderId => _model.FolderId;
         public string DisplayName { get; }
-        public string LastSyncedDisplay => _model.LastSyncedUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "Never";
+        public string LastSyncedDisplay => _model.LastSyncedUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? LocalizationService.Translate("Never", LocalizationService.CurrentLanguage);
         public bool AutoSyncEnabled
         {
             get => _model.AutoSyncEnabled;
