@@ -1355,7 +1355,7 @@ public partial class MainWindow : Window
                             F("Enhancer could not safely select the \"{0}\" mode in XIVLauncher.\n\nTo avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\nBefore clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.",
                                 L(launcherUiMode.ToDisplayName())),
                             L("Unable to Prepare Launch Mode"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;                        return;
+                        return;
                     }
                 }
 
@@ -1363,7 +1363,7 @@ public partial class MainWindow : Window
                     ? F("Opened {0} with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"{1}\" after the game starts.", account.UserName, profile!.Name)
                     : F("Opened {0} and prepared \"{1}\". Enter your password and log in through XIVLauncher.", account.UserName, L(launcherUiMode.ToDisplayName()));
 
-                StartGameSessionTracking(                StartGameSessionTracking(
+                StartGameSessionTracking(
                     account, launchMode, launcherProcessId, launcherStartUtc,
                     candidate.ExecutablePath, profileId);
                 return;
@@ -1373,7 +1373,7 @@ public partial class MainWindow : Window
                 ? F("Launching {0}, preparing to apply isolated plugin profile \"{1}\"...", account.UserName, profile!.Name)
                 : F("Launching {0}, launch mode: {1}...", account.UserName, L(launchMode.ToDisplayName()));
 
-            var progress = new Progress<string>            var progress = new Progress<string>(message =>
+            var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
                     StatusTextBlock.Text = message;
