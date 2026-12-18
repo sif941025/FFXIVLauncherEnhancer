@@ -234,11 +234,27 @@ public partial class CharacterSyncWindow : Window
 
         var target = _characters.FirstOrDefault(item =>
             string.Equals(item.Id, mapping.TargetFolderId, StringComparison.OrdinalIgnoreCase));
-        AccountMappingStatusTextBlock.Text = target is null
-            ? L("The linked character folder is not currently available. Refresh the folder list.")
-            : LocalizationService.Format(
+        if (target is null)
+        {
+            AccountMappingStatusTextBlock.Text = L("The linked character folder is not currently available. Refresh the folder list.");
+            return;
+        }
+
+        var identityStatus = CharacterSyncIdentityGuard.Compare(
+            SelectedAccount.Account.CharacterName,
+            SelectedAccount.Account.CharacterWorld,
+            mapping.CharacterName,
+            mapping.CharacterWorld);
+        AccountMappingStatusTextBlock.Text = identityStatus switch
+        {
+            CharacterSyncIdentityStatus.Matches => LocalizationService.Format(
                 "Linked to {0}. The remembered character is {1} @ {2}.",
-                _settings.Language, target.DisplayName, mapping.CharacterName, mapping.CharacterWorld);
+                _settings.Language, target.DisplayName, mapping.CharacterName, mapping.CharacterWorld),
+            CharacterSyncIdentityStatus.Mismatch => L("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder."),
+            _ => LocalizationService.Format(
+                "Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.",
+                _settings.Language, target.DisplayName)
+        };
     }
 
     private CharacterSyncAccountMapping? FindMapping(string accountId) =>
@@ -492,12 +508,6 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(account.CharacterName) || string.IsNullOrWhiteSpace(account.CharacterWorld))
-        {
-            StatusTextBlock.Text = L("XIVLauncher has no remembered character name and world for this account. Log in through XIVLauncher once, then refresh accounts.");
-            return;
-        }
-
         var latestSourceSnapshot = string.IsNullOrWhiteSpace(sourceId)
             ? null
             : _service.GetLatestSnapshotDirectory(sourceId);
@@ -513,6 +523,21 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
+        var hasRememberedIdentity =
+            !string.IsNullOrWhiteSpace(account.CharacterName) &&
+            !string.IsNullOrWhiteSpace(account.CharacterWorld);
+        if (!hasRememberedIdentity)
+        {
+            var manualLinkAnswer = MessageBox.Show(
+                this,
+                L("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?"),
+                L("Confirm manual character mapping"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (manualLinkAnswer != MessageBoxResult.Yes)
+                return;
+        }
+
         _settings.CharacterSyncSourceFolderId = sourceId;
         _settings.CharacterSyncAccountMappings.RemoveAll(mapping =>
             string.Equals(mapping.AccountId, account.Id, StringComparison.OrdinalIgnoreCase));
@@ -520,15 +545,19 @@ public partial class CharacterSyncWindow : Window
         {
             AccountId = account.Id,
             TargetFolderId = target.Id,
-            CharacterName = account.CharacterName,
-            CharacterWorld = account.CharacterWorld
+            CharacterName = account.CharacterName?.Trim() ?? string.Empty,
+            CharacterWorld = account.CharacterWorld?.Trim() ?? string.Empty
         });
 
         _saveSettings();
         UpdateAccountMappingStatus();
-        StatusTextBlock.Text = LocalizationService.Format(
-            "Automatic sync linked: {0} will receive the source snapshot before login.",
-            _settings.Language, target.DisplayName);
+        StatusTextBlock.Text = hasRememberedIdentity
+            ? LocalizationService.Format(
+                "Automatic sync linked: {0} will receive the source snapshot before login.",
+                _settings.Language, target.DisplayName)
+            : LocalizationService.Format(
+                "Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.",
+                _settings.Language, target.DisplayName);
     }
 
     private void RemoveAccountMappingButton_Click(object sender, RoutedEventArgs e)
