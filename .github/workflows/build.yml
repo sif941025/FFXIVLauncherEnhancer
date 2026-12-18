@@ -134,14 +134,21 @@ jobs:
           $modImportService = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsModImportService.cs" -Raw
           foreach ($required in @(
             "ETransactionTarget.GameFiles",
-            "ETransactionTarget.PenumbraModFolder",
-            "EFileStorageType.UncompressedIndividual",
             "TexToolsPenumbraDestinationPath.GetUniqueDirectoryPath",
             "EnsureNoGameClientProcesses()",
             "previousGameWriteEnabled",
-            "ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings)"
+            "ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings)",
+            "preview.WizardData.WritePmp(",
+            "zip: false",
+            "CopyDirectoryContents(",
+            "PenumbraAPI.ReloadMod(",
+            'Path.Combine(targetDirectory, "meta.json")'
           )) {
-            if (-not $modImportService.Contains($required)) { throw "TexTools import target safety is missing: $required" }
+            if (-not $modImportService.Contains($required)) { throw "TexTools import target safety or complete Penumbra package preservation is missing: $required" }
+          }
+          if ($modImportService.Contains("PMP.ImportPMP(") -and
+              -not $modImportService.Contains("if (!writesGameFiles)")) {
+            throw "Penumbra imports must preserve complete PMP structures instead of applying only selected resources."
           }
           if (-not (Test-Path "src/FFXIVLauncherEnhancer/Services/TexToolsPenumbraDestinationPath.cs")) {
             throw "Penumbra destination path validation is missing."
