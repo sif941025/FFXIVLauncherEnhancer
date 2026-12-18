@@ -2266,6 +2266,11 @@ public static class LocalizationService
             ApplyText(element, HeaderedContentControl.HeaderProperty, language);
         if (element is Label)
             ApplyText(element, ContentControl.ContentProperty, language);
+        if (element is DataGrid dataGrid)
+        {
+            foreach (var column in dataGrid.Columns)
+                ApplyText(column, DataGridColumn.HeaderProperty, language);
+        }
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
         if (element is Button)
