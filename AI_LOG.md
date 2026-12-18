@@ -68,3 +68,12 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - First PR run `50364340140` failed in the session-test compile because the full-folder snapshot manifest expected `List<string>` while the enumerator exposed `IReadOnlyList<string>`. Fixed by materializing the directory list with `.ToList()` in both snapshot and backup manifests (commit `c9e7bd7`).
 - Second PR run `50364728310` passed the session test suite, including ThemeTokenValidationTests (log reports `Theme token and contrast checks: 0 failure(s)`). It then failed WPF compilation with CS1525 at the final Traditional Chinese localization tuple: a trailing comma remained after the last argument to `CreateMap(...)`. Remove this final comma; ordinary entries between arguments still keep commas.
 - Do not state the Windows publish/build passed until a subsequent PR run completes successfully.
+
+
+## Final CI verification — 2026-12-18
+
+- Draft PR #64 Windows workflow run `50365336808` completed successfully for commit `8f29e0e`.
+- Session Tests, semantic theme-token completeness, XAML semantic-reference validation, forbidden hard-coded visual colors, and 13 WCAG contrast pairs passed. Log output reports `Theme token and contrast checks: 0 failure(s)`.
+- Windows x64 app publish, Beta publish output, both installer builds, icon checks, and both Stable/Beta installer plus Portable artifact uploads succeeded.
+- Both `Publish Beta prerelease` and `Publish Stable GitHub Release` were skipped because this is a pull-request validation run. No GitHub Release was created and the PR remains Draft.
+- The remaining follow-up is visual testing on a real Windows desktop in both themes, particularly WPF popup/dropdown states, focus rings, disabled controls and custom color shortcuts.
