@@ -2060,6 +2060,10 @@ public static class LocalizationService
         ("Checking FDT glyph references against FFXIV texture-page limits...", "正在檢查 FDT 字形參照是否超出 FFXIV 紋理頁面限制..."),
         ("Copy the entire character folder from {0} to {1}? All matching files will be overwritten. Files that exist only in the target will be kept. A complete backup of the target folder will be created first. The copy includes subfolders and chat logs.", "要將 {0} 的整個角色資料夾複製到 {1} 嗎？相同路徑的檔案會被覆蓋，僅存在於目標端的檔案會保留。操作前會完整備份目標資料夾。複製內容包含子資料夾與聊天紀錄。"),
         ("Character sync failed", "角色同步失敗"),
+        ("Backup complete: {0}", "備份完成：{0}"),
+        ("Game launch mode updated: {0}.", "遊戲啟動模式已更新：{0}。"),
+        ("Unable to Launch", "無法啟動"),
+        ("Closing {0}'s previously launched FFXIV processes...", "正在關閉 {0} 先前啟動的 FFXIV 遊戲程序...")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
