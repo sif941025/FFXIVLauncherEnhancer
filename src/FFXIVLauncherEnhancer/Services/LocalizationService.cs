@@ -2118,7 +2118,9 @@ public static class LocalizationService
         ("TexTools uninstall failed: {0}", "TexTools 解除安裝失敗：{0}"),
         ("Restore default fonts failed: {0}", "還原預設字型失敗：{0}"),
         ("Unable to load package: {0}", "無法載入套件：{0}"),
-        ("TexTools mod import failed: {0}", "TexTools 模組匯入失敗：{0}")
+        ("TexTools mod import failed: {0}", "TexTools 模組匯入失敗：{0}"),
+        ("Normal (Load Dalamud)", "一般模式（載入 Dalamud）"),
+        ("No accessible menu labels were exposed", "未能讀取任何選單標籤")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
