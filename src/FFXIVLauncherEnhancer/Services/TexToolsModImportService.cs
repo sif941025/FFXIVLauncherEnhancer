@@ -279,7 +279,12 @@ public sealed class TexToolsModImportService
                 sqPackDirectory, cancellationToken).ConfigureAwait(false);
 
             var installed = await ReadInstalledModPacksCoreAsync(cancellationToken).ConfigureAwait(false);
-            var fontOnlyPacks = installed.Where(x => x.IsFontOnly).Select(x => x.Name).ToArray();
+            // Preserve font packs installed directly by TexTools or other tools.
+            // Restore Default Fonts only removes font-only packs imported by Enhancer.
+            var fontOnlyPacks = installed
+                .Where(x => x.IsFontOnly && x.IsEnhancerManaged)
+                .Select(x => x.Name)
+                .ToArray();
             if (fontOnlyPacks.Length == 0)
                 return 0;
 
@@ -605,6 +610,9 @@ public sealed record TexToolsInstalledModPack(
         : ContainsFontResources
             ? "Mixed"
             : "Mod";
+
+    public bool IsEnhancerManaged =>
+        SourceApplication.Contains("FFXIV Launcher Enhancer", StringComparison.OrdinalIgnoreCase);
 
     public string VersionLabel => string.IsNullOrWhiteSpace(Version) ? "—" : Version;
     public string AuthorLabel => string.IsNullOrWhiteSpace(Author) ? "Unknown" : Author;
