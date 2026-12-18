@@ -1290,11 +1290,11 @@ public partial class MainWindow : Window
                 var details = string.Join("、", sameProfileSessions.Select(x =>
                     x.AccountName + " (PID " + x.GameProcessId + ")"));
                 var answer = MessageBox.Show(this,
-                    "Another game process is currently using \"" + profile!.Name + "\".\n\n" +
-                    details + "\n\n" +
-                    "Multiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
-                    "Profile In Use", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    F("Another game process is currently using \"{0}\".\n\n{1}\n\nMultiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
+                        profile!.Name, details),
+                    L("Profile In Use"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (answer != MessageBoxResult.Yes)
+                    return;                if (answer != MessageBoxResult.Yes)
                     return;
             }
         }
@@ -1302,20 +1302,17 @@ public partial class MainWindow : Window
         var manualPasswordRequired = !account.SavePassword;
         if (manualPasswordRequired)
         {
-            var manualMessage =
-                "XIVLauncher has not saved a password for this account.\n\n" +
-                "Enhancer does not store or read your password. Open this account anyway so you can enter your password manually?";
+            var manualMessage = L("XIVLauncher has not saved a password for this account.\n\nEnhancer does not store or read your password. Open this account anyway so you can enter your password manually?");
 
             if (usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud)
             {
-                manualMessage += "\n\nThis account uses the isolated profile \"" + profile!.Name + "\"." +
-                                 "In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; " +
-                                 "Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.";
+                manualMessage += "\n\n" + F("This account uses the isolated profile \"{0}\". In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.", profile!.Name);
             }
 
             var answer = MessageBox.Show(this, manualMessage,
-                "No Saved Password", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                L("No Saved Password"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
+                return;            if (answer != MessageBoxResult.Yes)
                 return;
         }
 
