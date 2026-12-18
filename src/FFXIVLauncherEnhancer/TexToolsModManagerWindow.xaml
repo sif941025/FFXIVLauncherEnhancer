@@ -223,7 +223,7 @@
                                              Checked="ImportTargetRadioButton_Checked"
                                              Content="Penumbra mod folder"
                                              FontSize="11" FontWeight="SemiBold"/>
-                                <TextBlock Text="Creates a new mod folder inside Penumbra's Mod Directory using TexTools' native transaction engine. No FFXIV DAT/INDEX files are changed, so the game can stay open."
+                                <TextBlock Text="Creates a new mod folder inside Penumbra's Mod Directory using TexTools' native transaction engine. No FFXIV DAT/INDEX files are changed, so the game can stay open. Penumbra reload is requested after import."
                                            FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
                                            TextWrapping="Wrap" Margin="22,2,0,7"/>
                                 <StackPanel x:Name="PenumbraDirectoryPanel" Visibility="Collapsed">
