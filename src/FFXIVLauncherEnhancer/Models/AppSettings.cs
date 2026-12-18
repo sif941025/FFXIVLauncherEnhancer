@@ -46,7 +46,7 @@ public sealed class AppSettings
         ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
 
     // Optional per-XIVLauncher-account target folder. Character name/world are stored as a guard
-    // so a changed XIVLauncher character selection cannot silently sync the wrong folder.
+    // when XIVLauncher provides them; otherwise the user's explicit folder selection is used.
     public List<CharacterSyncAccountMapping> CharacterSyncAccountMappings { get; set; } = [];
 
     // Startup update notifications can be disabled permanently by the user.
