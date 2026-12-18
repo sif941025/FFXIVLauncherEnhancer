@@ -4,13 +4,14 @@ Character Sync transfers a complete local FFXIV character folder (FFXIV_CHR...) 
 
 ## Workflow
 
-1. Exit every FFXIV client.
-2. Open Character Sync in Enhancer.
-3. Confirm the FFXIV character data directory.
-4. Select the source character and click **Save Full Folder Snapshot**.
-5. Select the target character and click **Copy Full Folder to Target**.
-6. Confirm the operation. Enhancer backs up the entire target folder, then copies every source file and subfolder into the target.
-7. Use **Restore Latest Backup** to return the target folder to its exact pre-sync contents.
+1. For the most consistent result, log out of the source character to the title screen before capturing its files. Closing the entire FFXIV client is safest, but is not required.
+2. Open Character Sync in Enhancer and confirm the FFXIV character data directory.
+3. Select the source character and click **Save Full Folder Snapshot**.
+4. Select the target character and click **Copy Full Folder to Target**.
+5. Confirm the operation. Enhancer backs up the entire target folder, verifies the snapshot, then copies every source file and subfolder into the target.
+6. Use **Restore Latest Backup** to return the target folder to its exact pre-sync contents.
+
+If an FFXIV client is still running, Enhancer displays a risk warning before a manual snapshot, copy or restore. You may cancel or continue without closing the client.
 
 ## Copy behavior
 
@@ -25,7 +26,9 @@ Because the log folder is included, the source character's local chat-history fi
 
 ## Safety behavior
 
-- Snapshot, apply and restore are blocked while any FFXIV game process is running.
+- Snapshot, apply and restore are allowed while an FFXIV game process is running, but Enhancer warns first and lets the user cancel or continue.
+- For best results, log out of the character to the title screen before copying. The open client may still write its in-memory character state to disk during saves or when the character/client exits, potentially overwriting copied data. Fully closing FFXIV remains the safest option.
+- Automatic sync before login also warns when a game client is already running. If the user cancels, that automatic copy is skipped for the launch, but launching through XIVLauncher is not blocked.
 - Only direct FFXIV_CHR child folders are accepted.
 - Character folders or nested entries that are symbolic links / reparse points are rejected rather than followed.
 - Every source snapshot file and every target backup file is recorded with a relative path, length and SHA-256 hash.

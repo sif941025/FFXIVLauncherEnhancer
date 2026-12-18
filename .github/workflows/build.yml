@@ -216,6 +216,46 @@ jobs:
             }
           }
 
+      - name: Verify Character Sync responsive UI and running-game warning
+        shell: pwsh
+        run: |
+          $syncXaml = Get-Content "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml" -Raw
+          foreach ($required in @(
+            'CharacterFolderChoiceDisplayTemplate',
+            'AccountChoiceDisplayTemplate',
+            'Content="{TemplateBinding Content}"',
+            'ContentTemplate="{TemplateBinding ContentTemplate}"',
+            'ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"',
+            'ItemTemplate="{StaticResource CharacterFolderChoiceDisplayTemplate}"',
+            'ItemTemplate="{StaticResource AccountChoiceDisplayTemplate}"'
+          )) {
+            if (-not $syncXaml.Contains($required)) { throw "Character Sync ComboBox rendering fix is missing: $required" }
+          }
+          if ($syncXaml.Contains('DisplayMemberPath="DisplayName"')) {
+            throw "Character Sync must use explicit display templates with the custom ComboBoxItem control template."
+          }
+
+          $syncCode = Get-Content "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml.cs" -Raw
+          foreach ($required in @("SystemParameters.WorkArea", "FitToWorkingArea()", "ConfirmContinueWhileGameRunning()", "CharacterSyncService.IsFfxivRunning()")) {
+            if (-not $syncCode.Contains($required)) { throw "Character Sync responsive sizing or live-client warning is missing: $required" }
+          }
+          if (([regex]::Matches($syncCode, "ConfirmContinueWhileGameRunning\(\)")).Count -lt 4) {
+            throw "Manual snapshot, copy and restore must all use the running-game warning."
+          }
+
+          $syncService = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncService.cs" -Raw
+          if ($syncService.Contains("EnsureGameClosed")) {
+            throw "Character Sync service must not hard-block manual operations when an FFXIV client is running."
+          }
+
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          if (-not $mainWindow.Contains("Automatic character sync was skipped because an FFXIV client is running.")) {
+            throw "Automatic Character Sync must explain when the user declines the live-client warning."
+          }
+          if (-not $mainWindow.Contains("CharacterSyncService.IsFfxivRunning()")) {
+            throw "Automatic Character Sync must warn before copying while the game client is running."
+          }
+
       - name: Verify selectable injector error dialog
         shell: pwsh
         run: |

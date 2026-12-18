@@ -4,7 +4,7 @@ This file is the canonical handoff record for AI-assisted development. Update it
 
 ## Current working rules
 
-- Release candidate branch: `work/screenshot-hotkey` (PR #64 targets `beta`). New feature work should use task-specific branches based on the current integration branch.
+- Latest published Beta baseline: `beta-1.1.0.704` (`0e1755b1`). Active follow-up branch: `fix/character-sync-ui-and-running-game-warning`, based on `beta`. New feature work should use task-specific branches based on the current integration branch.
 - Do not commit feature work directly to `main` or `beta` unless the project owner explicitly requests it.
 - Do not publish a Beta/Stable release unless the project owner explicitly says to publish.
 - Keep unrelated changes isolated and use small, descriptive commits.
@@ -87,8 +87,22 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
   - Full FFXIV character-folder snapshot and copy, including nested directories and chat-history files, with complete pre-sync target backup, content verification, rollback, and manual restore.
   - Mode-aware character-sync relaunch behavior and refreshed snapshot handling.
   - Semantic Dark / Light themes, shared semantic component styles, and the AI/theme handoff documentation.
-- Character Sync requires all FFXIV clients to be closed. It only accepts direct `FFXIV_CHR...` child folders, rejects reparse points, preserves target-only files during copy, and keeps Stable/Beta snapshot storage separate. Full-folder sync includes local chat history; the UI/docs must keep that disclosure visible.
+- Character Sync preserves its folder validation, reparse-point rejection, complete target backup, snapshot hash checks, rollback, and Stable/Beta storage isolation. Full-folder sync includes local chat history; the UI/docs must keep that disclosure visible. The follow-up branch now warns rather than hard-blocking when an FFXIV client is running.
 - Latest PR validation: GitHub Actions run #702 (`50366223003`) succeeded for commit `e23fd4da544090ec5475e7a57a017682d9e5c341`. Session tests, semantic theme validation, WCAG contrast checks, WPF build/publish, Beta publish output, installer builds, icon checks, and artifact uploads all passed.
 - The Beta prerelease publication step was skipped on the pull-request event by design. After PR #64 is merged, the push to `beta` must run the workflow with `BUILD_CHANNEL=Beta`; verify the resulting `beta-1.1.0.<run-number>` release and both Setup and Portable Windows x64 assets before reporting publication complete.
 - Stable branch and Stable release must remain untouched.
 - Manual verification is still required on a real Windows desktop for Print Screen behavior, character-folder copy/restore against real game data, and Light/Dark visual states including dropdowns, focus, disabled controls, and dialogs. CI success does not replace these checks.
+
+
+## Character Sync usability and running-client follow-up — 2026-12-19
+
+- Based on screenshot feedback from the owner after Beta 1.1.0.704.
+- Fix the Character Sync window's oversized first-open layout: initial dimensions are reduced and code-behind caps width/height to the current Windows work area while preserving the main content ScrollViewer.
+- Fix ComboBox display rendering. The custom ComboBoxItem template must forward `Content`, `ContentTemplate`, `ContentTemplateSelector`, and `ContentStringFormat`; each character/account ComboBox uses an explicit `DisplayName` DataTemplate. Never allow private C# nested-type names to appear as selected values.
+- Manual source snapshot, full-folder copy, and backup restore are no longer rejected by the service solely because an FFXIV process exists. The UI must display the localized risk confirmation and let the user cancel or proceed.
+- The warning explains that an active game may still write in-memory character data back to disk; logging out to the title screen before copying is recommended, while closing the client remains safest.
+- Automatic login sync uses the same confirmation. If the user declines, the automatic copy is skipped for that launch, but the XIVLauncher launch itself continues.
+- Do not weaken existing safeguards: validate direct FFXIV_CHR child folders, reject reparse points, verify snapshot hashes, create a complete target backup before overwrite, rollback on copy failure, and keep Stable/Beta storage isolated.
+- CI should validate the explicit ComboBox templates, responsive work-area sizing, warning path, and absence of service-level `EnsureGameClosed` guards.
+- This follow-up has not been authorized for merge or Beta publication. Keep it on the task branch/PR until the owner explicitly approves release.
+- Manual Windows validation remains required: first-open fit on 16:9 and shorter screens, visible folder IDs/account display names in all four ComboBoxes, snapshot/copy/restore while the client is open after logging out to the title screen, and warning cancellation/continue behavior for automatic login sync.

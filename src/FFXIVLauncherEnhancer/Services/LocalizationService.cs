@@ -401,7 +401,12 @@ public static class LocalizationService
         ("SqPack Restore Failed", "SqPack の復元に失敗"),
         ("SqPack restore failed: {0}", "SqPack の復元に失敗しました: {0}"),
         ("SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.", "SqPack の適用プレビューを作成しました。適用前に対象パスを確認してください。3 つの対象ファイルは先にバックアップされます。"),
-        ("Unable to Build SqPack Plan", "SqPack 計画を作成できません")
+        ("Unable to Build SqPack Plan", "SqPack 計画を作成できません"),
+        ("An FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?", "FFXIV のゲームクライアントが現在起動しています。キャラクターデータはゲームによって使用中の可能性があり、保存時や終了時にコピーしたデータが上書きされる場合があります。安全性を高めるには、続行前にタイトル画面までログアウトしてください。クライアントを閉じる方法が最も安全です。ゲームを閉じずに続行することもできますが、データの不整合や上書きが発生する可能性があります。続行しますか？"),
+        ("FFXIV is running", "FFXIV が起動中です"),
+        ("Automatic character sync was skipped because an FFXIV client is running.", "FFXIV クライアントが起動中のため、自動キャラクター同期をスキップしました。"),
+        ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "FFXIV クライアントを開いたままでも操作できます。Enhancer は続行前に警告を表示します。先にタイトル画面までログアウトすることを推奨します。クライアントを完全に閉じる方法が最も安全です。"),
+        ("The snapshot includes every file and subfolder, including chat logs.", "スナップショットにはチャットログを含むすべてのファイルとサブフォルダーが含まれます。")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -782,7 +787,12 @@ public static class LocalizationService
         ("SqPack Restore Failed", "SqPack-Wiederherstellung fehlgeschlagen"),
         ("SqPack restore failed: {0}", "SqPack-Wiederherstellung fehlgeschlagen: {0}"),
         ("SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.", "SqPack-Planvorschau erstellt. Prüfe die Zielpfade vor dem Anwenden; alle drei Zieldateien werden zuerst gesichert."),
-        ("Unable to Build SqPack Plan", "SqPack-Plan konnte nicht erstellt werden")
+        ("Unable to Build SqPack Plan", "SqPack-Plan konnte nicht erstellt werden"),
+        ("An FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?", "Ein FFXIV-Spielclient läuft derzeit. Charakterdateien könnten noch verwendet werden, und das Spiel kann kopierte Daten beim Speichern oder Beenden überschreiben. Am sichersten ist es, sich vor dem Fortfahren bis zum Titelbildschirm abzumelden; den Client vollständig zu schließen ist die sicherste Option. Du kannst auch ohne Schließen fortfahren, riskierst dabei aber inkonsistente oder überschriebene Daten. Trotzdem fortfahren?"),
+        ("FFXIV is running", "FFXIV läuft"),
+        ("Automatic character sync was skipped because an FFXIV client is running.", "Die automatische Charaktersynchronisierung wurde übersprungen, weil ein FFXIV-Client läuft."),
+        ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "Der FFXIV-Client kann geöffnet bleiben; Enhancer warnt vor dem Fortfahren. Es wird empfohlen, sich zuerst bis zum Titelbildschirm abzumelden. Den Client vollständig zu schließen ist am sichersten."),
+        ("The snapshot includes every file and subfolder, including chat logs.", "Der Snapshot enthält alle Dateien und Unterordner einschließlich der Chatprotokolle.")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -1163,7 +1173,12 @@ public static class LocalizationService
         ("SqPack Restore Failed", "Échec de la restauration SqPack"),
         ("SqPack restore failed: {0}", "Échec de la restauration SqPack : {0}"),
         ("SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.", "Aperçu du plan SqPack créé. Vérifiez les chemins cibles avant l’application ; les trois fichiers cibles seront sauvegardés d’abord."),
-        ("Unable to Build SqPack Plan", "Impossible de créer le plan SqPack")
+        ("Unable to Build SqPack Plan", "Impossible de créer le plan SqPack"),
+        ("An FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?", "Un client de jeu FFXIV est actuellement ouvert. Les fichiers du personnage peuvent encore être utilisés et le jeu peut écraser les données copiées lors d'une sauvegarde ou de sa fermeture. Pour limiter les risques, déconnectez d'abord le personnage jusqu'à l'écran titre ; fermer complètement le client reste l'option la plus sûre. Vous pouvez continuer sans fermer le jeu, mais des données incohérentes ou écrasées sont possibles. Continuer quand même ?"),
+        ("FFXIV is running", "FFXIV est en cours d'exécution"),
+        ("Automatic character sync was skipped because an FFXIV client is running.", "La synchronisation automatique du personnage a été ignorée car un client FFXIV est ouvert."),
+        ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "Le client FFXIV peut rester ouvert ; Enhancer affiche un avertissement avant de continuer. Il est recommandé de revenir d'abord à l'écran titre. Fermer complètement le client reste l'option la plus sûre."),
+        ("The snapshot includes every file and subfolder, including chat logs.", "L’instantané inclut tous les fichiers et sous-dossiers, y compris les journaux de discussion.")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1725,8 +1740,12 @@ public static class LocalizationService
         ("Copy a complete character folder to another character, including all files and subfolders, with a full backup for restore.", "將整個角色資料夾複製到另一個角色，包含所有檔案與子資料夾，並在操作前建立完整備份以供還原。"),
         ("An older selective-file snapshot exists. Save a full-folder snapshot to use complete character sync.", "目前只有舊版選擇性檔案快照。請重新儲存完整資料夾快照，才能使用完整角色同步。"),
         ("Link an XIVLauncher account to its remembered character folder. When you click Launch Game, Enhancer copies the latest full source character folder into the target before opening XIVLauncher. The remembered character name and world are checked each time.", "將 XIVLauncher 帳號連結至它記錄的角色資料夾。按下啟動遊戲時，Enhancer 會先將最新的完整來源角色資料夾複製到目標角色，再開啟 XIVLauncher；每次都會核對角色名稱與伺服器。"),
-        ("Automatic sync copies all files and subfolders, including local chat history. It is skipped or blocked if the remembered character no longer matches the saved mapping. Close all FFXIV clients before launching with auto-sync enabled.", "自動同步會複製所有檔案與子資料夾，包括本機聊天紀錄。若帳號記錄的角色與連結資訊不一致，會略過或阻止同步。啟用自動同步前，請先關閉所有 FFXIV 遊戲視窗。")
-
+        ("Automatic sync copies all files and subfolders, including local chat history. It is skipped if the remembered character no longer matches the saved mapping. If a client is already running, Enhancer asks before syncing; you can continue or cancel.", "自動同步會複製所有檔案與子資料夾，包括本機聊天紀錄。若帳號記錄的角色與連結資訊不一致，會略過同步。若遊戲用戶端仍在執行，Enhancer 會先詢問是否繼續，你可以選擇繼續或取消。"),
+        ("An FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?", "目前偵測到 FFXIV 遊戲用戶端仍在執行。角色資料可能仍被遊戲使用，遊戲存檔或結束時也可能覆寫剛複製的資料。為降低風險，建議先登出角色並回到標題畫面；完全關閉用戶端是最保險的做法。你仍可選擇不關閉遊戲並繼續，但可能發生資料不同步或被覆寫的情況。仍要繼續嗎？"),
+        ("FFXIV is running", "FFXIV 仍在執行"),
+        ("Automatic character sync was skipped because an FFXIV client is running.", "由於 FFXIV 遊戲用戶端仍在執行，已略過本次自動角色同步。"),
+        ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "你可以讓 FFXIV 用戶端保持開啟；Enhancer 會在繼續前顯示警告。建議先登出角色並回到標題畫面；完全關閉用戶端是最保險的做法。"),
+        ("The snapshot includes every file and subfolder, including chat logs.", "快照會包含所有檔案與子資料夾，包括聊天紀錄。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
