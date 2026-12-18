@@ -136,7 +136,7 @@ public partial class TexToolsModManagerWindow : Window
                                              selected is not null && selected.State != "Disabled";
         UninstallSelectedModButton.IsEnabled = !_isBusy && hasGamePath && selected is not null;
         RestoreDefaultFontsButton.IsEnabled = !_isBusy && hasGamePath &&
-                                             _installedMods.Any(x => x.IsFontOnly);
+                                             _installedMods.Any(x => x.IsFontOnly && x.IsEnhancerManaged);
         RefreshInstalledModsButton.IsEnabled = !_isBusy && hasGamePath;
     }
 
@@ -227,7 +227,7 @@ public partial class TexToolsModManagerWindow : Window
 
     private async void RestoreDefaultFontsButton_Click(object sender, RoutedEventArgs e)
     {
-        var count = _installedMods.Count(x => x.IsFontOnly);
+        var count = _installedMods.Count(x => x.IsFontOnly && x.IsEnhancerManaged);
         if (count == 0)
             return;
 
@@ -246,7 +246,7 @@ public partial class TexToolsModManagerWindow : Window
             var removed = await _importService.RestoreDefaultFontModsAsync(GameFolderTextBox.Text);
             await RefreshInstalledModsAsync(manageBusy: false);
             InstalledModsStatusTextBlock.Text =
-                $"Restored the previous resources for {removed} font-only mod pack(s). Mixed packages were left untouched. Restart FFXIV to load the restored fonts.";
+                $"Restored the previous resources for {removed} Enhancer-managed font-only mod pack(s). Other TexTools packages and mixed packages were left untouched. Restart FFXIV to load the restored fonts.";
         }
         catch (Exception ex)
         {
