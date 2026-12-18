@@ -617,11 +617,11 @@ public sealed class LauncherUiAutomationService
         return false;
     }
 
-    private static IReadOnlyList<AutomationElement> EnumerateActivationTargets(AutomationElement root)
+    private static IEnumerable<AutomationElement> EnumerateActivationTargets(AutomationElement root)
     {
-        var targets = new List<AutomationElement> { root };
-        AutomationElementCollection descendants;
+        yield return root;
 
+        AutomationElementCollection descendants;
         try
         {
             descendants = root.FindAll(TreeScope.Descendants,
@@ -629,24 +629,26 @@ public sealed class LauncherUiAutomationService
         }
         catch
         {
-            return targets;
+            yield break;
         }
 
         for (var i = 0; i < descendants.Count; i++)
         {
+            AutomationElement? child = null;
             try
             {
-                var child = descendants[i];
-                if (child.Current.IsEnabled && !child.Current.IsOffscreen)
-                    targets.Add(child);
+                child = descendants[i];
+                if (!child.Current.IsEnabled || child.Current.IsOffscreen)
+                    child = null;
             }
             catch
             {
                 // Ignore stale automation nodes.
             }
-        }
 
-        return targets;
+            if (child is not null)
+                yield return child;
+        }
     }
 
     private static bool TryActivateWithAutomationPattern(AutomationElement element)
@@ -688,11 +690,6 @@ public sealed class LauncherUiAutomationService
                 return true;
             }
 
-            if (element.TryGetCurrentPattern(LegacyIAccessiblePattern.Pattern, out var legacyObject))
-            {
-                ((LegacyIAccessiblePattern)legacyObject).DoDefaultAction();
-                return true;
-            }
         }
         catch
         {
