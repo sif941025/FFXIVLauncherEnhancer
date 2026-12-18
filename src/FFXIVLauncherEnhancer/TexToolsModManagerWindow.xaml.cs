@@ -111,7 +111,7 @@ public partial class TexToolsModManagerWindow : Window
         {
             _installedMods = [];
             ApplyInstalledModFilter();
-            InstalledModsStatusTextBlock.Text = ex.Message;
+            InstalledModsStatusTextBlock.Text = F("Unable to read the TexTools Mod List: {0}", ex.Message);
         }
         finally
         {
@@ -194,7 +194,7 @@ public partial class TexToolsModManagerWindow : Window
         }
         catch (Exception ex)
         {
-            InstalledModsStatusTextBlock.Text = ex.Message;
+            InstalledModsStatusTextBlock.Text = F("Mod operation failed: {0}", ex.Message);
             MessageBox.Show(this, ex.Message, L("TexTools Mod Operation Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -230,7 +230,7 @@ public partial class TexToolsModManagerWindow : Window
         }
         catch (Exception ex)
         {
-            InstalledModsStatusTextBlock.Text = ex.Message;
+            InstalledModsStatusTextBlock.Text = F("TexTools uninstall failed: {0}", ex.Message);
             MessageBox.Show(this, ex.Message, L("TexTools Uninstall Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -267,7 +267,7 @@ public partial class TexToolsModManagerWindow : Window
         }
         catch (Exception ex)
         {
-            InstalledModsStatusTextBlock.Text = ex.Message;
+            InstalledModsStatusTextBlock.Text = F("Restore default fonts failed: {0}", ex.Message);
             MessageBox.Show(this, ex.Message, L("Restore Default Fonts Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -346,8 +346,8 @@ public partial class TexToolsModManagerWindow : Window
             PackageNameTextBlock.Text = L("Unable to load package");
             PackageTypeTextBlock.Text = string.Empty;
             PackagePathTextBlock.Text = path;
-            PackageSummaryTextBlock.Text = ex.Message;
-            StatusTextBlock.Text = ex.Message;
+            PackageSummaryTextBlock.Text = F("Unable to load package: {0}", ex.Message);
+            StatusTextBlock.Text = F("Unable to load package: {0}", ex.Message);
             MessageBox.Show(this, ex.Message, L("TexTools Package Error"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             UpdateImportButton();
@@ -559,7 +559,7 @@ public partial class TexToolsModManagerWindow : Window
         catch (Exception ex)
         {
             ImportProgressBar.IsIndeterminate = false;
-            StatusTextBlock.Text = ex.Message;
+            StatusTextBlock.Text = F("TexTools mod import failed: {0}", ex.Message);
             MessageBox.Show(this, ex.Message, L("TexTools Mod Import Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
