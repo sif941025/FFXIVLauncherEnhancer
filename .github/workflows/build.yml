@@ -221,66 +221,84 @@ jobs:
             }
           }
 
-      - name: Verify Character Sync responsive UI and running-game warning
+      - name: Verify Character Sync responsive UI and master-target safety
         shell: pwsh
         run: |
           $syncXaml = Get-Content "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml" -Raw
           foreach ($required in @(
             'CharacterFolderChoiceDisplayTemplate',
-            'AccountChoiceDisplayTemplate',
             'Content="{TemplateBinding Content}"',
             'ContentTemplate="{TemplateBinding ContentTemplate}"',
             'ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"',
             'ItemTemplate="{StaticResource CharacterFolderChoiceDisplayTemplate}"',
-            'ItemTemplate="{StaticResource AccountChoiceDisplayTemplate}"'
+            'x:Name="SyncTargetsListView"',
+            'x:Name="AutoSyncBeforeLaunchCheckBox"',
+            'IsChecked="{Binding AutoSyncEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"',
+            'Click="SyncSelectedTargetButton_Click"',
+            'Click="SyncAllEnabledTargetsButton_Click"',
+            'Click="AddTargetButton_Click"'
           )) {
-            if (-not $syncXaml.Contains($required)) { throw "Character Sync ComboBox rendering fix is missing: $required" }
+            if (-not $syncXaml.Contains($required)) { throw "Character Sync master/target UI is missing: $required" }
           }
-          if ($syncXaml.Contains('DisplayMemberPath="DisplayName"')) {
-            throw "Character Sync must use explicit display templates with the custom ComboBoxItem control template."
+          if ($syncXaml.Contains("XIVLauncher account") -or $syncXaml.Contains("AccountSyncComboBox")) {
+            throw "Character Sync must not expose account-to-character mappings in the new target-list UI."
           }
 
           $syncCode = Get-Content "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml.cs" -Raw
-          foreach ($required in @("SystemParameters.WorkArea", "FitToWorkingArea()", "ConfirmContinueWhileGameRunning()", "CharacterSyncService.IsFfxivRunning()")) {
-            if (-not $syncCode.Contains($required)) { throw "Character Sync responsive sizing or live-client warning is missing: $required" }
+          foreach ($required in @(
+            "SystemParameters.WorkArea",
+            "FitToWorkingArea()",
+            "ConfirmContinueWhileGameRunning()",
+            "CharacterSyncService.IsFfxivRunning()",
+            "AddTargetButton_Click",
+            "RemoveSelectedTargetButton_Click",
+            "SyncSelectedTargetButton_Click",
+            "SyncAllEnabledTargetsButton_Click",
+            "RestoreBackupButton_Click",
+            "CharacterSyncSettingsMigration.MigrateLegacyAccountMappings"
+          )) {
+            if (-not $syncCode.Contains($required)) { throw "Character Sync responsive, safety or target-list behavior is missing: $required" }
           }
           if (([regex]::Matches($syncCode, "ConfirmContinueWhileGameRunning\(\)")).Count -lt 4) {
-            throw "Manual snapshot, copy and restore must all use the running-game warning."
-          }
-          if (-not $syncCode.Contains("Confirm manual character mapping")) {
-            throw "Character Sync must ask for confirmation before saving a manual account-to-folder mapping."
+            throw "Manual snapshot, manual sync and restore must all use the running-game warning."
           }
 
-          $identityGuard = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncIdentityGuard.cs" -Raw
-          foreach ($required in @("CharacterSyncIdentityStatus.Unavailable", "CharacterSyncIdentityStatus.Matches", "CharacterSyncIdentityStatus.Mismatch")) {
-            if (-not $identityGuard.Contains($required)) { throw "Optional XIVLauncher identity handling is incomplete: $required" }
+          $settings = Get-Content "src/FFXIVLauncherEnhancer/Models/AppSettings.cs" -Raw
+          foreach ($required in @("CharacterSyncAutoSyncBeforeLaunch", "CharacterSyncTargets")) {
+            if (-not $settings.Contains($required)) { throw "Character Sync settings are missing: $required" }
           }
+
+          $migration = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncSettingsMigration.cs" -Raw
+          foreach ($required in @("CharacterSyncAccountMappings.Clear()", "CharacterSyncAutoSyncBeforeLaunch = true", "CharacterSyncTargets.Add")) {
+            if (-not $migration.Contains($required)) { throw "Legacy Character Sync settings migration is incomplete: $required" }
+          }
+
+          $batch = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncBatchService.cs" -Raw
+          foreach ($required in @("CreateFullFolderSnapshot(", "ApplyFullFolderSnapshot(", "target.LastSyncedUtc", "catch (Exception ex)")) {
+            if (-not $batch.Contains($required)) { throw "Character Sync batch behavior is missing: $required" }
+          }
+
           $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          if (-not $mainWindow.Contains("CharacterSyncIdentityGuard.Compare(") -or -not $mainWindow.Contains("identityStatus == CharacterSyncIdentityStatus.Mismatch")) {
-            throw "Automatic Character Sync must block only when a reported identity conflicts with the saved mapping."
+          if (-not $mainWindow.Contains("TryApplyAutomaticCharacterSync()") -or
+              -not $mainWindow.Contains("CharacterSyncBatchService().SyncEnabledTargets(")) {
+            throw "Game launch must run the master-to-enabled-target sync before opening XIVLauncher."
           }
-          if (-not $mainWindow.Contains("identityCouldNotBeVerified")) {
-            throw "Automatic Character Sync must report when the manual target folder is used without launcher identity verification."
+          if ($mainWindow.Contains("CharacterSyncIdentityGuard.Compare(")) {
+            throw "Automatic Character Sync must no longer depend on XIVLauncher character identity."
+          }
+          if (-not $mainWindow.Contains("Automatic character sync was skipped because an FFXIV client is running.") -or
+              -not $mainWindow.Contains("CharacterSyncService.IsFfxivRunning()")) {
+            throw "Automatic Character Sync must warn when the game is running and explain when the user declines."
           }
 
-          $identityTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/CharacterSyncIdentityGuardTests.cs" -Raw
           $sessionTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
-          if (-not $identityTests.Contains("missing XIVLauncher identity is treated as unavailable, not mismatch") -or
-              -not $sessionTests.Contains("CharacterSyncIdentityGuardTests.Run()")) {
-            throw "Character Sync optional identity regression tests are missing."
+          foreach ($required in @("CharacterSyncBatchServiceTests.Run()", "CharacterSyncSettingsMigrationTests.Run()")) {
+            if (-not $sessionTests.Contains($required)) { throw "Character Sync regression tests are not registered: $required" }
           }
 
           $syncService = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncService.cs" -Raw
           if ($syncService.Contains("EnsureGameClosed")) {
             throw "Character Sync service must not hard-block manual operations when an FFXIV client is running."
-          }
-
-          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          if (-not $mainWindow.Contains("Automatic character sync was skipped because an FFXIV client is running.")) {
-            throw "Automatic Character Sync must explain when the user declines the live-client warning."
-          }
-          if (-not $mainWindow.Contains("CharacterSyncService.IsFfxivRunning()")) {
-            throw "Automatic Character Sync must warn before copying while the game client is running."
           }
 
       - name: Verify selectable injector error dialog
