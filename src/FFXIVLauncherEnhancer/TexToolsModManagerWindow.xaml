@@ -60,6 +60,7 @@
                 <TextBlock Text="FFXIV game folder" FontSize="11" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <TextBox x:Name="GameFolderTextBox" Grid.Column="1" Height="34"
+                         TextChanged="GameFolderTextBox_TextChanged"
                          VerticalContentAlignment="Center"
                          ToolTip="Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder"/>
                 <Button x:Name="BrowseGameFolderButton" Grid.Column="2" Content="Browse"
