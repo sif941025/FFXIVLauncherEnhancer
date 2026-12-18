@@ -584,8 +584,11 @@ public sealed class TexToolsModPackagePreview : IDisposable
     public string WorkingDirectory { get; }
     internal PMPJson? Pmp { get; }
 
-    public string PackageName => WizardData.MetaPage.Name;
-    public string Author => WizardData.MetaPage.Author;
+    // PMP.ImportPMP writes pmp.Meta.Name/Author into TexTools' native ModList.
+    // Use those exact values for post-import registration checks; the Wizard
+    // display metadata is presentation data and may be localized or transformed.
+    public string PackageName => Pmp?.Meta?.Name ?? WizardData.MetaPage.Name;
+    public string Author => Pmp?.Meta?.Author ?? WizardData.MetaPage.Author;
     public int PageCount => WizardData.DataPages.Count;
     public int GroupCount => WizardData.DataPages.Sum(x => x.Groups.Count);
     public int OptionCount => WizardData.DataPages.Sum(x => x.Groups.Sum(y => y.Options.Count));
