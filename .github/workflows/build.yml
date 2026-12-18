@@ -558,18 +558,21 @@ jobs:
           if ($mainXaml.Contains('x:Name="FakeLaunchButton"')) { throw "Fake Launch should be moved out of the main quick actions." }
 
           $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
-          foreach ($required in @('x:Name="ToolsSettingsTab"', 'x:Name="StartFakeLaunchTestButton"', 'x:Name="OpenSnippingToolButton"')) {
+          foreach ($required in @('x:Name="ToolsSettingsTab"', 'x:Name="StartFakeLaunchTestButton"')) {
             if (-not $settingsXaml.Contains($required)) { throw "Settings Tools UI is missing: $required" }
+          }
+          if ($settingsXaml.Contains('OpenSnippingToolButton') -or $settingsXaml.Contains('Screenshot Tool')) {
+            throw "An in-app screenshot launcher should not be added; use the keyboard screenshot shortcut."
           }
 
           $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          foreach ($required in @("RunFakeLaunchTestAsync(Window owner)", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session")) {
-            if (-not $mainCode.Contains($required)) { throw "Fake Launch guard or UI flow is missing: $required" }
+          foreach ($required in @("RunFakeLaunchTestAsync(Window owner)", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session", "Key.PrintScreen", 'Arguments = "ms-screenclip:"', 'FileName = "explorer.exe"')) {
+            if (-not $mainCode.Contains($required)) { throw "Fake Launch or native PrtScn fallback is missing: $required" }
           }
 
           $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw
-          foreach ($required in @('OpenSnippingToolButton_Click', 'SnippingTool.exe', 'ArgumentList.Add("/clip")')) {
-            if (-not $settingsCode.Contains($required)) { throw "Snipping Tool launch support is missing: $required" }
+          if ($settingsCode.Contains('OpenSnippingToolButton_Click') -or $settingsCode.Contains('SnippingTool.exe')) {
+            throw "The incorrect direct SnippingTool.exe launcher must not return."
           }
 
           $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw

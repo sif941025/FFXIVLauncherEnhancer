@@ -249,19 +249,7 @@
                                             Margin="0"/>
                                 </StackPanel>
                             </Border>
-                            <Border Background="{DynamicResource ThemeBrush_191F2B}"
-                                    BorderBrush="{DynamicResource ThemeBrush_2C3545}"
-                                    BorderThickness="1" CornerRadius="10" Padding="14">
-                                <StackPanel>
-                                    <TextBlock Text="Screenshot Tool" FontSize="16" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Enhancer runs with administrator permissions. The standard Windows screenshot overlay may not capture an elevated window reliably. This opens Snipping Tool from the same permission level so you can capture this app."
-                                               Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11"
-                                               TextWrapping="Wrap" Margin="0,6,0,12"/>
-                                    <Button x:Name="OpenSnippingToolButton" Content="Open Snipping Tool (Administrator)"
-                                            Click="OpenSnippingToolButton_Click"
-                                            HorizontalAlignment="Left" Margin="0"/>
-                                </StackPanel>
-                            </Border>
+
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

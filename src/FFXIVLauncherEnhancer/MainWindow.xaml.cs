@@ -1756,8 +1756,40 @@ public partial class MainWindow : Window
         SwitchAccountDetailsPanel(selected);
     }
 
-    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e) =>
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
         UpdateOtpDeleteArmedState(e, isKeyDown: true);
+
+        // On Windows, the PrtScn key can fall back to legacy full-screen capture
+        // while an elevated application owns focus. Forward the bare key press to
+        // Windows' native screen-clipping URI through Explorer, which opens the
+        // standard Snipping Tool overlay. Win+Shift+S remains entirely native.
+        var isPrintScreen = e.Key == Key.PrintScreen || e.SystemKey == Key.PrintScreen;
+        var hasModifiers = (Keyboard.Modifiers &
+            (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift | ModifierKeys.Windows)) != ModifierKeys.None;
+        if (!isPrintScreen || hasModifiers || e.IsRepeat)
+            return;
+
+        e.Handled = true;
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "ms-screenclip:",
+                UseShellExecute = true
+            };
+
+            Process.Start(startInfo)?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Windows screen clipping could not be opened: {0}",
+                _settings.Language,
+                ex.Message);
+        }
+    }
 
     private void MainWindow_PreviewKeyUp(object sender, KeyEventArgs e) =>
         UpdateOtpDeleteArmedState(e, isKeyDown: false);
