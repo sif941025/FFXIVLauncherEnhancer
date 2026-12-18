@@ -2064,7 +2064,24 @@ public static class LocalizationService
         ("Game launch mode updated: {0}.", "遊戲啟動模式已更新：{0}。"),
         ("Unable to Launch", "無法啟動"),
         ("Closing {0}'s previously launched FFXIV processes...", "正在關閉 {0} 先前啟動的 FFXIV 遊戲程序..."),
-        ("Manage TTMP2 font profiles with TexTools' mod installation and transaction engine.", "使用 TexTools 的模組安裝與交易引擎管理 TTMP2 字型設定檔。")
+        ("Manage TTMP2 font profiles with TexTools' mod installation and transaction engine.", "使用 TexTools 的模組安裝與交易引擎管理 TTMP2 字型設定檔。"),
+        ("Choose one", "選擇一項"),
+        ("Choose any", "可選擇多項"),
+        ("Page {0}", "第 {0} 頁"),
+        ("This package contains no configurable groups. TexTools will import its default data.", "此套件沒有可調整的選項群組。TexTools 將匯入套件的預設內容。"),
+        ("Penumbra Mod Pack · PMP", "Penumbra 模組套件 · PMP"),
+        ("TexTools Wizard Mod Pack · TTMP2", "TexTools 精靈模組套件 · TTMP2"),
+        ("TexTools Simple Mod Pack · TTMP2", "TexTools 簡易模組套件 · TTMP2"),
+        ("Legacy TexTools Mod Pack · TTMP", "舊版 TexTools 模組套件 · TTMP"),
+        ("TexTools Backup Mod Pack · TTMP2", "TexTools 備份模組套件 · TTMP2"),
+        ("Unknown mod package", "未知模組套件"),
+        ("No resources", "沒有資源"),
+        ("Mixed / invalid", "混合／無效"),
+        ("Font", "字型"),
+        ("Mixed", "混合"),
+        ("Mod", "模組"),
+        ("Unknown", "未知"),
+        ("The loaded Penumbra package data is missing.", "載入的 Penumbra 套件資料遺失。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
