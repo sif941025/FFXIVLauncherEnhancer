@@ -226,6 +226,58 @@ public sealed class TexToolsModImportService
                     notImported = result.NotImported ?? [];
                     duration = result.Duration;
                 }
+                else if (target == TexToolsModImportTarget.PenumbraModFolder)
+                {
+                    // A TTMP's selected-resource list is sufficient for a flat game-file
+                    // import, but it discards the original wizard structure. Convert the
+                    // complete WizardData model to a PMP first so Penumbra receives the
+                    // original pages, groups, option types, descriptions, images, default
+                    // selections, and per-option file/manipulation payloads.
+                    var temporaryPmpPath = Path.Combine(
+                        Path.GetTempPath(),
+                        "FFXIVLauncherEnhancer-" + Guid.NewGuid().ToString("N") + ".pmp");
+                    string? convertedPmpDirectory = null;
+                    try
+                    {
+                        await preview.WizardData.WritePmp(
+                            temporaryPmpPath,
+                            zip: true,
+                            saveExtraFiles: true).ConfigureAwait(false);
+
+                        var converted = await PMP.LoadPMP(
+                            temporaryPmpPath,
+                            jsonOnly: false,
+                            includeImages: true).ConfigureAwait(false);
+                        convertedPmpDirectory = converted.path;
+
+                        var result = await PMP.ImportPMP(
+                            converted.pmp,
+                            converted.path,
+                            settings,
+                            tx: null).ConfigureAwait(false);
+
+                        imported = result.Imported ?? [];
+                        notImported = result.NotImported ?? [];
+                        duration = result.Duration;
+                    }
+                    catch (NotImplementedException ex)
+                    {
+                        throw new InvalidDataException(
+                            "This TTMP contains an option type that the pinned TexTools framework cannot convert to a Penumbra mod while preserving its settings. No flattened import was performed, because that would silently remove the original options.",
+                            ex);
+                    }
+                    finally
+                    {
+                        if (!string.IsNullOrWhiteSpace(convertedPmpDirectory))
+                            IOUtil.DeleteTempDirectory(convertedPmpDirectory);
+
+                        if (File.Exists(temporaryPmpPath))
+                        {
+                            try { File.Delete(temporaryPmpPath); }
+                            catch { /* Best-effort cleanup of the temporary conversion archive. */ }
+                        }
+                    }
+                }
                 else
                 {
                     var selectedMods = GetSelectedTtmpResources(preview.WizardData);
