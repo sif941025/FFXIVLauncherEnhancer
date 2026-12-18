@@ -146,6 +146,11 @@ jobs:
             }
           }
 
+      - name: Verify global WPF UI theme and resources
+        shell: pwsh
+        run: |
+          ./scripts/Verify-UiTheme.ps1
+
       - name: Verify light-theme contrast and XIVLauncher shortcut
         shell: pwsh
         run: |
@@ -157,10 +162,11 @@ jobs:
           if (-not $converter.Contains("GetRelativeLuminance")) { throw "Quick-link foreground contrast calculation is missing." }
           if (-not $mainWindow.Contains('x:Name="OpenXivLauncherQuickLinkButton"')) { throw "Pinned XIVLauncher shortcut is missing." }
           if (-not $mainCode.Contains("OpenXivLauncherQuickLinkButton_Click")) { throw "Pinned XIVLauncher shortcut is not wired to its launch handler." }
-          if (-not $app.Contains('<Style TargetType="{x:Type TextBlock}">')) {
+          $controlStyles = Get-Content "src/FFXIVLauncherEnhancer/Styles/ControlStyles.xaml" -Raw
+          if (-not $controlStyles.Contains('<Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BaseTextBlockStyle}"/>')) {
             throw "Application-wide readable TextBlock style is missing."
           }
-          if (-not $app.Contains('Value="{DynamicResource ThemeBrush_F3F4F6}"')) {
+          if (-not $controlStyles.Contains('Value="{DynamicResource ThemeBrush_F3F4F6}"')) {
             throw "Default heading foreground is not theme-aware."
           }
           $buttonStyle = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
