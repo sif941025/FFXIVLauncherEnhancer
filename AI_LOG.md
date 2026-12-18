@@ -94,9 +94,9 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - Manual verification is still required on a real Windows desktop for Print Screen behavior, character-folder copy/restore against real game data, and Light/Dark visual states including dropdowns, focus, disabled controls, and dialogs. CI success does not replace these checks.
 
 
-## Character Sync usability and running-client follow-up — 2026-12-19
+## Character Sync usability and running-client follow-up — 2026-12-19 (merged PR #65; Beta 1.1.0.706)
 
-- Based on screenshot feedback from the owner after Beta 1.1.0.704.
+- Based on screenshot feedback from the owner after Beta 1.1.0.706.
 - Fix the Character Sync window's oversized first-open layout: initial dimensions are reduced and code-behind caps width/height to the current Windows work area while preserving the main content ScrollViewer.
 - Fix ComboBox display rendering. The custom ComboBoxItem template must forward `Content`, `ContentTemplate`, `ContentTemplateSelector`, and `ContentStringFormat`; each character/account ComboBox uses an explicit `DisplayName` DataTemplate. Never allow private C# nested-type names to appear as selected values.
 - Manual source snapshot, full-folder copy, and backup restore are no longer rejected by the service solely because an FFXIV process exists. The UI must display the localized risk confirmation and let the user cancel or proceed.
@@ -104,7 +104,7 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - Automatic login sync uses the same confirmation. If the user declines, the automatic copy is skipped for that launch, but the XIVLauncher launch itself continues.
 - Do not weaken existing safeguards: validate direct FFXIV_CHR child folders, reject reparse points, verify snapshot hashes, create a complete target backup before overwrite, rollback on copy failure, and keep Stable/Beta storage isolated.
 - CI should validate the explicit ComboBox templates, responsive work-area sizing, warning path, and absence of service-level `EnsureGameClosed` guards.
-- This follow-up has not been authorized for merge or Beta publication. Keep it on the task branch/PR until the owner explicitly approves release.
+- PR #65 was subsequently approved, merged into `beta` as `0bba509b`, and published in Beta 1.1.0.706. The currently active optional-identity fix is a separate task branch and has not been authorized for merge or Beta publication.
 - Manual Windows validation remains required: first-open fit on 16:9 and shorter screens, visible folder IDs/account display names in all four ComboBoxes, snapshot/copy/restore while the client is open after logging out to the title screen, and warning cancellation/continue behavior for automatic login sync.
 
 
