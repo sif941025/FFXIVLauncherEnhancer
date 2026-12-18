@@ -124,7 +124,7 @@
                             <Button x:Name="UninstallSelectedModButton" Content="Uninstall" Click="UninstallSelectedModButton_Click" IsEnabled="False"/>
                             <Button x:Name="RestoreDefaultFontsButton" Content="Restore Default Fonts"
                                     Click="RestoreDefaultFontsButton_Click" IsEnabled="False"
-                                    ToolTip="Removes only font-only mod packs. Mixed packages are left untouched."/>
+                                    ToolTip="Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved."/>
                         </WrapPanel>
                     </Grid>
                 </Grid>
