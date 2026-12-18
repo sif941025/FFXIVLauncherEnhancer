@@ -2172,7 +2172,12 @@ public static class LocalizationService
         ("Automatic character sync failed; launch was cancelled.", "自動角色同步失敗，已取消啟動遊戲。"),
         ("Automatic character sync failed. Launch was cancelled to avoid starting with outdated or partially synchronized character data.\n\n{0}", "自動角色同步失敗。為避免使用過期或只完成部分同步的角色資料啟動遊戲，已取消啟動。\n\n{0}"),
         ("The target character folder ID is empty.", "目標角色資料夾 ID 為空。"),
-        ("No character sync targets were selected.", "沒有選取任何角色同步目標。")
+        ("No character sync targets were selected.", "沒有選取任何角色同步目標。"),
+        ("Choose one master character as the source, then manage the character folders that receive its settings.", "選擇一個主要角色作為資料來源，再管理要接收其設定的角色資料夾。"),
+        ("Master character (source)", "主要角色（資料來源）"),
+        ("{0}: {1}", "{0}：{1}"),
+        ("Automatic character sync failed", "自動角色同步失敗"),
+        ("Unknown sync error", "未知的同步錯誤")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
