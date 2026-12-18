@@ -246,7 +246,7 @@ public sealed class TexToolsModImportService
                             "The Penumbra mod folder was created without meta.json. The import was not accepted as complete.");
 
                     imported = Directory.EnumerateFiles(targetDirectory, "*", SearchOption.AllDirectories)
-                        .Select(path => Path.GetRelativePath(targetDirectory, path).Replace('\\\\', '/'))
+                        .Select(path => Path.GetRelativePath(targetDirectory, path).Replace('\\', '/'))
                         .ToList();
                     notImported = [];
                     stopwatch.Stop();
