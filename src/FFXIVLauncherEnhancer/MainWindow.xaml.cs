@@ -148,7 +148,7 @@ public partial class MainWindow : Window
             var knownIds = new HashSet<string>(
                 _accountService.LoadAccounts().Select(account => account.Id),
                 StringComparer.OrdinalIgnoreCase);
-            StatusTextBlock.Text = LocalizationService.Translate("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.", _settings.Language);
+            StatusTextBlock.Text = L("Opening XIVLauncher. Sign in there and save the new account; Enhancer will detect it automatically.");
 
             // Also handle the case where XIVLauncher was already open before this
             // button was pressed. Once its process exits, stop waiting immediately.
@@ -228,7 +228,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to open XIVLauncher: {0}", ex.Message);
             MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to Add XIVLauncher Account", _settings.Language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -1126,7 +1126,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                StatusTextBlock.Text = $"Account {account.UserName}'s login process is still in progress. Waiting for the game process to start.";
+                StatusTextBlock.Text = F("Account {0}'s login process is still in progress. Waiting for the game process to start.", account.UserName);
                 return;
             }
         }
@@ -1151,7 +1151,7 @@ public partial class MainWindow : Window
             var changedCharacterMessage =
                 "Automatic character sync was blocked because XIVLauncher now remembers a different character for this account. " +
                 "Open Character Sync and update or remove the account mapping before logging in.";
-            StatusTextBlock.Text = LocalizationService.Translate(changedCharacterMessage, _settings.Language);
+            StatusTextBlock.Text = L(changedCharacterMessage);
             MessageBox.Show(this,
                 LocalizationService.Translate(changedCharacterMessage, _settings.Language),
                 LocalizationService.Translate("Character sync blocked", _settings.Language),
@@ -1223,7 +1223,7 @@ public partial class MainWindow : Window
                 "Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}",
                 _settings.Language,
                 ex.Message);
-            StatusTextBlock.Text = LocalizationService.Translate("Automatic character sync failed; login was cancelled.", _settings.Language) + " " + ex.Message;
+            StatusTextBlock.Text = L("Automatic character sync failed; login was cancelled.") + " " + ex.Message;
             MessageBox.Show(this,
                 message,
                 LocalizationService.Translate("Character sync blocked", _settings.Language),
@@ -1625,7 +1625,7 @@ public partial class MainWindow : Window
         _pendingRestartAccountId = null;
         _pendingRestartShouldRelaunch = false;
         _restartConfirmExpiresUtc = DateTime.MinValue;
-        LoginSelectedAccountButton.Content = "Launch Game";
+        LoginSelectedAccountButton.Content = L("Launch Game");
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
         RestartPromptTextBlock.Text = string.Empty;
@@ -1741,7 +1741,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Failed to read the XIVLauncher account list: {ex.Message}";
+            StatusTextBlock.Text = F("Failed to read the XIVLauncher account list: {0}", ex.Message);
         }
     }
 
@@ -2388,7 +2388,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            OtpCodeTextBlock.Text = "Error";
+            OtpCodeTextBlock.Text = L("Error");
             OtpCountdownTextBlock.Text = ex.Message;
             OtpCountdownProgressBar.Value = 0;
             CopyOtpButton.IsEnabled = false;
