@@ -155,6 +155,9 @@ failures += gamePathReaderFailures;
 var ttmp2InspectorFailures = Ttmp2InspectorTests.Run();
 failures += ttmp2InspectorFailures;
 
+var penumbraDestinationFailures = TexToolsPenumbraDestinationPathTests.Run();
+failures += penumbraDestinationFailures;
+
 Console.WriteLine();
 var overallSummary = failures == 0 ? "All safety/profile tests passed." : $"{failures} test(s) failed.";
 Console.WriteLine(overallSummary);
