@@ -503,6 +503,8 @@ public partial class TexToolsModManagerWindow : Window
             return;
 
         var usePenumbra = IsPenumbraTargetSelected;
+        GameFilesTargetRadioButton.Content = L("TexTools native · FFXIV DAT/INDEX");
+        PenumbraTargetRadioButton.Content = L("Penumbra mod folder");
         PenumbraDirectoryPanel.Visibility = usePenumbra ? Visibility.Visible : Visibility.Collapsed;
         ImportButton.Content = usePenumbra
             ? L("Import to Penumbra with TexTools")
@@ -516,7 +518,7 @@ public partial class TexToolsModManagerWindow : Window
         else
         {
             PenumbraDirectoryStatusTextBlock.Text = Directory.Exists(PenumbraDirectoryTextBox.Text)
-                ? L("The path was detected from Penumbra settings.")
+                ? L("The selected folder is ready for Penumbra imports.")
                 : L("The selected Penumbra Mod Directory does not exist. Choose the actual Mod Directory from Penumbra Settings.");
         }
 
