@@ -178,7 +178,7 @@
                         <Button x:Name="ChooseModButton" Content="Choose Mod File"
                                 Style="{StaticResource AccentButton}" Click="ChooseModButton_Click"
                                 HorizontalAlignment="Stretch"/>
-                        <Button x:Name="ChooseFolderButton" Content="Choose Penumbra Folder"
+                        <Button x:Name="ChooseFolderButton" Content="Choose Existing Penumbra Mod Folder"
                                 Click="ChooseFolderButton_Click" HorizontalAlignment="Stretch"
                                 Margin="0,7,0,0"/>
                     </StackPanel>
