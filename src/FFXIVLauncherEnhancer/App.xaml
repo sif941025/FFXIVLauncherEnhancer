@@ -5,6 +5,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/RefinedButtonStyles.xaml"/>
+                <ResourceDictionary Source="Styles/ControlStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="DisabledButtonBackgroundBrush" Color="#38304F"/>
@@ -34,6 +35,9 @@
             <SolidColorBrush x:Key="ThemeBrush_46536B" Color="#46536B"/>
             <SolidColorBrush x:Key="ThemeBrush_4A5670" Color="#4A5670"/>
             <SolidColorBrush x:Key="ThemeBrush_4B5563" Color="#4B5563"/>
+            <SolidColorBrush x:Key="ThemeBrush_512D38" Color="#512D38"/>
+            <SolidColorBrush x:Key="ThemeBrush_A34B5C" Color="#A34B5C"/>
+            <SolidColorBrush x:Key="ThemeBrush_29334A" Color="#29334A"/>
             <SolidColorBrush x:Key="ThemeBrush_5140A5" Color="#5140A5"/>
             <SolidColorBrush x:Key="ThemeBrush_5B3038" Color="#5B3038"/>
             <SolidColorBrush x:Key="ThemeBrush_637083" Color="#637083"/>
@@ -69,9 +73,7 @@
             <SolidColorBrush x:Key="ThemeBrush_F5C86B" Color="#F5C86B"/>
             <SolidColorBrush x:Key="ThemeBrush_F9FAFB" Color="#F9FAFB"/>
             <SolidColorBrush x:Key="ThemeBrush_FFFFFF" Color="#FFFFFF"/>
-            <Style TargetType="{x:Type TextBlock}">
-                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            </Style>
+            <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BaseTextBlockStyle}"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
