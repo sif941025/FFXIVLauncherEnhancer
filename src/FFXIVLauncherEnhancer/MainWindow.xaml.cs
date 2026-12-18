@@ -1352,29 +1352,28 @@ public partial class MainWindow : Window
                         _pendingLaunchProcesses.Remove(account.Id);
                         RefreshAccountSessionStatuses();
                         MessageBox.Show(this,
-                            "Enhancer could not safely select the \"" + launcherUiMode.ToDisplayName() + "\" mode in XIVLauncher.\n\n" +
-                            "To avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\n" +
-                            "Before clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.",
-                            "Unable to Prepare Launch Mode", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
+                            F("Enhancer could not safely select the \"{0}\" mode in XIVLauncher.\n\nTo avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\nBefore clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.",
+                                L(launcherUiMode.ToDisplayName())),
+                            L("Unable to Prepare Launch Mode"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;                        return;
                     }
                 }
 
                 StatusTextBlock.Text = usesIsolatedProfile
-                    ? "Opened " + account.UserName + " with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"" + profile!.Name + "\" after the game starts."
-                    : "Opened " + account.UserName + " and prepared \"" + launcherUiMode.ToDisplayName() + "\". Enter your password and log in through XIVLauncher."; 
+                    ? F("Opened {0} with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"{1}\" after the game starts.", account.UserName, profile!.Name)
+                    : F("Opened {0} and prepared \"{1}\". Enter your password and log in through XIVLauncher.", account.UserName, L(launcherUiMode.ToDisplayName()));
 
-                StartGameSessionTracking(
+                StartGameSessionTracking(                StartGameSessionTracking(
                     account, launchMode, launcherProcessId, launcherStartUtc,
                     candidate.ExecutablePath, profileId);
                 return;
             }
 
             StatusTextBlock.Text = usesIsolatedProfile
-                ? $"Launching {account.UserName}, preparing to apply isolated plugin profile \"{profile!.Name}\"..."
-                : $"Launching {account.UserName}, launch mode: {launchMode.ToDisplayName()}...";
+                ? F("Launching {0}, preparing to apply isolated plugin profile \"{1}\"...", account.UserName, profile!.Name)
+                : F("Launching {0}, launch mode: {1}...", account.UserName, L(launchMode.ToDisplayName()));
 
-            var progress = new Progress<string>(message =>
+            var progress = new Progress<string>            var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
                     StatusTextBlock.Text = message;
@@ -1401,18 +1400,19 @@ public partial class MainWindow : Window
 
             if (!result.LoginFlowStarted || result.RequiresManualAction)
             {
-                MessageBox.Show(this, result.Message, "Login confirmation required",
+                MessageBox.Show(this, L(result.Message), L("Login confirmation required"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            }            }
         }
         catch (Exception ex)
         {
             _pendingTrackingAccounts.Remove(account.Id);
             _pendingLaunchProcesses.Remove(account.Id);
-            StatusTextBlock.Text = "Launch failed: " + ex.Message;
-            MessageBox.Show(this, ex.Message, "Unable to launch game",
+            StatusTextBlock.Text = F("Launch failed: {0}", ex.Message);
+            MessageBox.Show(this, ex.Message, L("Unable to launch game"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally        }
         finally
         {
             LoginSelectedAccountButton.IsEnabled =
