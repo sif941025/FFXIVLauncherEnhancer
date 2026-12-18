@@ -11,20 +11,22 @@ namespace FFXIVLauncherEnhancer;
 public partial class ResourceManagerWindow : Window
 {
     private readonly Ttmp2Inspector _inspector = new();
+    private readonly string _language;
 
-    public ResourceManagerWindow()
+    public ResourceManagerWindow(string? language = null)
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
+        _language = LocalizationService.Normalize(language ?? LocalizationService.CurrentLanguage);
 
-        Loaded += (_, _) => LocalizationService.Apply(this, LocalizationService.CurrentLanguage);
+        Loaded += (_, _) => LocalizationService.Apply(this, _language);
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
-            Title = LocalizationService.Translate("Select a TTMP2 font package"),
+            Title = LocalizationService.Translate("Select a TTMP2 font package", _language),
             Filter = "TTMP2 Mod Pack (*.ttmp2)|*.ttmp2|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = false
@@ -46,13 +48,13 @@ public partial class ResourceManagerWindow : Window
     {
         if (string.IsNullOrWhiteSpace(packagePath))
         {
-            StatusTextBlock.Text = LocalizationService.Translate("Select a TTMP2 package first.");
+            StatusTextBlock.Text = LocalizationService.Translate("Select a TTMP2 package first.", _language);
             return;
         }
 
         BrowseButton.IsEnabled = false;
         InspectButton.IsEnabled = false;
-        StatusTextBlock.Text = LocalizationService.Translate("Inspecting package...");
+        StatusTextBlock.Text = LocalizationService.Translate("Inspecting package...", _language);
         MessagesListBox.ItemsSource = null;
 
         try
@@ -63,7 +65,7 @@ public partial class ResourceManagerWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = LocalizationService.Format(
-                "Inspection failed: {0}", LocalizationService.CurrentLanguage, ex.Message);
+                "Inspection failed: {0}", _language, ex.Message);
             MessagesListBox.ItemsSource = new[] { ex.Message };
         }
         finally
@@ -85,24 +87,24 @@ public partial class ResourceManagerWindow : Window
         OptionsDataGrid.ItemsSource = result.Options;
 
         var messages = result.Errors
-            .Select(x => LocalizationService.Translate("Error: ") + x)
+            .Select(x => LocalizationService.Translate("Error: ", _language) + x)
             .Concat(result.Warnings)
             .ToList();
 
         if (messages.Count == 0)
-            messages.Add(LocalizationService.Translate("No validation warnings."));
+            messages.Add(LocalizationService.Translate("No validation warnings.", _language));
 
         MessagesListBox.ItemsSource = messages;
 
         StatusTextBlock.Text = result.IsValid
             ? LocalizationService.Format(
                 "Inspection completed: {0} resources, {1} font resources. No game files were changed.",
-                LocalizationService.CurrentLanguage,
+                _language,
                 result.Resources.Count,
                 result.FontResourceCount)
             : LocalizationService.Format(
                 "Inspection found {0} issue(s). No game files were changed.",
-                LocalizationService.CurrentLanguage,
+                _language,
                 result.Errors.Count);
     }
 

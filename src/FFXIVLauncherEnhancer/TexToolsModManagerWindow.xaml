@@ -77,12 +77,16 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="False">
                         <StackPanel DockPanel.Dock="Left">
                             <TextBlock Text="Installed in this FFXIV installation" FontSize="16" FontWeight="SemiBold"/>
                             <TextBlock x:Name="InstalledModsCountTextBlock" Text="No packages loaded"
                                        FontSize="10" Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,3,0,0"/>
                         </StackPanel>
+                        <Button x:Name="ValidateFontPackageButton" DockPanel.Dock="Right"
+                                Content="Validate Font Package" Click="ValidateFontPackageButton_Click"
+                                Margin="0,0,8,0" Visibility="Collapsed"
+                                ToolTip="Inspect a TTMP2 font package before importing. This tool is read-only."/>
                         <ComboBox x:Name="ModFilterComboBox" DockPanel.Dock="Right" Width="145" Height="32"
                                   VerticalContentAlignment="Center" SelectionChanged="ModFilterComboBox_SelectionChanged">
                             <ComboBoxItem Content="All Mods" IsSelected="True"/>

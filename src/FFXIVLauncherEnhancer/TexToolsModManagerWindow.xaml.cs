@@ -26,6 +26,7 @@ public partial class TexToolsModManagerWindow : Window
         WindowIconHelper.TryApply(this);
         _language = LocalizationService.Normalize(language);
         _initialFontsOnly = showOnlyFontMods;
+        ValidateFontPackageButton.Visibility = _initialFontsOnly ? Visibility.Visible : Visibility.Collapsed;
 
         Loaded += async (_, _) =>
         {
@@ -47,6 +48,12 @@ public partial class TexToolsModManagerWindow : Window
     private async void RefreshInstalledModsButton_Click(object sender, RoutedEventArgs e)
     {
         await RefreshInstalledModsAsync();
+    }
+
+    private void ValidateFontPackageButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new ResourceManagerWindow(_language) { Owner = this };
+        window.ShowDialog();
     }
 
     private async void ModFilterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
