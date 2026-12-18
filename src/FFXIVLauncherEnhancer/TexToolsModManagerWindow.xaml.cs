@@ -195,7 +195,7 @@ public partial class TexToolsModManagerWindow : Window
         catch (Exception ex)
         {
             InstalledModsStatusTextBlock.Text = F("Mod operation failed: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, L("TexTools Mod Operation Failed"),
+            MessageBox.Show(this, L(ex.Message), L("TexTools Mod Operation Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -231,7 +231,7 @@ public partial class TexToolsModManagerWindow : Window
         catch (Exception ex)
         {
             InstalledModsStatusTextBlock.Text = F("TexTools uninstall failed: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, L("TexTools Uninstall Failed"),
+            MessageBox.Show(this, L(ex.Message), L("TexTools Uninstall Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -268,7 +268,7 @@ public partial class TexToolsModManagerWindow : Window
         catch (Exception ex)
         {
             InstalledModsStatusTextBlock.Text = F("Restore default fonts failed: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, L("Restore Default Fonts Failed"),
+            MessageBox.Show(this, L(ex.Message), L("Restore Default Fonts Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -348,7 +348,7 @@ public partial class TexToolsModManagerWindow : Window
             PackagePathTextBlock.Text = path;
             PackageSummaryTextBlock.Text = F("Unable to load package: {0}", ex.Message);
             StatusTextBlock.Text = F("Unable to load package: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, L("TexTools Package Error"),
+            MessageBox.Show(this, L(ex.Message), L("TexTools Package Error"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             UpdateImportButton();
         }
@@ -560,7 +560,7 @@ public partial class TexToolsModManagerWindow : Window
         {
             ImportProgressBar.IsIndeterminate = false;
             StatusTextBlock.Text = F("TexTools mod import failed: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, L("TexTools Mod Import Failed"),
+            MessageBox.Show(this, L(ex.Message), L("TexTools Mod Import Failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
