@@ -239,6 +239,14 @@ public sealed class TexToolsModImportService
                     string? convertedPmpDirectory = null;
                     try
                     {
+                        if (preview.WizardData.DataPages
+                            .SelectMany(page => page.Groups)
+                            .Any(group => group.GroupType == EGroupType.Combining))
+                        {
+                            throw new InvalidDataException(
+                                "This TTMP contains a Combining option group. The pinned TexTools framework does not support converting that group to PMP yet, so the import was stopped rather than silently flattening or losing its options.");
+                        }
+
                         await preview.WizardData.WritePmp(
                             temporaryPmpPath,
                             zip: true,
