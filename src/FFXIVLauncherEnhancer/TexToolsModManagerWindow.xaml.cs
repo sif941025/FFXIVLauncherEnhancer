@@ -14,17 +14,20 @@ public partial class TexToolsModManagerWindow : Window
 {
     private readonly string _language;
     private readonly TexToolsModImportService _importService = new();
+    private readonly bool _initialFontsOnly;
+    private IReadOnlyList<TexToolsInstalledModPack> _installedMods = [];
     private TexToolsModPackagePreview? _preview;
     private bool _isBusy;
     private bool _hasImportedCurrentPreview;
 
-    public TexToolsModManagerWindow(string? language = null)
+    public TexToolsModManagerWindow(string? language = null, bool showOnlyFontMods = false)
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
         _language = LocalizationService.Normalize(language);
+        _initialFontsOnly = showOnlyFontMods;
 
-        Loaded += (_, _) =>
+        Loaded += async (_, _) =>
         {
             LocalizationService.Apply(this, _language);
             if (string.IsNullOrWhiteSpace(GameFolderTextBox.Text))
@@ -34,8 +37,227 @@ public partial class TexToolsModManagerWindow : Window
                 if (!string.IsNullOrWhiteSpace(gameDirectory))
                     GameFolderTextBox.Text = gameDirectory;
             }
+
+            ModFilterComboBox.SelectedIndex = _initialFontsOnly ? 1 : 0;
             UpdateImportButton();
+            await RefreshInstalledModsAsync();
         };
+    }
+
+    private async void RefreshInstalledModsButton_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshInstalledModsAsync();
+    }
+
+    private async void ModFilterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+        ApplyInstalledModFilter();
+    }
+
+    private void InstalledModsListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateInstalledModActions();
+    }
+
+    private async Task RefreshInstalledModsAsync(
+        string? selectModPackName = null,
+        bool manageBusy = true)
+    {
+        if (string.IsNullOrWhiteSpace(GameFolderTextBox.Text))
+        {
+            InstalledModsStatusTextBlock.Text = "Select the FFXIV game folder first.";
+            _installedMods = [];
+            ApplyInstalledModFilter();
+            return;
+        }
+
+        if (manageBusy)
+            SetBusy(true);
+
+        InstalledModsStatusTextBlock.Text = "Reading TexTools Mod List...";
+        try
+        {
+            _installedMods = await _importService.GetInstalledModPacksAsync(GameFolderTextBox.Text);
+            ApplyInstalledModFilter();
+
+            if (!string.IsNullOrWhiteSpace(selectModPackName))
+            {
+                var selected = _installedMods.FirstOrDefault(x =>
+                    string.Equals(x.Name, selectModPackName, StringComparison.OrdinalIgnoreCase));
+                if (selected is not null)
+                    InstalledModsListView.SelectedItem = selected;
+            }
+
+            var fontOnlyCount = _installedMods.Count(x => x.IsFontOnly);
+            var fontMixedCount = _installedMods.Count(x => x.ContainsFontResources && !x.IsFontOnly);
+            InstalledModsStatusTextBlock.Text =
+                $"Loaded {_installedMods.Count} package(s) directly from TexTools' Mod List. " +
+                $"{fontOnlyCount} font-only package(s), {fontMixedCount} mixed package(s).";
+        }
+        catch (Exception ex)
+        {
+            _installedMods = [];
+            ApplyInstalledModFilter();
+            InstalledModsStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            if (manageBusy)
+                SetBusy(false);
+            UpdateInstalledModActions();
+        }
+    }
+
+    private void ApplyInstalledModFilter()
+    {
+        var filter = ModFilterComboBox.SelectedIndex;
+        var visible = filter switch
+        {
+            1 => _installedMods.Where(x => x.ContainsFontResources).ToList(),
+            2 => _installedMods.Where(x => !x.ContainsFontResources).ToList(),
+            _ => _installedMods.ToList()
+        };
+
+        InstalledModsListView.ItemsSource = visible;
+        InstalledModsCountTextBlock.Text =
+            $"{visible.Count} shown · {_installedMods.Count} total in TexTools Mod List";
+        UpdateInstalledModActions();
+    }
+
+    private void UpdateInstalledModActions()
+    {
+        var selected = InstalledModsListView.SelectedItem as TexToolsInstalledModPack;
+        var hasGamePath = !string.IsNullOrWhiteSpace(GameFolderTextBox.Text);
+        EnableSelectedModButton.IsEnabled = !_isBusy && hasGamePath &&
+                                            selected is not null && selected.State != "Enabled";
+        DisableSelectedModButton.IsEnabled = !_isBusy && hasGamePath &&
+                                             selected is not null && selected.State != "Disabled";
+        UninstallSelectedModButton.IsEnabled = !_isBusy && hasGamePath && selected is not null;
+        RestoreDefaultFontsButton.IsEnabled = !_isBusy && hasGamePath &&
+                                             _installedMods.Any(x => x.IsFontOnly);
+        RefreshInstalledModsButton.IsEnabled = !_isBusy && hasGamePath;
+    }
+
+    private async void EnableSelectedModButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (InstalledModsListView.SelectedItem is not TexToolsInstalledModPack selected)
+            return;
+
+        await ChangeSelectedModStateAsync(selected, enabled: true);
+    }
+
+    private async void DisableSelectedModButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (InstalledModsListView.SelectedItem is not TexToolsInstalledModPack selected)
+            return;
+
+        await ChangeSelectedModStateAsync(selected, enabled: false);
+    }
+
+    private async Task ChangeSelectedModStateAsync(TexToolsInstalledModPack selected, bool enabled)
+    {
+        var action = enabled ? "enable" : "disable";
+        var answer = MessageBox.Show(
+            this,
+            $"TexTools will {action} '{selected.Name}'. Close FFXIV before changing mod states. Continue?",
+            enabled ? "Enable Mod Pack" : "Disable Mod Pack",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        SetBusy(true);
+        try
+        {
+            await _importService.SetModPackEnabledAsync(
+                GameFolderTextBox.Text,
+                selected.Name,
+                enabled);
+            await RefreshInstalledModsAsync(selected.Name, manageBusy: false);
+            InstalledModsStatusTextBlock.Text =
+                $"'{selected.Name}' was {(enabled ? "enabled" : "disabled")} through TexTools. Restart FFXIV to load the change.";
+        }
+        catch (Exception ex)
+        {
+            InstalledModsStatusTextBlock.Text = ex.Message;
+            MessageBox.Show(this, ex.Message, "TexTools Mod Operation Failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async void UninstallSelectedModButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (InstalledModsListView.SelectedItem is not TexToolsInstalledModPack selected)
+            return;
+
+        var answer = MessageBox.Show(
+            this,
+            $"Uninstall '{selected.Name}'? TexTools will restore the previous resource offsets for this mod pack. Other mod packs will be kept. Close FFXIV before continuing.",
+            "Uninstall Mod Pack",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        SetBusy(true);
+        try
+        {
+            await _importService.UninstallModPackAsync(GameFolderTextBox.Text, selected.Name);
+            await RefreshInstalledModsAsync(manageBusy: false);
+            InstalledModsStatusTextBlock.Text =
+                $"'{selected.Name}' was removed through TexTools. Restart FFXIV to load the restored resources.";
+        }
+        catch (Exception ex)
+        {
+            InstalledModsStatusTextBlock.Text = ex.Message;
+            MessageBox.Show(this, ex.Message, "TexTools Uninstall Failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async void RestoreDefaultFontsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var count = _installedMods.Count(x => x.IsFontOnly);
+        if (count == 0)
+            return;
+
+        var answer = MessageBox.Show(
+            this,
+            $"Remove {count} font-only mod pack(s) and restore their previous resource offsets through TexTools? Mixed packages that also contain non-font resources will be left untouched. Close FFXIV before continuing.",
+            "Restore Default Fonts",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        SetBusy(true);
+        try
+        {
+            var removed = await _importService.RestoreDefaultFontModsAsync(GameFolderTextBox.Text);
+            await RefreshInstalledModsAsync(manageBusy: false);
+            InstalledModsStatusTextBlock.Text =
+                $"Restored the previous resources for {removed} font-only mod pack(s). Mixed packages were left untouched. Restart FFXIV to load the restored fonts.";
+        }
+        catch (Exception ex)
+        {
+            InstalledModsStatusTextBlock.Text = ex.Message;
+            MessageBox.Show(this, ex.Message, "Restore Default Fonts Failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
     }
 
     private async void ChooseModButton_Click(object sender, RoutedEventArgs e)
@@ -281,28 +503,41 @@ public partial class TexToolsModManagerWindow : Window
 
         try
         {
+            var expectedModPackName = _preview.PackageName;
             var result = await _importService.ImportAsync(_preview, GameFolderTextBox.Text, progress);
             _hasImportedCurrentPreview = true;
             ImportProgressBar.IsIndeterminate = false;
             ImportProgressBar.Value = 100;
+
+            // Refresh from TexTools' native XivMods.json after the transaction commits.
+            // This verifies the package is actually registered and manageable, not just written to DAT.
+            await RefreshInstalledModsAsync(expectedModPackName, manageBusy: false);
+            var registered = _installedMods.Any(x =>
+                string.Equals(x.Name, expectedModPackName, StringComparison.OrdinalIgnoreCase));
+
             StatusTextBlock.Text =
                 $"Imported {result.ImportedCount} resource(s) in {result.DurationSeconds:F1}s. " +
                 $"{result.NotImportedCount} resource(s) were not imported.";
-            UpdateSelectionSummary();
 
             var extra = result.NotImportedCount > 0
                 ? Environment.NewLine + Environment.NewLine +
                   "Not imported:" + Environment.NewLine +
                   string.Join(Environment.NewLine, result.NotImportedPaths.Take(20))
                 : string.Empty;
+            var registrationMessage = registered
+                ? Environment.NewLine + Environment.NewLine +
+                  "The package is registered in TexTools and is now visible in Installed Mods."
+                : Environment.NewLine + Environment.NewLine +
+                  "The resource import returned successfully, but this package was not found in TexTools' Mod List after the transaction. Refresh Installed Mods and send the diagnostic log if it remains missing.";
 
+            ManagerTabs.SelectedIndex = 0;
             MessageBox.Show(this,
-                $"TexTools successfully imported {result.ImportedCount} resource(s).{extra}" +
+                $"TexTools imported {result.ImportedCount} resource(s).{registrationMessage}{extra}" +
                 Environment.NewLine + Environment.NewLine +
                 "Restart FFXIV to load the changes.",
-                "Mod Import Complete",
+                registered ? "Mod Import Complete" : "Mod Imported — Registration Check Needed",
                 MessageBoxButton.OK,
-                result.NotImportedCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+                registered && result.NotImportedCount == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         catch (Exception ex)
         {
@@ -336,11 +571,12 @@ public partial class TexToolsModManagerWindow : Window
 
     private void UpdateImportButton()
     {
-        ImportButton.IsEnabled = !_isBusy && _preview is not null && !_hasImportedCurrentPreview &&
-                                 !string.IsNullOrWhiteSpace(GameFolderTextBox.Text);
+        var hasGamePath = !string.IsNullOrWhiteSpace(GameFolderTextBox.Text);
+        ImportButton.IsEnabled = !_isBusy && _preview is not null && !_hasImportedCurrentPreview && hasGamePath;
         ChooseModButton.IsEnabled = !_isBusy;
         ChooseFolderButton.IsEnabled = !_isBusy;
         BrowseGameFolderButton.IsEnabled = !_isBusy;
+        UpdateInstalledModActions();
     }
 
     private void SetBusy(bool busy)
