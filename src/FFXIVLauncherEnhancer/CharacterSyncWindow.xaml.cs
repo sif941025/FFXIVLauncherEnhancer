@@ -131,9 +131,12 @@ public partial class CharacterSyncWindow : Window
                 _characters.Add(new CharacterFolderChoice(folder, display));
             }
 
-            SourceCharacterComboBox.SelectedItem = _characters.FirstOrDefault(item =>
-                string.Equals(item.Id, previousSourceId, StringComparison.OrdinalIgnoreCase))
-                ?? _characters.FirstOrDefault();
+            // Never silently choose a master for the user. The source remains empty until
+            // the player explicitly selects the character whose settings should be authoritative.
+            SourceCharacterComboBox.SelectedItem = string.IsNullOrWhiteSpace(previousSourceId)
+                ? null
+                : _characters.FirstOrDefault(item =>
+                    string.Equals(item.Id, previousSourceId, StringComparison.OrdinalIgnoreCase));
 
             TargetCharacterComboBox.SelectedItem = _characters.FirstOrDefault(item =>
                 string.Equals(item.Id, previousAddTargetId, StringComparison.OrdinalIgnoreCase))
