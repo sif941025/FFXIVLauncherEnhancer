@@ -1724,6 +1724,8 @@ public static class LocalizationService
         ("A full-folder source snapshot is missing. Open Character Sync and save the entire source character folder first.", "找不到完整來源資料夾快照。請先開啟角色設定同步並儲存整個來源角色資料夾。"),
         ("Copy a complete character folder to another character, including all files and subfolders, with a full backup for restore.", "將整個角色資料夾複製到另一個角色，包含所有檔案與子資料夾，並在操作前建立完整備份以供還原。"),
         ("An older selective-file snapshot exists. Save a full-folder snapshot to use complete character sync.", "目前只有舊版選擇性檔案快照。請重新儲存完整資料夾快照，才能使用完整角色同步。"),
+        ("Link an XIVLauncher account to its remembered character folder. When you click Launch Game, Enhancer copies the latest full source character folder into the target before opening XIVLauncher. The remembered character name and world are checked each time.", "將 XIVLauncher 帳號連結至它記錄的角色資料夾。按下啟動遊戲時，Enhancer 會先將最新的完整來源角色資料夾複製到目標角色，再開啟 XIVLauncher；每次都會核對角色名稱與伺服器。"),
+        ("Automatic sync copies all files and subfolders, including local chat history. It is skipped or blocked if the remembered character no longer matches the saved mapping. Close all FFXIV clients before launching with auto-sync enabled.", "自動同步會複製所有檔案與子資料夾，包括本機聊天紀錄。若帳號記錄的角色與連結資訊不一致，會略過或阻止同步。啟用自動同步前，請先關閉所有 FFXIV 遊戲視窗。"),
 
     );
 

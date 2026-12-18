@@ -128,7 +128,7 @@
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="Optional: sync automatically before login" FontSize="14" FontWeight="SemiBold"/>
-                        <TextBlock Text="Link an XIVLauncher account to its remembered character folder. When you click Launch Game, Enhancer applies the latest source snapshot before opening XIVLauncher. The remembered character name and world are checked each time."
+                        <TextBlock Text="Link an XIVLauncher account to its remembered character folder. When you click Launch Game, Enhancer copies the latest full source character folder into the target before opening XIVLauncher. The remembered character name and world are checked each time."
                                    FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
                                    TextWrapping="Wrap" Margin="0,5,0,10"/>
                         <Grid>
@@ -155,7 +155,7 @@
                         <TextBlock x:Name="AccountMappingStatusTextBlock" Text="No automatic account mapping selected."
                                    FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
                                    TextWrapping="Wrap" Margin="0,8,0,0"/>
-                        <TextBlock Text="Automatic sync is skipped or blocked if the account's remembered character no longer matches the saved mapping. Close all FFXIV clients before launching with auto-sync enabled."
+                        <TextBlock Text="Automatic sync copies all files and subfolders, including local chat history. It is skipped or blocked if the remembered character no longer matches the saved mapping. Close all FFXIV clients before launching with auto-sync enabled."
                                    FontSize="11" Foreground="{DynamicResource ThemeBrush_F5C86B}"
                                    TextWrapping="Wrap" Margin="0,5,0,0"/>
                     </StackPanel>

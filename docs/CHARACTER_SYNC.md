@@ -19,7 +19,7 @@ Character Sync transfers a complete local FFXIV character folder (FFXIV_CHR...) 
 - A source file overwrites a target file at the same relative path.
 - Files and folders that exist only in the target are kept, matching the normal Windows Explorer copy/replace behavior.
 - The target keeps its own FFXIV_CHR folder ID. Enhancer copies the contents into the existing target folder; it does not rename the target folder to the source ID.
-- Full automatic login sync uses this same full-folder behavior.
+- Full automatic login sync uses this same full-folder behavior. The UI warns that this includes local chat-history files.
 
 Because the log folder is included, the source character's local chat-history files are copied too. Review this before using the feature on a character belonging to another person.
 
