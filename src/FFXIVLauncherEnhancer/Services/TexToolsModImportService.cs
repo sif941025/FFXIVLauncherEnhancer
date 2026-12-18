@@ -317,7 +317,7 @@ public sealed class TexToolsModImportService
                     imported.Count,
                     writesGameFiles
                         ? "TexTools game-file transaction committed."
-                        : "TexTools Penumbra-folder transaction committed."));
+                        : "Complete Penumbra mod folder created and refreshed."));
 
                 return new TexToolsModImportResult(
                     imported.Count,
