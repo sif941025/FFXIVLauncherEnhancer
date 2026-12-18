@@ -163,10 +163,14 @@ jobs:
             'TargetType="{x:Type DataGridColumnHeader}"',
             'TargetType="{x:Type DataGridRow}"',
             'TargetType="{x:Type DataGridCell}"',
-            'TargetType="{x:Type PasswordBox}"',
-            'DisabledButtonBackgroundBrush'
+            'TargetType="{x:Type PasswordBox}"'
           )) {
             if (-not $theme.Contains($required)) { throw "Global WPF control theme is missing: $required" }
+          }
+
+          $buttonStyle = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
+          foreach ($requiredButtonState in @("DisabledButtonBackgroundBrush", "DisabledButtonBorderBrush", "DisabledButtonForegroundBrush")) {
+            if (-not $buttonStyle.Contains($requiredButtonState)) { throw "Disabled button contrast treatment is missing: $requiredButtonState" }
           }
 
           $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
