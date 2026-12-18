@@ -1823,7 +1823,6 @@ public static class LocalizationService
         ("Penumbra mod folder", "Penumbra 模組資料夾"),
         ("Creates a new mod folder inside Penumbra's Mod Directory using TexTools' native transaction engine. No FFXIV DAT/INDEX files are changed, so the game can stay open. Penumbra reload is requested after import.", "使用 TexTools 原生交易引擎，在 Penumbra 的 Mod Directory 中建立新的模組資料夾。不會修改 FFXIV DAT／INDEX，因此遊戲可以保持開啟。匯入後會請 Penumbra 重新載入模組。"),
         ("Penumbra Mod Directory", "Penumbra 模組目錄"),
-        ("Browse", "瀏覽"),
         ("The path was detected from Penumbra settings.", "已從 Penumbra 設定自動偵測路徑。"),
         ("The selected folder is ready for Penumbra imports.", "所選資料夾已可供 Penumbra 匯入使用。"),
         ("Could not detect the folder. Browse to the Mod Directory shown in Penumbra Settings.", "無法自動偵測資料夾，請瀏覽至 Penumbra 設定中顯示的 Mod Directory。"),
