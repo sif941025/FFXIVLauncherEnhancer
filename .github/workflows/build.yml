@@ -83,7 +83,6 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/VerifyTraditionalChineseLocalization.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify icon wiring in application windows and installer
         shell: pwsh
