@@ -653,7 +653,9 @@ public partial class TexToolsModManagerWindow : Window
                         extra),
                     L("Penumbra import complete"),
                     MessageBoxButton.OK,
-                    result.NotImportedCount == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                    result.NotImportedCount == 0 && result.PenumbraReloadSucceeded != false
+                        ? MessageBoxImage.Information
+                        : MessageBoxImage.Warning);
                 return;
             }
 
