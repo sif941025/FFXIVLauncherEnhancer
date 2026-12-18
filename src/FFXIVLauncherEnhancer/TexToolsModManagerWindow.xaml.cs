@@ -580,7 +580,7 @@ public partial class TexToolsModManagerWindow : Window
             }
 
             confirmationText = F(
-                "TexTools will create a new mod folder under this Penumbra Mod Directory:\n{0}\n\nThis uses TexTools' Penumbra transaction target and does not modify FFXIV DAT/INDEX files. The game may remain open. Continue?",
+                "TexTools will create a complete Penumbra mod folder under this Mod Directory:\n{0}\n\nPMP option groups and their resources will be preserved where the source format supports conversion. FFXIV DAT/INDEX files will not be changed, and the game may remain open. Continue?",
                 penumbraModDirectory);
         }
         else
@@ -648,12 +648,14 @@ public partial class TexToolsModManagerWindow : Window
                 MessageBox.Show(
                     this,
                     F(
-                        "TexTools created the Penumbra mod folder at:\n{0}\n\nNo FFXIV DAT/INDEX files were changed. TexTools requested that Penumbra reload the mod. If it does not appear in Penumbra, refresh or rescan the mod list.{1}",
+                        "The complete Penumbra mod folder was created at:\n{0}\n\nNo FFXIV DAT/INDEX files were changed. A reload request was sent to Penumbra. If the mod does not appear, refresh or rescan the mod list.{1}",
                         result.DestinationPath ?? penumbraModDirectory ?? string.Empty,
                         extra),
                     L("Penumbra import complete"),
                     MessageBoxButton.OK,
-                    result.NotImportedCount == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                    result.NotImportedCount == 0 && result.PenumbraReloadSucceeded != false
+                        ? MessageBoxImage.Information
+                        : MessageBoxImage.Warning);
                 return;
             }
 

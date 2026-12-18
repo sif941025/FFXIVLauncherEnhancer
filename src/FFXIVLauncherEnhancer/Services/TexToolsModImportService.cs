@@ -21,8 +21,9 @@ public enum TexToolsModImportTarget
 }
 
 /// <summary>
-/// Loads mod packs with the native TexTools readers and applies them through
-/// xivModdingFramework's game-file or Penumbra-folder transaction target.
+/// Loads mod packs with native TexTools readers. Game-file installs use the
+/// framework transaction engine; Penumbra installs preserve or build complete
+/// native mod folders so their option metadata remains available in-game.
 /// </summary>
 public sealed class TexToolsModImportService
 {
@@ -133,8 +134,10 @@ public sealed class TexToolsModImportService
                 ProgressReporter = progressAdapter
             };
 
-            var fontIssues = await ValidateSelectedFontResourcesAsync(preview, cancellationToken)
-                .ConfigureAwait(false);
+            var fontIssues = await ValidateFontResourcesAsync(
+                preview,
+                cancellationToken,
+                includeAllOptions: !writesGameFiles).ConfigureAwait(false);
             if (fontIssues.Count > 0)
                 throw new InvalidDataException(FdtTextureCompatibilityValidator.FormatIssues(fontIssues));
 
@@ -148,7 +151,6 @@ public sealed class TexToolsModImportService
 
             try
             {
-                ModTransactionSettings transactionSettings;
                 if (writesGameFiles)
                 {
                     // Re-check immediately before starting the write transaction. The game
@@ -156,13 +158,15 @@ public sealed class TexToolsModImportService
                     TexToolsFontModService.EnsureNoGameClientProcesses();
                     XivCache.GameWriteEnabled = true;
 
-                    transactionSettings = new ModTransactionSettings
+                    var transactionSettings = new ModTransactionSettings
                     {
                         StorageType = EFileStorageType.CompressedIndividual,
                         Target = ETransactionTarget.GameFiles,
                         TargetPath = sqPackDirectory,
                         Unsafe = false
                     };
+                    ModTransaction.SetDefaultTransactionSettings(transactionSettings);
+                    defaultSettingsChanged = true;
                 }
                 else
                 {
@@ -182,39 +186,94 @@ public sealed class TexToolsModImportService
                             "The selected source folder is the Penumbra Mod Directory itself. Choose an individual mod folder or a mod package file instead.");
                     }
 
-                    // The framework writes a standalone Penumbra-style mod folder here,
-                    // rather than writing any FFXIV DAT/INDEX resources.
                     Directory.CreateDirectory(destinationPath);
                     destinationDirectoryCreated = true;
-
-                    transactionSettings = new ModTransactionSettings
-                    {
-                        StorageType = EFileStorageType.UncompressedIndividual,
-                        Target = ETransactionTarget.PenumbraModFolder,
-                        TargetPath = destinationPath,
-                        Unsafe = false
-                    };
                 }
-
-                ModTransaction.SetDefaultTransactionSettings(transactionSettings);
-                defaultSettingsChanged = true;
 
                 List<string> imported;
                 List<string> notImported;
                 float duration;
+                bool? penumbraReloadSucceeded = null;
 
                 progress?.Report(new TexToolsModImportProgress(
                     0, 0,
                     writesGameFiles
                         ? "Starting TexTools game-file transaction..."
-                        : "Starting TexTools Penumbra-folder transaction..."));
+                        : "Preparing a complete Penumbra mod folder..."));
 
-                if (preview.PackageType == TTMP.EModpackType.Pmp)
+                if (!writesGameFiles)
+                {
+                    var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                    var targetDirectory = destinationPath
+                        ?? throw new InvalidOperationException("The Penumbra destination folder was not prepared.");
+
+                    if (preview.PackageType == TTMP.EModpackType.Pmp)
+                    {
+                        // PMP sources already contain Penumbra's complete native structure.
+                        // Copy the package as-is instead of applying only its currently
+                        // selected resources through PMP.ImportPMP, which creates a flat mod.
+                        CopyDirectoryContents(preview.WorkingDirectory, targetDirectory);
+                    }
+                    else
+                    {
+                        // Convert the complete TTMP wizard model directly into a native
+                        // Penumbra mod folder. WritePmp emits meta.json, default_mod.json,
+                        // group_*.json and each option's own resource payload.
+                        if (preview.WizardData.DataPages
+                            .SelectMany(page => page.Groups)
+                            .Any(group => group.GroupType == EGroupType.Combining))
+                        {
+                            throw new InvalidDataException(
+                                "This TTMP contains a Combining option group that the pinned TexTools framework cannot export to PMP. The import was stopped rather than silently discarding its options.");
+                        }
+
+                        try
+                        {
+                            await preview.WizardData.WritePmp(
+                                targetDirectory,
+                                zip: false,
+                                saveExtraFiles: true).ConfigureAwait(false);
+                        }
+                        catch (NotImplementedException ex)
+                        {
+                            throw new InvalidDataException(
+                                "This TTMP contains an option type that the pinned TexTools framework cannot convert to a Penumbra mod while preserving its settings. No flattened import was performed.",
+                                ex);
+                        }
+                    }
+
+                    var metaPath = Path.Combine(targetDirectory, "meta.json");
+                    if (!File.Exists(metaPath))
+                        throw new InvalidDataException(
+                            "The Penumbra mod folder was created without meta.json. The import was not accepted as complete.");
+
+                    imported = Directory.EnumerateFiles(targetDirectory, "*", SearchOption.AllDirectories)
+                        .Select(path => Path.GetRelativePath(targetDirectory, path).Replace('\\', '/'))
+                        .ToList();
+                    notImported = [];
+                    stopwatch.Stop();
+                    duration = (float)stopwatch.Elapsed.TotalSeconds;
+
+                    // Match the framework's native Penumbra refresh behaviour used by its
+                    // PenumbraModFolder transaction target.
+                    var modFolderName = new DirectoryInfo(targetDirectory).Name;
+                    penumbraReloadSucceeded = await PenumbraAPI.ReloadMod(modFolderName).ConfigureAwait(false);
+                    if (XivCache.FrameworkSettings.PenumbraRedrawMode ==
+                        FrameworkSettings.EPenumbraRedrawMode.RedrawAll)
+                    {
+                        await PenumbraAPI.Redraw().ConfigureAwait(false);
+                    }
+                    else if (XivCache.FrameworkSettings.PenumbraRedrawMode ==
+                             FrameworkSettings.EPenumbraRedrawMode.RedrawSelf)
+                    {
+                        await PenumbraAPI.RedrawSelf().ConfigureAwait(false);
+                    }
+                }
+                else if (preview.PackageType == TTMP.EModpackType.Pmp)
                 {
                     var pmp = preview.Pmp
                         ?? throw new InvalidDataException("The loaded Penumbra package data is missing.");
 
-                    // Apply the user's current choices to the native Penumbra JSON model.
                     preview.WizardData.FinalizePmpSelections();
                     var result = await PMP.ImportPMP(
                         pmp,
@@ -260,7 +319,7 @@ public sealed class TexToolsModImportService
                     imported.Count,
                     writesGameFiles
                         ? "TexTools game-file transaction committed."
-                        : "TexTools Penumbra-folder transaction committed."));
+                        : "Complete Penumbra mod folder created and refreshed."));
 
                 return new TexToolsModImportResult(
                     imported.Count,
@@ -268,7 +327,8 @@ public sealed class TexToolsModImportService
                     duration,
                     imported,
                     notImported,
-                    destinationPath);
+                    destinationPath,
+                    penumbraReloadSucceeded);
             }
             finally
             {
@@ -299,6 +359,36 @@ public sealed class TexToolsModImportService
         finally
         {
             TexToolsFontModService.OperationGate.Release();
+        }
+    }
+
+    private static void CopyDirectoryContents(string sourceDirectory, string destinationDirectory)
+    {
+        var sourceRoot = Path.GetFullPath(sourceDirectory);
+        Directory.CreateDirectory(destinationDirectory);
+
+        foreach (var directory in Directory.EnumerateDirectories(
+                     sourceRoot, "*", SearchOption.AllDirectories))
+        {
+            var info = new DirectoryInfo(directory);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                continue;
+
+            var relative = Path.GetRelativePath(sourceRoot, directory);
+            Directory.CreateDirectory(Path.Combine(destinationDirectory, relative));
+        }
+
+        foreach (var file in Directory.EnumerateFiles(
+                     sourceRoot, "*", SearchOption.AllDirectories))
+        {
+            var info = new FileInfo(file);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                continue;
+
+            var relative = Path.GetRelativePath(sourceRoot, file);
+            var target = Path.Combine(destinationDirectory, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: false);
         }
     }
 
@@ -527,16 +617,19 @@ public sealed class TexToolsModImportService
         return wizard.FinalizeTttmpSelections();
     }
 
-    private static async Task<List<FontTextureCompatibilityIssue>> ValidateSelectedFontResourcesAsync(
+    private static async Task<List<FontTextureCompatibilityIssue>> ValidateFontResourcesAsync(
         TexToolsModPackagePreview preview,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeAllOptions)
     {
         var issues = new List<FontTextureCompatibilityIssue>();
 
         if (preview.Pmp is not null)
         {
-            preview.WizardData.FinalizePmpSelections();
-            var files = EnumerateSelectedPmpFiles(preview.Pmp);
+            if (!includeAllOptions)
+                preview.WizardData.FinalizePmpSelections();
+
+            var files = EnumeratePmpFiles(preview.Pmp, includeAllOptions);
             foreach (var file in files.Where(x =>
                          x.InternalPath.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) &&
                          Path.GetExtension(x.InternalPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase)))
@@ -552,22 +645,18 @@ public sealed class TexToolsModImportService
             return issues;
         }
 
-        var ttmpMods = GetSelectedTtmpResources(preview.WizardData);
         var mpdPath = Path.Combine(preview.WorkingDirectory, "TTMPD.mpd");
-        foreach (var mod in ttmpMods.Where(x =>
-                     x.FullPath.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) &&
-                     Path.GetExtension(x.FullPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase)))
+        foreach (var file in EnumerateTtmpResources(preview.WizardData, includeAllOptions).Where(x =>
+                     x.InternalPath.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) &&
+                     Path.GetExtension(x.InternalPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase)))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var info = new FileStorageInformation
-            {
-                StorageType = EFileStorageType.CompressedBlob,
-                RealPath = mpdPath,
-                RealOffset = mod.ModOffset,
-                FileSize = mod.ModSize
-            };
+            var info = file.Storage;
+            if (info.StorageType == EFileStorageType.CompressedBlob)
+                info.RealPath = mpdPath;
+
             var raw = await TransactionDataHandler.GetUncompressedFile(info).ConfigureAwait(false);
-            var issue = FdtTextureCompatibilityValidator.Inspect(mod.FullPath, raw);
+            var issue = FdtTextureCompatibilityValidator.Inspect(file.InternalPath, raw);
             if (issue is not null)
                 issues.Add(issue);
         }
@@ -575,7 +664,41 @@ public sealed class TexToolsModImportService
         return issues;
     }
 
-    private static IEnumerable<(string InternalPath, string SourcePath)> EnumerateSelectedPmpFiles(PMPJson pmp)
+    private static IEnumerable<(string InternalPath, FileStorageInformation Storage)> EnumerateTtmpResources(
+        WizardData wizard,
+        bool includeAllOptions)
+    {
+        if (includeAllOptions)
+        {
+            foreach (var option in wizard.DataPages
+                         .SelectMany(page => page.Groups)
+                         .SelectMany(group => group.Options))
+            {
+                var standardData = option.StandardData;
+                if (standardData is null)
+                    continue;
+
+                foreach (var file in standardData.Files)
+                    yield return (file.Key, file.Value);
+            }
+
+            yield break;
+        }
+
+        foreach (var mod in GetSelectedTtmpResources(wizard))
+        {
+            yield return (mod.FullPath, new FileStorageInformation
+            {
+                StorageType = EFileStorageType.CompressedBlob,
+                RealOffset = mod.ModOffset,
+                FileSize = mod.ModSize
+            });
+        }
+    }
+
+    private static IEnumerable<(string InternalPath, string SourcePath)> EnumeratePmpFiles(
+        PMPJson pmp,
+        bool includeAllOptions)
     {
         if (pmp.DefaultMod is PmpStandardOptionJson defaultMod)
         {
@@ -585,6 +708,28 @@ public sealed class TexToolsModImportService
 
         foreach (var group in pmp.Groups)
         {
+            if (includeAllOptions)
+            {
+                if (group is PMPCombiningGroupJson allCombining)
+                {
+                    foreach (var container in allCombining.Containers)
+                    {
+                        foreach (var file in container.Files)
+                            yield return (file.Key, file.Value);
+                    }
+                }
+                else
+                {
+                    foreach (var option in group.Options.OfType<PmpStandardOptionJson>())
+                    {
+                        foreach (var file in option.Files)
+                            yield return (file.Key, file.Value);
+                    }
+                }
+
+                continue;
+            }
+
             var selected = group.SelectedSettings ?? group.DefaultSettings;
             if (group.Type == "Single")
             {
@@ -698,7 +843,8 @@ public sealed record TexToolsModImportResult(
     float DurationSeconds,
     IReadOnlyList<string> ImportedPaths,
     IReadOnlyList<string> NotImportedPaths,
-    string? DestinationPath = null);
+    string? DestinationPath = null,
+    bool? PenumbraReloadSucceeded = null);
 
 public sealed record TexToolsInstalledModPack(
     string Name,

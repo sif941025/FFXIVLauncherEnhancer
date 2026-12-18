@@ -43,7 +43,7 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
             <TextBlock Text="TexTools Mod Manager" FontSize="25" FontWeight="SemiBold"/>
-            <TextBlock Text="Import supported mod packs with TexTools native readers and transaction engine. Choose an import destination before writing."
+            <TextBlock Text="Import supported mod packs with TexTools native readers. Choose whether to write game files or create a complete Penumbra mod folder."
                        FontSize="12" Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap" Margin="0,5,0,0"/>
         </StackPanel>
@@ -231,7 +231,7 @@
                                              Checked="ImportTargetRadioButton_Checked"
                                              Content="Penumbra mod folder"
                                              FontSize="11" FontWeight="SemiBold"/>
-                                <TextBlock Text="Creates a new mod folder inside Penumbra's Mod Directory using TexTools' native transaction engine. No FFXIV DAT/INDEX files are changed, so the game can stay open. Penumbra reload is requested after import."
+                                <TextBlock Text="Creates a complete Penumbra mod folder, preserving supported option groups and their resources. No FFXIV DAT/INDEX files are changed, so the game can stay open."
                                            FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
                                            TextWrapping="Wrap" Margin="22,2,0,7"/>
                                 <StackPanel x:Name="PenumbraDirectoryPanel" Visibility="Collapsed">
