@@ -115,4 +115,16 @@ if (-not $localization.Contains("LogicalTreeHelper.GetChildren(element)") -or
     throw "Localization traversal no longer covers lazy tab content and list/grid column headers."
 }
 
+$settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw -Encoding UTF8
+foreach ($required in @(
+    "ThemeComboBox.DisplayMemberPath = nameof(ThemeOption.DisplayName);",
+    "ThemeComboBox.SelectedValuePath = nameof(ThemeOption.Value);",
+    "LocalizationService.Translate(value, SelectedLanguage)",
+    "ThemeComboBox.SelectedValue = selectedTheme;"
+)) {
+    if (-not $settingsCode.Contains($required)) {
+        throw "Theme selector localization regression: missing $required"
+    }
+}
+
 Write-Host "Traditional Chinese localization checks passed: $($translations.Count) unique keys; $($xamlFiles.Count) XAML files; $($sourceFiles.Count) code files."
