@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace FFXIVLauncherEnhancer.Services;
 
 /// <summary>
-/// Safely snapshots and transfers a deliberately limited set of per-character FFXIV files.
+/// Safely snapshots and transfers complete per-character FFXIV folders, including nested files and directories.
 /// The game file formats are opaque; this service never edits their contents.
 /// </summary>
 public sealed class CharacterSyncService
@@ -191,6 +191,166 @@ public sealed class CharacterSyncService
         return null;
     }
 
+    public bool IsFullFolderSnapshot(string snapshotDirectory)
+    {
+        var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
+        var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
+        return manifest.FullFolder;
+    }
+
+    public IReadOnlyList<string> GetSnapshotFileNames(string snapshotDirectory)
+    {
+        var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
+        var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
+        return manifest.Files
+            .Select(entry => NormalizeRelativePath(entry.Name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public IReadOnlyList<string> GetSnapshotDirectoryNames(string snapshotDirectory)
+    {
+        var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
+        var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
+        return manifest.Directories
+            .Select(NormalizeRelativePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Captures every file and subdirectory under a character's FFXIV_CHR folder.
+    /// The snapshot payload is separate from its manifest so every source filename
+    /// can be copied, including a file that happens to be named manifest.json.
+    /// Reparse points are rejected rather than followed outside the character folder.
+    /// </summary>
+    public CharacterSyncResult CreateFullFolderSnapshot(string dataDirectory, string sourceFolderId)
+    {
+        EnsureGameClosed();
+
+        var source = FindCharacterFolder(dataDirectory, sourceFolderId);
+        var content = EnumerateFolderContent(source.Path);
+        if (content.Files.Count == 0)
+            throw new InvalidOperationException("The source character folder contains no files to snapshot.");
+
+        var parent = Path.Combine(_storageRoot, "Snapshots", source.Id);
+        Directory.CreateDirectory(parent);
+
+        var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss-fff");
+        var snapshotDirectory = Path.Combine(parent, timestamp);
+        var temporaryDirectory = Path.Combine(parent, ".tmp-" + Guid.NewGuid().ToString("N"));
+        var payloadDirectory = Path.Combine(temporaryDirectory, "payload");
+        Directory.CreateDirectory(payloadDirectory);
+
+        try
+        {
+            foreach (var relativeDirectory in content.Directories)
+                Directory.CreateDirectory(ResolveRelativePath(payloadDirectory, relativeDirectory));
+
+            var entries = new List<SnapshotFileEntry>();
+            foreach (var file in content.Files)
+            {
+                var destination = ResolveRelativePath(payloadDirectory, file.RelativePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file.FullPath, destination, overwrite: false);
+                entries.Add(new SnapshotFileEntry
+                {
+                    Name = file.RelativePath,
+                    Sha256 = ComputeSha256(destination),
+                    Length = new FileInfo(destination).Length
+                });
+            }
+
+            var manifest = new SnapshotManifest
+            {
+                SourceFolderId = source.Id,
+                CapturedAtUtc = DateTimeOffset.UtcNow,
+                FullFolder = true,
+                Directories = content.Directories.ToList(),
+                Files = entries
+            };
+            WriteManifest(Path.Combine(temporaryDirectory, "manifest.json"), manifest);
+            Directory.Move(temporaryDirectory, snapshotDirectory);
+
+            return new CharacterSyncResult(
+                snapshotDirectory,
+                entries.Count,
+                entries.Select(entry => entry.Name).ToList(),
+                null);
+        }
+        catch
+        {
+            TryDeleteDirectory(temporaryDirectory);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Copies every source snapshot file/subdirectory into the existing target
+    /// character folder, overwriting matching paths and preserving target-only
+    /// files to match normal Windows Explorer folder-copy behavior.
+    /// </summary>
+    public CharacterSyncResult ApplyFullFolderSnapshot(
+        string snapshotDirectory,
+        string dataDirectory,
+        string targetFolderId)
+    {
+        EnsureGameClosed();
+
+        var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
+        var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
+        if (!manifest.FullFolder)
+            throw new InvalidOperationException("This is an older selective-file snapshot. Save a new full-folder snapshot first.");
+
+        var sourceId = NormalizeCharacterFolderId(manifest.SourceFolderId);
+        var target = FindCharacterFolder(dataDirectory, targetFolderId);
+        if (string.Equals(sourceId, target.Id, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The source and target are the same character. Choose a different target.");
+
+        var payloadDirectory = Path.Combine(snapshotPath, "payload");
+        ValidateSnapshotPayload(payloadDirectory, manifest.Files, manifest.Directories);
+
+        var backupDirectory = CreateFullFolderBackup(target, sourceId);
+        try
+        {
+            foreach (var relativeDirectory in manifest.Directories)
+                Directory.CreateDirectory(ResolveRelativePath(target.Path, relativeDirectory));
+
+            foreach (var entry in manifest.Files)
+            {
+                var sourcePath = ResolveRelativePath(payloadDirectory, entry.Name);
+                var targetPath = ResolveRelativePath(target.Path, entry.Name);
+                CopyAtomically(sourcePath, targetPath);
+            }
+
+            return new CharacterSyncResult(
+                backupDirectory,
+                manifest.Files.Count,
+                manifest.Files.Select(entry => entry.Name).ToList(),
+                backupDirectory);
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                RestoreBackupDirectory(backupDirectory, target);
+            }
+            catch (Exception rollbackException)
+            {
+                throw new IOException(
+                    "Applying the full character folder failed, and automatic rollback also failed. The full target backup remains at: " +
+                    backupDirectory + Environment.NewLine + rollbackException.Message,
+                    new AggregateException(applyException, rollbackException));
+            }
+
+            throw new IOException(
+                "Applying the full character folder failed. The target was restored from its complete pre-sync backup.",
+                applyException);
+        }
+    }
+
     public CharacterSyncResult CreateSnapshot(
         string dataDirectory,
         string sourceFolderId,
@@ -202,6 +362,15 @@ public sealed class CharacterSyncService
         var selected = NormalizeFileNames(selectedFileNames);
         if (selected.Count == 0)
             throw new InvalidOperationException("Select at least one supported setting category.");
+
+        var missingSourceFiles = selected
+            .Where(fileName => !File.Exists(Path.Combine(source.Path, fileName)))
+            .ToList();
+        if (missingSourceFiles.Count > 0)
+            throw new FileNotFoundException(
+                "The source character folder does not contain: " +
+                string.Join(", ", missingSourceFiles) +
+                ". No new snapshot was created; the previous snapshot remains available.");
 
         var parent = Path.Combine(_storageRoot, "Snapshots", source.Id);
         Directory.CreateDirectory(parent);
@@ -217,9 +386,6 @@ public sealed class CharacterSyncService
             foreach (var fileName in selected)
             {
                 var sourcePath = Path.Combine(source.Path, fileName);
-                if (!File.Exists(sourcePath))
-                    continue;
-
                 var destination = Path.Combine(temporaryDirectory, fileName);
                 File.Copy(sourcePath, destination, overwrite: false);
                 entries.Add(new SnapshotFileEntry
@@ -404,6 +570,104 @@ public sealed class CharacterSyncService
         }
     }
 
+    private string CreateFullFolderBackup(CharacterSyncFolder target, string sourceFolderId)
+    {
+        var content = EnumerateFolderContent(target.Path);
+        var backupRoot = Path.Combine(_storageRoot, "Backups");
+        Directory.CreateDirectory(backupRoot);
+
+        var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss-fff");
+        var backupDirectory = Path.Combine(
+            backupRoot,
+            timestamp + "_" + target.Id + "_full_" + Guid.NewGuid().ToString("N")[..8]);
+        var payloadDirectory = Path.Combine(backupDirectory, "payload");
+        Directory.CreateDirectory(payloadDirectory);
+
+        try
+        {
+            foreach (var relativeDirectory in content.Directories)
+                Directory.CreateDirectory(ResolveRelativePath(payloadDirectory, relativeDirectory));
+
+            var entries = new List<SnapshotFileEntry>();
+            foreach (var file in content.Files)
+            {
+                var destination = ResolveRelativePath(payloadDirectory, file.RelativePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file.FullPath, destination, overwrite: false);
+                entries.Add(new SnapshotFileEntry
+                {
+                    Name = file.RelativePath,
+                    Sha256 = ComputeSha256(destination),
+                    Length = new FileInfo(destination).Length
+                });
+            }
+
+            var manifest = new BackupManifest
+            {
+                TargetFolderId = target.Id,
+                SourceFolderId = sourceFolderId,
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+                FullFolder = true,
+                Directories = content.Directories.ToList(),
+                Files = entries
+            };
+            WriteManifest(Path.Combine(backupDirectory, "manifest.json"), manifest);
+            return backupDirectory;
+        }
+        catch
+        {
+            TryDeleteDirectory(backupDirectory);
+            throw;
+        }
+    }
+
+    private static void RestoreFullFolderBackup(
+        string backupDirectory,
+        CharacterSyncFolder target,
+        BackupManifest manifest)
+    {
+        var payloadDirectory = Path.Combine(backupDirectory, "payload");
+        ValidateSnapshotPayload(payloadDirectory, manifest.Files, manifest.Directories);
+
+        // A complete backup restores the folder to its exact pre-sync state.
+        // This removes files/folders introduced by the sync and restores every
+        // original file, including nested directories such as log.
+        var backupPaths = new HashSet<string>(
+            manifest.Files.Select(entry => NormalizeRelativePath(entry.Name)),
+            StringComparer.OrdinalIgnoreCase);
+        var current = EnumerateFolderContent(target.Path);
+
+        foreach (var file in current.Files)
+        {
+            if (!backupPaths.Contains(file.RelativePath))
+                File.Delete(file.FullPath);
+        }
+
+        foreach (var relativeDirectory in manifest.Directories)
+            Directory.CreateDirectory(ResolveRelativePath(target.Path, relativeDirectory));
+
+        foreach (var entry in manifest.Files)
+        {
+            var sourcePath = ResolveRelativePath(payloadDirectory, entry.Name);
+            var targetPath = ResolveRelativePath(target.Path, entry.Name);
+            CopyAtomically(sourcePath, targetPath);
+        }
+
+        var preservedDirectories = new HashSet<string>(
+            manifest.Directories.Select(NormalizeRelativePath),
+            StringComparer.OrdinalIgnoreCase);
+        foreach (var directory in current.Directories
+                     .OrderByDescending(path => path.Count(character => character == '/')))
+        {
+            if (preservedDirectories.Contains(directory))
+                continue;
+
+            var fullPath = ResolveRelativePath(target.Path, directory);
+            if (Directory.Exists(fullPath) && !Directory.EnumerateFileSystemEntries(fullPath).Any())
+                Directory.Delete(fullPath, recursive: false);
+        }
+    }
+
     private string CreateTargetBackup(
         CharacterSyncFolder target,
         string sourceFolderId,
@@ -462,6 +726,12 @@ public sealed class CharacterSyncService
         if (!string.Equals(manifest.TargetFolderId, target.Id, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("The backup belongs to a different target character.");
 
+        if (manifest.FullFolder)
+        {
+            RestoreFullFolderBackup(backupDirectory, target, manifest);
+            return;
+        }
+
         foreach (var entry in manifest.Files)
         {
             if (!IsAllowedFileName(entry.Name))
@@ -502,6 +772,117 @@ public sealed class CharacterSyncService
 
         return full;
     }
+
+    private static FolderContent EnumerateFolderContent(string root)
+    {
+        var normalizedRoot = Path.GetFullPath(root);
+        var files = new List<FolderFile>();
+        var directories = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(normalizedRoot);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            foreach (var entry in Directory.EnumerateFileSystemEntries(current))
+            {
+                var attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Character folders containing symbolic links or reparse points are not supported.");
+
+                var relative = NormalizeRelativePath(
+                    Path.GetRelativePath(normalizedRoot, entry).Replace(Path.DirectorySeparatorChar, '/'));
+
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    directories.Add(relative);
+                    pending.Push(entry);
+                }
+                else
+                {
+                    files.Add(new FolderFile(relative, entry));
+                }
+            }
+        }
+
+        files.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath));
+        directories.Sort(StringComparer.OrdinalIgnoreCase);
+        return new FolderContent(files, directories);
+    }
+
+    private static void ValidateSnapshotPayload(
+        string payloadDirectory,
+        IReadOnlyList<SnapshotFileEntry> expectedFiles,
+        IReadOnlyList<string> expectedDirectories)
+    {
+        if (!Directory.Exists(payloadDirectory))
+            throw new DirectoryNotFoundException("The full-folder snapshot payload directory is missing.");
+
+        var actual = EnumerateFolderContent(payloadDirectory);
+        var expectedPaths = new HashSet<string>(
+            expectedFiles.Select(entry => NormalizeRelativePath(entry.Name)),
+            StringComparer.OrdinalIgnoreCase);
+        var actualPaths = new HashSet<string>(
+            actual.Files.Select(file => file.RelativePath),
+            StringComparer.OrdinalIgnoreCase);
+        if (!expectedPaths.SetEquals(actualPaths))
+            throw new InvalidDataException("The snapshot payload file list does not match its manifest.");
+
+        var expectedDirectoryPaths = new HashSet<string>(
+            expectedDirectories.Select(NormalizeRelativePath),
+            StringComparer.OrdinalIgnoreCase);
+        var actualDirectoryPaths = new HashSet<string>(actual.Directories, StringComparer.OrdinalIgnoreCase);
+        if (!expectedDirectoryPaths.SetEquals(actualDirectoryPaths))
+            throw new InvalidDataException("The snapshot payload directory list does not match its manifest.");
+
+        foreach (var entry in expectedFiles)
+        {
+            var relative = NormalizeRelativePath(entry.Name);
+            var path = ResolveRelativePath(payloadDirectory, relative);
+            var info = new FileInfo(path);
+            if (!info.Exists ||
+                info.Length != entry.Length ||
+                !string.Equals(ComputeSha256(path), entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Snapshot verification failed for {relative}. No target files were changed.");
+        }
+    }
+
+    private static string NormalizeRelativePath(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath))
+            throw new InvalidDataException("A folder-sync entry has an empty relative path.");
+
+        var normalized = relativePath.Replace('\\', '/');
+        if (Path.IsPathRooted(normalized) || normalized.StartsWith("/", StringComparison.Ordinal) ||
+            normalized.Contains(':') || normalized.Contains('\\'))
+            throw new InvalidDataException("A folder-sync entry contains a rooted or invalid path.");
+
+        var segments = normalized.Split('/');
+        if (segments.Any(segment =>
+                segment.Length == 0 ||
+                segment == "." ||
+                segment == ".." ||
+                segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+            throw new InvalidDataException("A folder-sync entry contains an unsafe path segment.");
+
+        return string.Join("/", segments);
+    }
+
+    private static string ResolveRelativePath(string root, string relativePath)
+    {
+        var normalizedRoot = Path.GetFullPath(root);
+        var relative = NormalizeRelativePath(relativePath)
+            .Replace('/', Path.DirectorySeparatorChar);
+        var fullPath = Path.GetFullPath(Path.Combine(normalizedRoot, relative));
+        var prefix = Path.TrimEndingDirectorySeparator(normalizedRoot) + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("A folder-sync path resolves outside its destination directory.");
+
+        return fullPath;
+    }
+
+    private sealed record FolderFile(string RelativePath, string FullPath);
+    private sealed record FolderContent(IReadOnlyList<FolderFile> Files, IReadOnlyList<string> Directories);
 
     private static string NormalizeRoot(string dataDirectory)
     {
@@ -619,6 +1000,8 @@ public sealed class CharacterSyncService
     {
         public string SourceFolderId { get; set; } = string.Empty;
         public DateTimeOffset CapturedAtUtc { get; set; }
+        public bool FullFolder { get; set; }
+        public List<string> Directories { get; set; } = [];
         public List<SnapshotFileEntry> Files { get; set; } = [];
     }
 
@@ -627,6 +1010,8 @@ public sealed class CharacterSyncService
         public string TargetFolderId { get; set; } = string.Empty;
         public string SourceFolderId { get; set; } = string.Empty;
         public DateTimeOffset CreatedAtUtc { get; set; }
+        public bool FullFolder { get; set; }
+        public List<string> Directories { get; set; } = [];
         public List<SnapshotFileEntry> Files { get; set; } = [];
         public List<string> MissingTargetFiles { get; set; } = [];
     }

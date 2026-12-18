@@ -1,11 +1,11 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Shared dark UI button treatment. Hover is a soft lift + restrained edge glow,
+    <!-- Shared theme-aware UI button treatment. Hover is a soft lift + restrained edge glow,
          while pressed buttons settle into the surface instead of flashing brighter. -->
     <Style x:Key="RefinedButtonStyle" TargetType="{x:Type Button}">
-        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F9FAFB}"/>
-        <Setter Property="Background" Value="{DynamicResource ThemeBrush_293244}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+        <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,8"/>
         <Setter Property="FontSize" Value="13"/>
@@ -35,13 +35,13 @@
                                         IsHitTestVisible="False">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#24FFFFFF" Offset="0"/>
-                                            <GradientStop Color="#08FFFFFF" Offset="1"/>
+                                            <GradientStop Color="{DynamicResource Color.Overlay.HighlightTop}" Offset="0"/>
+                                            <GradientStop Color="{DynamicResource Color.Overlay.HighlightBottom}" Offset="1"/>
                                         </LinearGradientBrush>
                                     </Border.Background>
                                 </Border>
 
-                                <Border x:Name="PressShade" Background="{DynamicResource ThemeBrush_26070A12}"
+                                <Border x:Name="PressShade" Background="{DynamicResource Brush.Overlay.Press}"
                                         CornerRadius="6" Opacity="0" IsHitTestVisible="False"/>
 
                                 <ContentPresenter Margin="{TemplateBinding Padding}"
@@ -53,16 +53,16 @@
                         </Border>
 
                         <Border x:Name="FocusRing" Margin="-2" CornerRadius="9"
-                                BorderBrush="{DynamicResource ThemeBrush_A99AF4}" BorderThickness="1"
+                                BorderBrush="{DynamicResource Brush.Accent.Focus}" BorderThickness="1"
                                 Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
 
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource ThemeBrush_8373D8}"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Hover}"/>
                             <Setter TargetName="ButtonChrome" Property="Effect">
                                 <Setter.Value>
-                                    <DropShadowEffect Color="#806DDB" BlurRadius="13"
+                                    <DropShadowEffect Color="{DynamicResource Color.Accent.Glow}" BlurRadius="13"
                                                       ShadowDepth="0" Opacity="0.22"/>
                                 </Setter.Value>
                             </Setter>
@@ -93,10 +93,10 @@
                         </Trigger>
 
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource ThemeBrush_A99AF4}"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Focus}"/>
                             <Setter TargetName="ButtonChrome" Property="Effect">
                                 <Setter.Value>
-                                    <DropShadowEffect Color="#806DDB" BlurRadius="7"
+                                    <DropShadowEffect Color="{DynamicResource Color.Accent.Glow}" BlurRadius="7"
                                                       ShadowDepth="0" Opacity="0.12"/>
                                 </Setter.Value>
                             </Setter>
@@ -140,13 +140,13 @@
 
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
-                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource ThemeBrush_A99AF4}"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Focus}"/>
                         </Trigger>
 
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource DisabledButtonBackgroundBrush}"/>
-                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource DisabledButtonBorderBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource DisabledButtonForegroundBrush}"/>
+                            <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource Brush.Button.Disabled.Background}"/>
+                            <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource Brush.Button.Disabled.Border}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.Button.Disabled.Foreground}"/>
                             <Setter Property="Cursor" Value="Arrow"/>
                         </Trigger>
                     </ControlTemplate.Triggers>

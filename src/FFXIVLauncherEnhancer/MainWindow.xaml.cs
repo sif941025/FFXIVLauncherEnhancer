@@ -1069,10 +1069,13 @@ public partial class MainWindow : Window
 
             if (!confirmationArmed)
             {
-                ArmRestartConfirmation(account, launchMode, existingSessions);
+                var shouldRelaunchAfterClose = GameSessionTracker.ShouldRelaunchAfterClose(
+                    existingSessions, launchMode);
+                ArmRestartConfirmation(account, launchMode, existingSessions, shouldRelaunchAfterClose);
                 return;
             }
 
+            var shouldRelaunch = _pendingRestartShouldRelaunch;
             ResetRestartConfirmation();
 
             StatusTextBlock.Text = $"Closing {account.UserName}'s previously launched FFXIV processes...";
@@ -1084,20 +1087,26 @@ public partial class MainWindow : Window
             {
                 var remainingPids = string.Join(", ", remaining.Select(x => x.GameProcessId));
                 StatusTextBlock.Text = LocalizationService.FormatForceCloseAttemptStatus(
-                    remainingPids, translatedMode, _settings.Language);
+                    remainingPids, translatedMode, shouldRelaunch, _settings.Language);
             }
             else
             {
                 var closedPids = closed.Count == 0
                     ? "-"
                     : string.Join(", ", closed.Select(x => x.GameProcessId));
-                StatusTextBlock.Text = LocalizationService.FormatRelaunchStatus(
-                    closedPids, translatedMode, _settings.Language);
+                StatusTextBlock.Text = shouldRelaunch
+                    ? LocalizationService.FormatRelaunchStatus(closedPids, translatedMode, _settings.Language)
+                    : LocalizationService.FormatClosedSessionStatus(closedPids, _settings.Language);
             }
 
-            // Force-close is best-effort. Even if Windows cannot confirm that every
-            // previous process exited, the user's confirmed launch request continues.
+            // Force-close is best-effort. Different-mode requests continue into
+            // the new launch even if Windows cannot confirm every previous exit.
             RefreshAccountSessionStatuses();
+
+            // Same-mode requests stop after the force-close attempt. A different
+            // mode proceeds to launch even if Windows could not confirm every exit.
+            if (!shouldRelaunch)
+                return;
         }
         else
         {
@@ -1173,17 +1182,13 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(sourceId))
                 throw new InvalidOperationException("No source character snapshot is configured. Open Character Sync and save a source snapshot first.");
 
-            var selectedFiles = _settings.CharacterSyncSelectedFiles ?? [];
-            if (selectedFiles.Count == 0)
-                throw new InvalidOperationException("No Character Sync categories are selected.");
-
             var service = new CharacterSyncService();
             var snapshot = service.GetLatestSnapshotDirectory(sourceId);
-            if (snapshot is null)
-                throw new DirectoryNotFoundException("The source character snapshot is missing. Open Character Sync and save it again.");
+            if (snapshot is null || !service.IsFullFolderSnapshot(snapshot))
+                throw new DirectoryNotFoundException("A full-folder source snapshot is missing. Open Character Sync and save the entire source character folder first.");
 
             var target = service.FindCharacterFolder(dataDirectory, mapping.TargetFolderId);
-            var result = service.ApplySnapshot(snapshot, dataDirectory, target.Id, selectedFiles);
+            var result = service.ApplyFullFolderSnapshot(snapshot, dataDirectory, target.Id);
 
             _settings.CharacterDataDirectoryPath = dataDirectory;
             SaveSettings();
@@ -1546,12 +1551,12 @@ public partial class MainWindow : Window
     private void ArmRestartConfirmation(
         XivLauncherAccount account,
         LaunchMode launchMode,
-        IReadOnlyList<TrackedGameSession> sessions)
+        IReadOnlyList<TrackedGameSession> sessions,
+        bool shouldRelaunch)
     {
         _pendingRestartAccountId = account.Id;
         _pendingRestartMode = launchMode;
-        // The confirmation always means: attempt force-close, then launch the selected mode.
-        _pendingRestartShouldRelaunch = true;
+        _pendingRestartShouldRelaunch = shouldRelaunch;
         _restartConfirmExpiresUtc = DateTime.UtcNow.AddSeconds(8);
         _restartConfirmTimer.Start();
 
@@ -1756,8 +1761,40 @@ public partial class MainWindow : Window
         SwitchAccountDetailsPanel(selected);
     }
 
-    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e) =>
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
         UpdateOtpDeleteArmedState(e, isKeyDown: true);
+
+        // On Windows, the PrtScn key can fall back to legacy full-screen capture
+        // while an elevated application owns focus. Forward the bare key press to
+        // Windows' native screen-clipping URI through Explorer, which opens the
+        // standard Snipping Tool overlay. Win+Shift+S remains entirely native.
+        var isPrintScreen = e.Key == Key.PrintScreen || e.SystemKey == Key.PrintScreen;
+        var hasModifiers = (Keyboard.Modifiers &
+            (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift | ModifierKeys.Windows)) != ModifierKeys.None;
+        if (!isPrintScreen || hasModifiers || e.IsRepeat)
+            return;
+
+        e.Handled = true;
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "ms-screenclip:",
+                UseShellExecute = true
+            };
+
+            Process.Start(startInfo)?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Windows screen clipping could not be opened: {0}",
+                _settings.Language,
+                ex.Message);
+        }
+    }
 
     private void MainWindow_PreviewKeyUp(object sender, KeyEventArgs e) =>
         UpdateOtpDeleteArmedState(e, isKeyDown: false);

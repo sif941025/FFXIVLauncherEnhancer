@@ -146,110 +146,73 @@ jobs:
             }
           }
 
-      - name: Verify application-wide WPF control theme
+      - name: Verify semantic theme system and shared component styles
         shell: pwsh
         run: |
-          $themePath = "src/FFXIVLauncherEnhancer/Styles/ThemeControlStyles.xaml"
-          if (-not (Test-Path $themePath)) { throw "Application-wide WPF control theme is missing." }
-          $theme = Get-Content $themePath -Raw
-          foreach ($required in @(
-            'TargetType="{x:Type TabControl}"',
-            'TargetType="{x:Type TabItem}"',
-            'TargetType="{x:Type ComboBox}"',
-            'TargetType="{x:Type ComboBoxItem}"',
-            'TargetType="{x:Type ListView}"',
-            'TargetType="{x:Type GridViewColumnHeader}"',
-            'TargetType="{x:Type DataGrid}"',
-            'TargetType="{x:Type DataGridColumnHeader}"',
-            'TargetType="{x:Type DataGridRow}"',
-            'TargetType="{x:Type DataGridCell}"',
-            'TargetType="{x:Type PasswordBox}"'
-          )) {
-            if (-not $theme.Contains($required)) { throw "Global WPF control theme is missing: $required" }
-          }
-
-          $buttonStyle = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
-          foreach ($requiredButtonState in @("DisabledButtonBackgroundBrush", "DisabledButtonBorderBrush", "DisabledButtonForegroundBrush")) {
-            if (-not $buttonStyle.Contains($requiredButtonState)) { throw "Disabled button contrast treatment is missing: $requiredButtonState" }
-          }
-
           $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
-          if (-not $app.Contains('Styles/ThemeControlStyles.xaml')) {
-            throw "Application-wide WPF control theme is not merged into App.xaml."
-          }
-          foreach ($requiredBrush in @(
-            'x:Key="ThemeBrush_29334A"',
-            'x:Key="ThemeBrush_512D38"',
-            'x:Key="ThemeBrush_A34B5C"'
+          foreach ($required in @(
+            'Styles/Themes/Theme.Dark.xaml',
+            'Styles/RefinedButtonStyles.xaml',
+            'Styles/ThemeControlStyles.xaml'
           )) {
-            if (-not $app.Contains($requiredBrush)) { throw "Missing declared theme brush: $requiredBrush" }
+            if (-not $app.Contains($required)) { throw "App.xaml is missing a shared theme resource: $required" }
+          }
+
+          foreach ($theme in @("Dark", "Light")) {
+            $themePath = "src/FFXIVLauncherEnhancer/Styles/Themes/Theme.$theme.xaml"
+            if (-not (Test-Path $themePath)) { throw "Theme dictionary is missing: $themePath" }
+            [xml]$themeXml = Get-Content $themePath -Raw
           }
 
           $themeService = Get-Content "src/FFXIVLauncherEnhancer/Services/ThemeService.cs" -Raw
-          foreach ($requiredColor in @('["#29334A"]', '["#512D38"]', '["#A34B5C"]', '["#D1D5DB"]')) {
-            if (-not $themeService.Contains($requiredColor)) { throw "Light theme palette is missing: $requiredColor" }
+          foreach ($required in @(
+            "RequiredBrushTokens",
+            "RequiredColorTokens",
+            "ResourceDictionary",
+            "MergedDictionaries",
+            "Brush.Surface.Window"
+          )) {
+            if (-not $themeService.Contains($required)) { throw "ThemeService is missing dictionary/token management: $required" }
           }
 
-          foreach ($windowPath in @(
-            "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml",
-            "src/FFXIVLauncherEnhancer/TexToolsModManagerWindow.xaml"
+          $controlStyles = Get-Content "src/FFXIVLauncherEnhancer/Styles/ThemeControlStyles.xaml" -Raw
+          foreach ($required in @(
+            'TargetType="{x:Type TextBlock}"',
+            'TargetType="{x:Type TextBox}"',
+            'TargetType="{x:Type PasswordBox}"',
+            'TargetType="{x:Type ComboBox}"',
+            'TargetType="{x:Type ComboBoxItem}"',
+            'TargetType="{x:Type TabControl}"',
+            'TargetType="{x:Type ListBox}"',
+            'TargetType="{x:Type DataGrid}"',
+            'x:Key="Button.Primary"',
+            'x:Key="Button.Secondary"',
+            'x:Key="Button.Danger"'
           )) {
-            $window = Get-Content $windowPath -Raw
-            if (-not $window.Contains('BasedOn="{StaticResource RefinedButtonStyle}"')) {
-              throw "The shared disabled/hover button treatment is not applied in $windowPath"
-            }
+            if (-not $controlStyles.Contains($required)) { throw "Shared component styles are missing: $required" }
+          }
+          if ($controlStyles.Contains("ThemeBrush_")) { throw "Shared component styles must use semantic design tokens, not legacy HEX keys." }
+
+          $buttonStyles = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
+          foreach ($required in @("Brush.Button.Disabled.Background", "Brush.Button.Disabled.Border", "Brush.Button.Disabled.Foreground", "Color.Accent.Glow")) {
+            if (-not $buttonStyles.Contains($required)) { throw "Shared button theme is missing: $required" }
           }
 
-      - name: Verify light-theme contrast and XIVLauncher shortcut
-        shell: pwsh
-        run: |
-          $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
-          $converter = Get-Content "src/FFXIVLauncherEnhancer/Services/HexColorBrushConverter.cs" -Raw
-          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
-          $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          if (-not $app.Contains('x:Key="AccentForegroundBrush"')) { throw "Accent foreground brush is missing." }
-          if (-not $converter.Contains("GetRelativeLuminance")) { throw "Quick-link foreground contrast calculation is missing." }
-          if (-not $mainWindow.Contains('x:Name="OpenXivLauncherQuickLinkButton"')) { throw "Pinned XIVLauncher shortcut is missing." }
-          if (-not $mainCode.Contains("OpenXivLauncherQuickLinkButton_Click")) { throw "Pinned XIVLauncher shortcut is not wired to its launch handler." }
-          if (-not $app.Contains('<Style TargetType="{x:Type TextBlock}">')) {
-            throw "Application-wide readable TextBlock style is missing."
-          }
-          if (-not $app.Contains('Value="{DynamicResource ThemeBrush_F3F4F6}"')) {
-            throw "Default heading foreground is not theme-aware."
-          }
-          $buttonStyle = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
-          foreach ($required in @("DisabledButtonBackgroundBrush", "DisabledButtonBorderBrush", "DisabledButtonForegroundBrush")) {
-            if (-not $buttonStyle.Contains($required)) { throw "Disabled button contrast styling is missing: $required" }
-          }
-          if ($buttonStyle.Contains('Opacity" Value="0.48"')) {
-            throw "Disabled buttons are still washed out by the old 48% opacity."
-          }
-          if (-not $mainCode.Contains("DeleteOtpButton.Foreground = new SolidColorBrush(foreground)")) {
-            throw "OTP deletion button does not explicitly set a readable foreground."
-          }
-          foreach ($required in @("ThemeService.CurrentTheme == ThemeService.Light", "Color.FromRgb(0x9F, 0x12, 0x39)", "Colors.White")) {
-            if (-not $mainCode.Contains($required)) { throw "OTP deletion theme state is missing: $required" }
-          }
-          if (-not $mainWindow.Contains('Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}"')) {
-            throw "Main heading does not use a theme-aware readable foreground."
-          }
-          if (-not $mainCode.Contains('Math.Clamp(AccountsLayoutGrid.ActualWidth * 0.48, 400, 540)')) {
-            throw "Account details panel is missing its responsive minimum width."
-          }
-          if (-not $mainWindow.Contains('ItemContainerStyle="{StaticResource AccountListBoxItemStyle}"')) {
-            throw "Account list theme-aware selection styling is missing."
-          }
-          foreach ($windowPath in @(
-            "src/FFXIVLauncherEnhancer/MainWindow.xaml",
-            "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml",
-            "src/FFXIVLauncherEnhancer/DalamudProfileManagementWindow.xaml",
-            "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml",
-            "src/FFXIVLauncherEnhancer/UpdateAvailableDialog.xaml",
-            "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml"
-          )) {
-            $window = Get-Content $windowPath -Raw
-            if ($window.Contains('Value="{DynamicResource ThemeBrush_FFFFFF}"')) {
-              throw "A fixed white foreground remains in $windowPath; use a theme-aware or accent foreground."
+          $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw
+          if (-not $settingsCode.Contains("ThemeService.AvailableThemes")) { throw "Theme selection is not populated from ThemeService.AvailableThemes." }
+
+          $themeTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/ThemeTokenValidationTests.cs" -Raw
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $themeTests.Contains("ContrastPairs")) { throw "Semantic theme contrast checks are missing." }
+          if (-not $tests.Contains("ThemeTokenValidationTests.Run()")) { throw "Theme token validation is not included in the CI test runner." }
+
+          $xamlFiles = Get-ChildItem "src/FFXIVLauncherEnhancer" -Filter "*.xaml" -Recurse |
+            Where-Object { $_.FullName -notmatch "[\\/]Styles[\\/]Themes[\\/]" }
+          foreach ($file in $xamlFiles) {
+            $content = Get-Content $file.FullName -Raw
+            if ($content.Contains("ThemeBrush_")) { throw "Legacy HEX theme key remains in $($file.FullName)." }
+            if ($content -match '(Background|Foreground|BorderBrush|Fill|Stroke|SelectionBrush|CaretBrush)\s*=\s*"#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})"') {
+              throw "Hard-coded visual color found in $($file.FullName); use a semantic theme token."
             }
           }
 
@@ -558,18 +521,21 @@ jobs:
           if ($mainXaml.Contains('x:Name="FakeLaunchButton"')) { throw "Fake Launch should be moved out of the main quick actions." }
 
           $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
-          foreach ($required in @('x:Name="ToolsSettingsTab"', 'x:Name="StartFakeLaunchTestButton"', 'x:Name="OpenSnippingToolButton"')) {
+          foreach ($required in @('x:Name="ToolsSettingsTab"', 'x:Name="StartFakeLaunchTestButton"')) {
             if (-not $settingsXaml.Contains($required)) { throw "Settings Tools UI is missing: $required" }
+          }
+          if ($settingsXaml.Contains('OpenSnippingToolButton') -or $settingsXaml.Contains('Screenshot Tool')) {
+            throw "An in-app screenshot launcher should not be added; use the keyboard screenshot shortcut."
           }
 
           $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          foreach ($required in @("RunFakeLaunchTestAsync(Window owner)", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session")) {
-            if (-not $mainCode.Contains($required)) { throw "Fake Launch guard or UI flow is missing: $required" }
+          foreach ($required in @("RunFakeLaunchTestAsync(Window owner)", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session", "Key.PrintScreen", 'Arguments = "ms-screenclip:"', 'FileName = "explorer.exe"')) {
+            if (-not $mainCode.Contains($required)) { throw "Fake Launch or native PrtScn fallback is missing: $required" }
           }
 
           $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw
-          foreach ($required in @('OpenSnippingToolButton_Click', 'SnippingTool.exe', 'ArgumentList.Add("/clip")')) {
-            if (-not $settingsCode.Contains($required)) { throw "Snipping Tool launch support is missing: $required" }
+          if ($settingsCode.Contains('OpenSnippingToolButton_Click') -or $settingsCode.Contains('SnippingTool.exe')) {
+            throw "The incorrect direct SnippingTool.exe launcher must not return."
           }
 
           $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw

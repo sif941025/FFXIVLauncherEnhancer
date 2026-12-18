@@ -77,6 +77,36 @@ foreach (var test in fallbackCases)
 Console.WriteLine();
 Console.WriteLine($"{cases.Length + fallbackCases.Length - failures}/{cases.Length + fallbackCases.Length} process identity tests passed.");
 
+var restartDecisionSessions = new[]
+{
+    expected,
+    expected with { GameProcessId = 42001, LaunchMode = LaunchMode.Normal }
+};
+var differentModeSessions = new[]
+{
+    expected,
+    expected with { GameProcessId = 42001, LaunchMode = LaunchMode.WithoutDalamud }
+};
+var restartDecisionCases = new (string Name, TrackedGameSession[] Sessions, LaunchMode RequestedMode, bool Expected)[]
+{
+    ("same launch mode force-closes without relaunching", [expected], LaunchMode.Normal, false),
+    ("different launch mode force-closes then relaunches", [expected], LaunchMode.WithoutDalamud, true),
+    ("multiple same-mode sessions close without relaunch", restartDecisionSessions, LaunchMode.Normal, false),
+    ("mixed-mode sessions relaunch when selected mode differs", differentModeSessions, LaunchMode.Normal, true)
+};
+foreach (var test in restartDecisionCases)
+{
+    var actual = GameSessionTracker.ShouldRelaunchAfterClose(test.Sessions, test.RequestedMode);
+    var passed = actual == test.Expected;
+    Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {test.Name} (expected={test.Expected}, actual={actual})");
+    if (!passed)
+        failures++;
+}
+Console.WriteLine($"Restart decision checks: {restartDecisionCases.Length - restartDecisionCases.Count(test => GameSessionTracker.ShouldRelaunchAfterClose(test.Sessions, test.RequestedMode) != test.Expected)}/{restartDecisionCases.Length} passed.");
+
+var themeFailures = ThemeTokenValidationTests.Run();
+failures += themeFailures;
+
 var profileFailures = RunDalamudProfileTests();
 failures += profileFailures;
 

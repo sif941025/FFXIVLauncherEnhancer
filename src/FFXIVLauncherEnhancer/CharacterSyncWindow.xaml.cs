@@ -30,7 +30,6 @@ public partial class CharacterSyncWindow : Window
         _saveSettings = saveSettings;
         _accounts = accounts;
         _settings.CharacterFolderLabels ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        _settings.CharacterSyncSelectedFiles ??= ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
         _settings.CharacterSyncAccountMappings ??= [];
 
         LocalizationService.Apply(this, _settings.Language);
@@ -52,7 +51,6 @@ public partial class CharacterSyncWindow : Window
         }
         AccountSyncComboBox.ItemsSource = _accountChoices;
 
-        ApplySavedCategorySelection();
         RefreshCharacters();
 
         if (_accountChoices.Count > 0)
@@ -67,37 +65,9 @@ public partial class CharacterSyncWindow : Window
     private CharacterFolderChoice? SelectedTarget => TargetCharacterComboBox.SelectedItem as CharacterFolderChoice;
     private AccountChoice? SelectedAccount => AccountSyncComboBox.SelectedItem as AccountChoice;
 
-    private void ApplySavedCategorySelection()
-    {
-        var saved = new HashSet<string>(_settings.CharacterSyncSelectedFiles ?? [], StringComparer.OrdinalIgnoreCase);
-        AddonCheckBox.IsChecked = saved.Contains("ADDON.DAT");
-        HotbarCheckBox.IsChecked = saved.Contains("HOTBAR.DAT");
-        KeybindCheckBox.IsChecked = saved.Contains("KEYBIND.DAT");
-        CommonCheckBox.IsChecked = saved.Contains("COMMON.DAT");
-        Control0CheckBox.IsChecked = saved.Contains("CONTROL0.DAT");
-        Control1CheckBox.IsChecked = saved.Contains("CONTROL1.DAT");
-        LogFilterCheckBox.IsChecked = saved.Contains("LOGFLTR.DAT");
-        MacroCheckBox.IsChecked = saved.Contains("MACRO.DAT");
-    }
-
-    private IReadOnlyList<string> GetSelectedFiles()
-    {
-        var files = new List<string>();
-        if (AddonCheckBox.IsChecked == true) files.Add("ADDON.DAT");
-        if (HotbarCheckBox.IsChecked == true) files.Add("HOTBAR.DAT");
-        if (KeybindCheckBox.IsChecked == true) files.Add("KEYBIND.DAT");
-        if (CommonCheckBox.IsChecked == true) files.Add("COMMON.DAT");
-        if (Control0CheckBox.IsChecked == true) files.Add("CONTROL0.DAT");
-        if (Control1CheckBox.IsChecked == true) files.Add("CONTROL1.DAT");
-        if (LogFilterCheckBox.IsChecked == true) files.Add("LOGFLTR.DAT");
-        if (MacroCheckBox.IsChecked == true) files.Add("MACRO.DAT");
-        return files;
-    }
-
     private void SaveCurrentPreferences()
     {
         _settings.CharacterDataDirectoryPath = CharacterDataDirectoryTextBox.Text.Trim();
-        _settings.CharacterSyncSelectedFiles = GetSelectedFiles().ToList();
         _saveSettings();
     }
 
@@ -179,6 +149,12 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
+        if (!_service.IsFullFolderSnapshot(snapshot))
+        {
+            SourceSnapshotStatusTextBlock.Text = L("An older selective-file snapshot exists. Save a full-folder snapshot to use complete character sync.");
+            return;
+        }
+
         try
         {
             var manifestPath = Path.Combine(snapshot, "manifest.json");
@@ -186,16 +162,15 @@ public partial class CharacterSyncWindow : Window
             var captured = document.RootElement.TryGetProperty("CapturedAtUtc", out var timestamp)
                 ? timestamp.GetDateTimeOffset().ToLocalTime().ToString("yyyy-MM-dd HH:mm")
                 : L("Saved snapshot");
-            var files = document.RootElement.TryGetProperty("Files", out var fileArray) && fileArray.ValueKind == System.Text.Json.JsonValueKind.Array
-                ? fileArray.GetArrayLength()
-                : 0;
-
+            var files = _service.GetSnapshotFileNames(snapshot);
+            var directories = _service.GetSnapshotDirectoryNames(snapshot);
             SourceSnapshotStatusTextBlock.Text = LocalizationService.Format(
-                "Latest snapshot: {0} · {1} file(s)", _settings.Language, captured, files);
+                "Full folder snapshot: {0} files · {1} folders · {2}",
+                _settings.Language, files.Count, directories.Count, captured);
         }
         catch
         {
-            SourceSnapshotStatusTextBlock.Text = L("A snapshot exists, but its manifest could not be read. Save a new snapshot.");
+            SourceSnapshotStatusTextBlock.Text = L("A snapshot exists, but its manifest could not be read. Save a new full-folder snapshot.");
         }
     }
 
@@ -306,29 +281,20 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
-        var selectedFiles = GetSelectedFiles();
-        if (selectedFiles.Count == 0)
-        {
-            StatusTextBlock.Text = L("Select at least one setting category.");
-            return;
-        }
-
         try
         {
             SaveCurrentPreferences();
             _settings.CharacterSyncSourceFolderId = source.Id;
             _saveSettings();
 
-            var result = _service.CreateSnapshot(
-                CharacterDataDirectoryTextBox.Text.Trim(), source.Id, selectedFiles);
+            var result = _service.CreateFullFolderSnapshot(
+                CharacterDataDirectoryTextBox.Text.Trim(), source.Id);
 
             UpdateSnapshotStatus();
-            var missingFiles = selectedFiles.Except(result.Files, StringComparer.OrdinalIgnoreCase).ToList();
-            StatusTextBlock.Text = missingFiles.Count == 0
-                ? LocalizationService.Format("Source snapshot saved: {0} file(s).", _settings.Language, result.FileCount)
-                : LocalizationService.Format(
-                    "Snapshot saved {0} file(s), but these selected files were not found: {1}",
-                    _settings.Language, result.FileCount, string.Join(", ", missingFiles));
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Full character folder snapshot saved: {0} files across {1} folders.",
+                _settings.Language, result.FileCount,
+                _service.GetSnapshotDirectoryNames(result.Location).Count);
         }
         catch (Exception ex)
         {
@@ -354,43 +320,65 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
-        var snapshot = _service.GetLatestSnapshotDirectory(source.Id);
-        if (snapshot is null)
-        {
-            StatusTextBlock.Text = L("Save a source snapshot before applying it.");
-            return;
-        }
-
-        var selectedFiles = GetSelectedFiles();
-        if (selectedFiles.Count == 0)
-        {
-            StatusTextBlock.Text = L("Select at least one setting category.");
-            return;
-        }
-
-        var answer = MessageBox.Show(
-            this,
-            LocalizationService.Format(
-                "Apply the latest snapshot from {0} to {1}? Only the checked files will be replaced. A backup of the target files will be created first. Close all FFXIV clients before continuing.",
-                _settings.Language, source.DisplayName, target.DisplayName),
-            L("Confirm character sync"),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes)
-            return;
-
         try
         {
+            var snapshot = _service.GetLatestSnapshotDirectory(source.Id);
+            if (snapshot is null || !_service.IsFullFolderSnapshot(snapshot))
+            {
+                var prompt = snapshot is null
+                    ? LocalizationService.Format(
+                        "No full-folder snapshot exists for {0}. Save the entire source character folder now?",
+                        _settings.Language, source.DisplayName)
+                    : LocalizationService.Format(
+                        "The latest snapshot for {0} is an older selective-file snapshot. Create a new full-folder snapshot before continuing?",
+                        _settings.Language, source.DisplayName);
+
+                var refreshAnswer = MessageBox.Show(
+                    this,
+                    prompt + Environment.NewLine + Environment.NewLine +
+                    L("Close all FFXIV clients before saving a full-folder snapshot. The snapshot includes every file and subfolder, including chat logs."),
+                    L("Create full-folder snapshot"),
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (refreshAnswer != MessageBoxResult.Yes)
+                    return;
+
+                SaveCurrentPreferences();
+                _settings.CharacterSyncSourceFolderId = source.Id;
+                _saveSettings();
+
+                var refreshed = _service.CreateFullFolderSnapshot(
+                    CharacterDataDirectoryTextBox.Text.Trim(), source.Id);
+                snapshot = refreshed.Location;
+                UpdateSnapshotStatus();
+                StatusTextBlock.Text = LocalizationService.Format(
+                    "Full character folder snapshot saved: {0} files across {1} folders.",
+                    _settings.Language, refreshed.FileCount,
+                    _service.GetSnapshotDirectoryNames(refreshed.Location).Count);
+            }
+
+            var answer = MessageBox.Show(
+                this,
+                LocalizationService.Format(
+                    "Copy the entire character folder from {0} to {1}? All matching files will be overwritten. Files that exist only in the target will be kept. A complete backup of the target folder will be created first. The copy includes subfolders and chat logs. Close all FFXIV clients before continuing.",
+                    _settings.Language, source.DisplayName, target.DisplayName),
+                L("Confirm full character folder sync"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
             SaveCurrentPreferences();
             _settings.CharacterSyncSourceFolderId = source.Id;
             _saveSettings();
 
-            var result = _service.ApplySnapshot(
-                snapshot, CharacterDataDirectoryTextBox.Text.Trim(), target.Id, selectedFiles);
+            var result = _service.ApplyFullFolderSnapshot(
+                snapshot!, CharacterDataDirectoryTextBox.Text.Trim(), target.Id);
 
             StatusTextBlock.Text = LocalizationService.Format(
-                "Applied {0} file(s) to {1}. Target backup: {2}",
-                _settings.Language, result.FileCount, target.DisplayName, result.BackupPath ?? result.Location);
+                "Copied {0} files to {1}. Complete target backup: {2}",
+                _settings.Language, result.FileCount, target.DisplayName,
+                result.BackupPath ?? result.Location);
         }
         catch (Exception ex)
         {
@@ -470,9 +458,12 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
-        if (source is null || string.IsNullOrWhiteSpace(sourceId) || _service.GetLatestSnapshotDirectory(sourceId) is null)
+        var latestSourceSnapshot = string.IsNullOrWhiteSpace(sourceId)
+            ? null
+            : _service.GetLatestSnapshotDirectory(sourceId);
+        if (source is null || latestSourceSnapshot is null || !_service.IsFullFolderSnapshot(latestSourceSnapshot))
         {
-            StatusTextBlock.Text = L("Save the source character snapshot before creating an automatic login mapping.");
+            StatusTextBlock.Text = L("Save a full-folder source snapshot before creating an automatic login mapping.");
             return;
         }
 

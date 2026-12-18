@@ -4,27 +4,27 @@
         Title="Font Package Validator"
         Width="1120" Height="760" MinWidth="850" MinHeight="600"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource ThemeBrush_0B1019}"
-        Foreground="{DynamicResource ThemeBrush_F3F4F6}">
+        Background="{DynamicResource Brush.Surface.WindowAlt}"
+        Foreground="{DynamicResource Brush.Text.Primary}">
     <Window.Resources>
         <Style x:Key="ResourceGridHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Raised}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
             <Setter Property="Padding" Value="8,7"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style x:Key="ResourceGridCellStyle" TargetType="{x:Type DataGridCell}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
             <Setter Property="Padding" Value="7,4"/>
         </Style>
         <Style x:Key="ResourceGridRowStyle" TargetType="{x:Type DataGridRow}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+                    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Selected}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -41,10 +41,10 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock Text="Font Package Validator" FontSize="25" FontWeight="SemiBold"
-                       Foreground="{DynamicResource ThemeBrush_F3F4F6}"/>
+                       Foreground="{DynamicResource Brush.Text.Primary}"/>
             <TextBlock Text="Inspect a TTMP2 font package before importing. This tool is read-only."
                        Margin="0,6,0,0" FontSize="13" TextWrapping="Wrap"
-                       Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
+                       Foreground="{DynamicResource Brush.Text.Muted}"/>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,14">
@@ -60,14 +60,14 @@
                     Margin="8,0,0,0" Padding="16,8" Height="38"/>
             <Button x:Name="InspectButton" Grid.Column="2" Content="Inspect Package" Click="InspectButton_Click"
                     Margin="8,0,0,0" Padding="18,8" Height="38"
-                    Background="{DynamicResource ThemeBrush_5140A5}"
-                    BorderBrush="{DynamicResource ThemeBrush_8069E8}"
-                    Foreground="{DynamicResource AccentForegroundBrush}"/>
+                    Background="{DynamicResource Brush.Accent.Primary}"
+                    BorderBrush="{DynamicResource Brush.Accent.Focus}"
+                    Foreground="{DynamicResource Brush.Text.OnAccent}"/>
         </Grid>
 
         <Border Grid.Row="2" Margin="0,0,0,14" Padding="14"
-                Background="{DynamicResource ThemeBrush_191F2B}"
-                BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10">
+                Background="{DynamicResource Brush.Surface.Panel}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1" CornerRadius="10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="2*"/>
@@ -77,24 +77,24 @@
                     <ColumnDefinition Width="1*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                    <TextBlock Text="Package" FontSize="11" Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
+                    <TextBlock Text="Package" FontSize="11" Foreground="{DynamicResource Brush.Text.Muted}"/>
                     <TextBlock x:Name="PackageNameValue" Text="—" FontSize="14" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                    <TextBlock Text="Format" FontSize="11" Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
+                    <TextBlock Text="Format" FontSize="11" Foreground="{DynamicResource Brush.Text.Muted}"/>
                     <TextBlock x:Name="FormatValue" Text="—" FontSize="14"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,0,12,0">
-                    <TextBlock Text="Version" FontSize="11" Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
+                    <TextBlock Text="Version" FontSize="11" Foreground="{DynamicResource Brush.Text.Muted}"/>
                     <TextBlock x:Name="VersionValue" Text="—" FontSize="14"/>
                 </StackPanel>
                 <StackPanel Grid.Column="3" Margin="0,0,12,0">
-                    <TextBlock Text="Resources" FontSize="11" Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
+                    <TextBlock Text="Resources" FontSize="11" Foreground="{DynamicResource Brush.Text.Muted}"/>
                     <TextBlock x:Name="ResourceCountValue" Text="0" FontSize="14" FontWeight="SemiBold"/>
                 </StackPanel>
                 <StackPanel Grid.Column="4">
-                    <TextBlock Text="Font Files" FontSize="11" Foreground="{DynamicResource ThemeBrush_9CA3AF}"/>
+                    <TextBlock Text="Font Files" FontSize="11" Foreground="{DynamicResource Brush.Text.Muted}"/>
                     <TextBlock x:Name="FontCountValue" Text="0" FontSize="14" FontWeight="SemiBold"/>
                 </StackPanel>
             </Grid>
@@ -108,11 +108,11 @@
                           CanUserReorderColumns="True" CanUserSortColumns="True"
                           SelectionMode="Extended" HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal"
-                          Background="{DynamicResource ThemeBrush_191F2B}"
-                          Foreground="{DynamicResource ThemeBrush_F3F4F6}"
-                          RowBackground="{DynamicResource ThemeBrush_191F2B}"
-                          AlternatingRowBackground="{DynamicResource ThemeBrush_202938}"
-                          BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                          Background="{DynamicResource Brush.Surface.Panel}"
+                          Foreground="{DynamicResource Brush.Text.Primary}"
+                          RowBackground="{DynamicResource Brush.Surface.Panel}"
+                          AlternatingRowBackground="{DynamicResource Brush.Surface.PanelAlt}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
                           ColumnHeaderStyle="{StaticResource ResourceGridHeaderStyle}"
                           CellStyle="{StaticResource ResourceGridCellStyle}"
                           RowStyle="{StaticResource ResourceGridRowStyle}">
@@ -133,11 +133,11 @@
                           CanUserAddRows="False" CanUserDeleteRows="False"
                           SelectionMode="Single" HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal"
-                          Background="{DynamicResource ThemeBrush_191F2B}"
-                          Foreground="{DynamicResource ThemeBrush_F3F4F6}"
-                          RowBackground="{DynamicResource ThemeBrush_191F2B}"
-                          AlternatingRowBackground="{DynamicResource ThemeBrush_202938}"
-                          BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                          Background="{DynamicResource Brush.Surface.Panel}"
+                          Foreground="{DynamicResource Brush.Text.Primary}"
+                          RowBackground="{DynamicResource Brush.Surface.Panel}"
+                          AlternatingRowBackground="{DynamicResource Brush.Surface.PanelAlt}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
                           ColumnHeaderStyle="{StaticResource ResourceGridHeaderStyle}"
                           CellStyle="{StaticResource ResourceGridCellStyle}"
                           RowStyle="{StaticResource ResourceGridRowStyle}">
@@ -155,13 +155,13 @@
         </TabControl>
 
         <Border Grid.Row="4" Padding="10"
-                Background="{DynamicResource ThemeBrush_191F2B}"
-                BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="8">
+                Background="{DynamicResource Brush.Surface.Panel}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1" CornerRadius="8">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Warnings and Validation" FontWeight="SemiBold"
                            Margin="0,0,0,6"/>
                 <ListBox x:Name="MessagesListBox" Background="Transparent" BorderThickness="0"
-                         Foreground="{DynamicResource ThemeBrush_AAB4C4}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"/>
             </DockPanel>
         </Border>
@@ -170,7 +170,7 @@
             <TextBlock x:Name="StatusTextBlock" DockPanel.Dock="Left"
                        Text="Choose a TTMP2 package to inspect. This window is read-only."
                        VerticalAlignment="Center" TextWrapping="Wrap"
-                       Foreground="{DynamicResource ThemeBrush_AAB4C4}"/>
+                       Foreground="{DynamicResource Brush.Text.Secondary}"/>
             <Button DockPanel.Dock="Right" Content="Close" Click="CloseButton_Click"
                     Padding="18,8" Margin="12,0,0,0"/>
         </DockPanel>

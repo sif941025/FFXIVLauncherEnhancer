@@ -153,7 +153,7 @@ public static class LocalizationService
         ("General", "一般"),
         ("Interface", "インターフェース"),
         ("Theme", "テーマ"),
-        ("Choose between dark and light.", "ダークまたはライトのテーマを選択します。"),
+        ("Choose a complete application theme. All windows and shared controls use the same semantic color system.", "アプリケーション全体のテーマを選択します。すべてのウィンドウと共通コントロールで同じセマンティックカラーシステムを使用します。"),
         ("Dark", "ダーク"),
         ("Light", "ライト"),
         ("Updates & Beta", "更新とベータ"),
@@ -534,7 +534,7 @@ public static class LocalizationService
         ("General", "Allgemein"),
         ("Interface", "Oberfläche"),
         ("Theme", "Thema"),
-        ("Choose between dark and light.", "Wähle zwischen dunklem und hellem Design."),
+        ("Choose a complete application theme. All windows and shared controls use the same semantic color system.", "Wähle ein vollständiges Anwendungsthema. Alle Fenster und gemeinsamen Steuerelemente verwenden dasselbe semantische Farbsystem."),
         ("Dark", "Dunkel"),
         ("Light", "Hell"),
         ("Updates & Beta", "Updates und Beta"),
@@ -915,7 +915,7 @@ public static class LocalizationService
         ("General", "Général"),
         ("Interface", "Interface"),
         ("Theme", "Thème"),
-        ("Choose between dark and light.", "Choisissez entre un thème sombre et clair."),
+        ("Choose a complete application theme. All windows and shared controls use the same semantic color system.", "Choisissez un thème complet pour l’application. Toutes les fenêtres et tous les contrôles partagés utilisent le même système de couleurs sémantique."),
         ("Dark", "Sombre"),
         ("Light", "Clair"),
         ("Updates & Beta", "Mises à jour et bêta"),
@@ -1296,7 +1296,7 @@ public static class LocalizationService
         ("General", "一般"),
         ("Interface", "介面"),
         ("Theme", "主題"),
-        ("Choose between dark and light.", "選擇深色或淺色介面主題。"),
+        ("Choose a complete application theme. All windows and shared controls use the same semantic color system.", "選擇整個應用程式的主題。所有視窗與共用控制項都會使用同一套語意化色彩系統。"),
         ("Dark", "深色"),
         ("Light", "淺色"),
         ("Updates & Beta", "更新與測試版"),
@@ -1698,11 +1698,34 @@ public static class LocalizationService
         ("Fake Launch Test Mode", "Fake Launch 測試模式"),
         ("Run the official Dalamud local Fake Launch mode for testing. It does not use XIVLauncher account credentials or sign in to online services.", "使用 Dalamud 官方本機 Fake Launch 模式進行測試，不會使用 XIVLauncher 帳號憑證，也不會登入線上服務。"),
         ("Start Fake Launch (Test)", "啟動 Fake Launch（測試）"),
-        ("Screenshot Tool", "截圖工具"),
-        ("Enhancer runs with administrator permissions. The standard Windows screenshot overlay may not capture an elevated window reliably. This opens Snipping Tool from the same permission level so you can capture this app.", "Enhancer 以系統管理員權限執行。Windows 一般截圖浮層可能無法穩定擷取提升權限的視窗；此按鈕會以相同權限開啟剪取工具，方便截取 Enhancer。"),
-        ("Open Snipping Tool (Administrator)", "以系統管理員權限開啟剪取工具"),
-        ("Snipping Tool could not be found in the Windows system directory.", "在 Windows 系統資料夾中找不到剪取工具。"),
-        ("Unable to open Snipping Tool.\n\n{0}", "無法開啟剪取工具。\n\n{0}")
+        ("Windows screen clipping could not be opened: {0}", "無法開啟 Windows 螢幕剪取功能：{0}"),
+        ("Latest snapshot: {0} · {1} file(s)\nIncluded: {2}", "最近快照：{0} · {1} 個檔案\n包含：{2}"),
+        ("No source snapshot exists for {0}. Save one using the currently selected settings before applying?", "來源角色 {0} 尚無快照。要先依目前勾選的設定建立來源快照，再套用嗎？"),
+        ("The latest snapshot does not include: {0}. Save a refreshed snapshot from {1} using the current selection? The target character will not be changed yet.", "最近的來源快照不包含：{0}。要依目前選項重新擷取 {1} 的來源快照嗎？此步驟尚不會修改目標角色。"),
+        ("Close all FFXIV clients before saving a source snapshot.", "儲存來源快照前，請先關閉所有 FFXIV 遊戲視窗。"),
+        ("Refresh source snapshot", "更新來源快照"),
+        ("Source snapshot refreshed with {0} file(s).", "來源快照已更新，包含 {0} 個檔案。"),
+        ("Full character folder sync", "完整角色資料夾同步"),
+        ("The entire FFXIV_CHR folder is captured and copied, including all DAT files, unknown files and nested folders. Matching paths on the target are overwritten; files that exist only on the target are kept.", "會擷取並複製整個 FFXIV_CHR 資料夾，包含所有 DAT 檔案、未知檔案與子資料夾。目標端相同路徑的檔案會被覆蓋，僅存在於目標端的檔案會保留。"),
+        ("Includes gear sets, macros, HUD, hotbars, key bindings, character settings, item sort data and the log folder. Chat history in log is copied too. The target folder ID is kept; only its contents are updated.", "包含裝備套裝、巨集、HUD、快捷列、鍵位、角色設定、物品排序資料及 log 資料夾；聊天紀錄也會一起複製。目標角色資料夾 ID 會保留，只更新資料夾內容。"),
+        ("Save Full Folder Snapshot", "儲存完整資料夾快照"),
+        ("Copy Full Folder to Target", "完整複製至目標角色"),
+        ("Full folder snapshot: {0} files · {1} folders · {2}", "完整資料夾快照：{0} 個檔案 · {1} 個資料夾 · {2}"),
+        ("A snapshot exists, but its manifest could not be read. Save a new full-folder snapshot.", "快照存在，但無法讀取資訊檔。請重新儲存完整資料夾快照。"),
+        ("Full character folder snapshot saved: {0} files across {1} folders.", "完整角色資料夾快照已儲存：{0} 個檔案、{1} 個子資料夾。"),
+        ("No full-folder snapshot exists for {0}. Save the entire source character folder now?", "角色 {0} 尚無完整資料夾快照。要立即擷取整個來源角色資料夾嗎？"),
+        ("The latest snapshot for {0} is an older selective-file snapshot. Create a new full-folder snapshot before continuing?", "角色 {0} 最近的快照是舊版選擇性檔案快照。要先建立新的完整資料夾快照嗎？"),
+        ("Close all FFXIV clients before saving a full-folder snapshot. The snapshot includes every file and subfolder, including chat logs.", "儲存完整資料夾快照前，請關閉所有 FFXIV 遊戲視窗。快照會包含所有檔案與子資料夾，包括聊天紀錄。"),
+        ("Create full-folder snapshot", "建立完整資料夾快照"),
+        ("Copy the entire character folder from {0} to {1}? All matching files will be overwritten. Files that exist only in the target will be kept. A complete backup of the target folder will be created first. The copy includes subfolders and chat logs. Close all FFXIV clients before continuing.", "要將 {0} 的整個角色資料夾複製到 {1} 嗎？相同路徑的檔案會被覆蓋，僅存在於目標端的檔案會保留。操作前會完整備份目標資料夾。複製內容包含子資料夾與聊天紀錄。繼續前請關閉所有 FFXIV 遊戲視窗。"),
+        ("Confirm full character folder sync", "確認完整角色資料夾同步"),
+        ("Copied {0} files to {1}. Complete target backup: {2}", "已複製 {0} 個檔案至 {1}。目標完整備份位置：{2}"),
+        ("Save a full-folder source snapshot before creating an automatic login mapping.", "建立登入自動同步連結前，請先儲存完整來源資料夾快照。"),
+        ("A full-folder source snapshot is missing. Open Character Sync and save the entire source character folder first.", "找不到完整來源資料夾快照。請先開啟角色設定同步並儲存整個來源角色資料夾。"),
+        ("Copy a complete character folder to another character, including all files and subfolders, with a full backup for restore.", "將整個角色資料夾複製到另一個角色，包含所有檔案與子資料夾，並在操作前建立完整備份以供還原。"),
+        ("An older selective-file snapshot exists. Save a full-folder snapshot to use complete character sync.", "目前只有舊版選擇性檔案快照。請重新儲存完整資料夾快照，才能使用完整角色同步。"),
+        ("Link an XIVLauncher account to its remembered character folder. When you click Launch Game, Enhancer copies the latest full source character folder into the target before opening XIVLauncher. The remembered character name and world are checked each time.", "將 XIVLauncher 帳號連結至它記錄的角色資料夾。按下啟動遊戲時，Enhancer 會先將最新的完整來源角色資料夾複製到目標角色，再開啟 XIVLauncher；每次都會核對角色名稱與伺服器。"),
+        ("Automatic sync copies all files and subfolders, including local chat history. It is skipped or blocked if the remembered character no longer matches the saved mapping. Close all FFXIV clients before launching with auto-sync enabled.", "自動同步會複製所有檔案與子資料夾，包括本機聊天紀錄。若帳號記錄的角色與連結資訊不一致，會略過或阻止同步。啟用自動同步前，請先關閉所有 FFXIV 遊戲視窗。")
 
     );
 
@@ -1821,17 +1844,32 @@ public static class LocalizationService
     public static string FormatForceCloseAttemptStatus(
         string remainingPids,
         string launchMode,
+        bool relaunch,
         string? language)
     {
-        var template = Normalize(language) switch
+        var code = Normalize(language);
+        var template = code switch
         {
-            Japanese => "以前のゲームプロセスを閉じるよう試みましたが、終了を確認できない PID があります（{0}）。「{1}」モードの起動は続行します。",
-            German => "Das Schließen vorheriger Spielprozesse wurde versucht, aber das Beenden konnte für folgende PIDs nicht bestätigt werden ({0}). Der Start im Modus „{1}“ wird trotzdem fortgesetzt.",
-            French => "La fermeture des processus précédents a été tentée, mais leur arrêt n’a pas pu être confirmé pour les PID suivants ({0}). Le lancement en mode « {1} » continue malgré tout.",
-            TraditionalChinese => "已嘗試強制關閉先前的遊戲程序，但仍無法確認以下 PID 已退出（{0}）。仍會繼續啟動「{1}」模式。",
-            _ => "A force-close was attempted, but Windows could not confirm that these previous game processes exited (PIDs: {0}). Continuing to launch in \"{1}\" mode."
+            Japanese => relaunch
+                ? "以前のゲームプロセスを閉じるよう試みましたが、終了を確認できない PID があります（{0}）。「{1}」モードの起動は続行します。"
+                : "以前のゲームプロセスを閉じるよう試みましたが、終了を確認できない PID があります（{0}）。起動モードは同じため、新しいゲームは起動しません。",
+            German => relaunch
+                ? "Das Schließen vorheriger Spielprozesse wurde versucht, aber das Beenden konnte für folgende PIDs nicht bestätigt werden ({0}). Der Start im Modus „{1}“ wird trotzdem fortgesetzt."
+                : "Das Schließen vorheriger Spielprozesse wurde versucht, aber das Beenden konnte für folgende PIDs nicht bestätigt werden ({0}). Da der Spielmodus gleich bleibt, wird kein neues Spiel gestartet.",
+            French => relaunch
+                ? "La fermeture des processus précédents a été tentée, mais leur arrêt n’a pas pu être confirmé pour les PID suivants ({0}). Le lancement en mode « {1} » continue malgré tout."
+                : "La fermeture des processus précédents a été tentée, mais leur arrêt n’a pas pu être confirmé pour les PID suivants ({0}). Le mode étant identique, aucun nouveau jeu ne sera lancé.",
+            TraditionalChinese => relaunch
+                ? "已嘗試強制關閉先前的遊戲程序，但仍無法確認以下 PID 已退出（{0}）。仍會繼續啟動「{1}」模式。"
+                : "已嘗試強制關閉先前的遊戲程序，但仍無法確認以下 PID 已退出（{0}）。由於啟動模式相同，不會再啟動新的遊戲。",
+            _ => relaunch
+                ? "A force-close was attempted, but Windows could not confirm that these previous game processes exited (PIDs: {0}). Continuing to launch in \"{1}\" mode."
+                : "A force-close was attempted, but Windows could not confirm that these previous game processes exited (PIDs: {0}). The launch mode is unchanged, so no new game will be started."
         };
-        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, remainingPids, launchMode);
+
+        return relaunch
+            ? string.Format(System.Globalization.CultureInfo.InvariantCulture, template, remainingPids, launchMode)
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, template, remainingPids);
     }
 
     public static string FormatCharacterSyncSkippedForRunningGame(string? language)

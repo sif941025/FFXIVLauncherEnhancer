@@ -1,17 +1,39 @@
 # Character Sync (Beta)
 
-Character Sync stores a local snapshot of selected per-character FFXIV settings and can apply those files to a different character folder.
+Character Sync transfers a complete local FFXIV character folder (FFXIV_CHR...) to another character folder. This mirrors the normal Windows Explorer folder-copy workflow instead of limiting transfers to a fixed list of DAT files.
 
-## User workflow
+## Workflow
 
 1. Exit every FFXIV client.
 2. Open Character Sync in Enhancer.
-3. Confirm the character data directory. By default, Enhancer checks the Windows Documents location used by FFXIV.
-4. Select the source character folder and click Save Source Snapshot.
-5. Select a different target character folder. A friendly label can be assigned to make FFXIV_CHR folder IDs easier to recognize.
-6. Select the setting files to transfer and click Apply Snapshot to Target.
-7. Confirm the operation. Enhancer verifies the snapshot, backs up the target files, and then copies only the selected files.
-8. Use Restore Latest Backup to restore the most recent pre-sync target state.
+3. Confirm the FFXIV character data directory.
+4. Select the source character and click **Save Full Folder Snapshot**.
+5. Select the target character and click **Copy Full Folder to Target**.
+6. Confirm the operation. Enhancer backs up the entire target folder, then copies every source file and subfolder into the target.
+7. Use **Restore Latest Backup** to return the target folder to its exact pre-sync contents.
+
+## Copy behavior
+
+- All files are copied, including unknown or newly added DAT files.
+- All nested folders are copied, including the log folder and chat history.
+- A source file overwrites a target file at the same relative path.
+- Files and folders that exist only in the target are kept, matching the normal Windows Explorer copy/replace behavior.
+- The target keeps its own FFXIV_CHR folder ID. Enhancer copies the contents into the existing target folder; it does not rename the target folder to the source ID.
+- Full automatic login sync uses this same full-folder behavior. The UI warns that this includes local chat-history files.
+
+Because the log folder is included, the source character's local chat-history files are copied too. Review this before using the feature on a character belonging to another person.
+
+## Safety behavior
+
+- Snapshot, apply and restore are blocked while any FFXIV game process is running.
+- Only direct FFXIV_CHR child folders are accepted.
+- Character folders or nested entries that are symbolic links / reparse points are rejected rather than followed.
+- Every source snapshot file and every target backup file is recorded with a relative path, length and SHA-256 hash.
+- The entire target folder is backed up before a copy begins.
+- The snapshot payload is verified before any target file is changed.
+- If the copy fails, Enhancer attempts to restore the entire target folder from the pre-sync backup.
+- Manual restore removes files introduced after the backup and restores files and directories that existed before the sync.
+- The target folder ID is never changed.
 
 Snapshots and target backups are stored under:
 
@@ -20,36 +42,6 @@ Snapshots and target backups are stored under:
 
 Stable and Beta storage are deliberately isolated.
 
-## Supported file list
+## Existing selective-file snapshots
 
-| File | Purpose shown in community-maintained references | Default |
-|---|---|---:|
-| ADDON.DAT | HUD and window layout | On |
-| HOTBAR.DAT | Hotbar / cross-hotbar contents | On |
-| KEYBIND.DAT | Key bindings | On |
-| COMMON.DAT | Character settings | Off |
-| CONTROL0.DAT | Keyboard and mouse settings | Off |
-| CONTROL1.DAT | Gamepad controls | Off |
-| LOGFLTR.DAT | Chat filters | Off |
-| MACRO.DAT | Individual macros | Off |
-
-The game file formats are opaque and are not parsed or edited. File-purpose mappings come from community-maintained references rather than a complete official file-format specification. In particular, HUD positioning can require adjustment on a different display resolution, and macros can contain language-specific commands. Shared macros, system-wide configuration, gear sets, inventory arrangement, screenshots, character appearance and chat logs are not included.
-
-## Optional login-time sync
-
-An account can be linked to a target character folder. Enhancer records the character name and world currently remembered by XIVLauncher as a guard. When Launch Game is clicked, Enhancer applies the latest source snapshot to that target folder before opening XIVLauncher.
-
-Automatic sync is opt-in per account. If XIVLauncher now remembers a different character, the source snapshot is missing, the game is running, or the operation fails, Enhancer blocks that login attempt rather than proceeding with uncertain settings.
-
-## Safety behavior
-
-- Character capture, apply and restore are blocked while any ffxiv_dx11 or ffxiv process is running.
-- Only direct FFXIV_CHR child folders and the exact allow-listed file names above are accepted.
-- Symbolic-link character folders are excluded.
-- Every snapshot and backup file has a SHA-256 hash recorded in its manifest.
-- A target backup is created before applying any file.
-- Target files are written through temporary files and rename.
-- On an apply failure, Enhancer attempts to roll back from the just-created backup.
-- A selected file absent from the snapshot blocks the whole apply operation; it is not silently skipped.
-
-This feature is a local file snapshot/copy helper. It does not call or automate the official FFXIV Configuration Sharing service.
+Older snapshots created by the previous selective-DAT implementation are retained on disk, but they are not used for full-folder sync. Save a new full-folder snapshot from the source character before applying or linking automatic sync.

@@ -69,7 +69,8 @@ public partial class LauncherSettingsWindow : Window
         LanguageComboBox.SelectedValue = SelectedLanguage;
         SelectedTheme = ThemeService.Normalize(theme);
         _initialTheme = SelectedTheme;
-        ThemeComboBox.SelectedValue = SelectedTheme;
+        ThemeComboBox.ItemsSource = ThemeService.AvailableThemes;
+        ThemeComboBox.SelectedItem = SelectedTheme;
         Closed += (_, _) =>
         {
             if (!_themeCommitted)
@@ -148,7 +149,7 @@ public partial class LauncherSettingsWindow : Window
         if (!IsLoaded)
             return;
 
-        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedItem?.ToString());
         ThemeService.Apply(SelectedTheme);
     }
 
@@ -165,52 +166,6 @@ public partial class LauncherSettingsWindow : Window
         finally
         {
             StartFakeLaunchTestButton.IsEnabled = true;
-        }
-    }
-
-    private void OpenSnippingToolButton_Click(object sender, RoutedEventArgs e)
-    {
-        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        var snippingToolPath = Path.Combine(systemDirectory, "SnippingTool.exe");
-
-        if (!File.Exists(snippingToolPath))
-        {
-            MessageBox.Show(this,
-                LocalizationService.Translate(
-                    "Snipping Tool could not be found in the Windows system directory.",
-                    SelectedLanguage),
-                LocalizationService.Translate("Screenshot Tool", SelectedLanguage),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            return;
-        }
-
-        try
-        {
-            // Start directly from this elevated application. The child process
-            // inherits Enhancer's integrity level and can capture the admin window.
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = snippingToolPath,
-                WorkingDirectory = systemDirectory,
-                UseShellExecute = false
-            };
-            startInfo.ArgumentList.Add("/clip");
-
-            using var process = Process.Start(startInfo);
-            if (process is null)
-                throw new InvalidOperationException("Windows did not start Snipping Tool.");
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this,
-                LocalizationService.Format(
-                    "Unable to open Snipping Tool.\n\n{0}",
-                    SelectedLanguage,
-                    ex.Message),
-                LocalizationService.Translate("Screenshot Tool", SelectedLanguage),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
         }
     }
 
@@ -720,7 +675,7 @@ public partial class LauncherSettingsWindow : Window
         AutoCheckForUpdates = AutoCheckForUpdatesCheckBox.IsChecked == true;
         EnableBetaChannel = EnableBetaChannelCheckBox.IsChecked == true;
         SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
-        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedItem?.ToString());
         ThemeService.Apply(SelectedTheme);
         _themeCommitted = true;
         BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();
