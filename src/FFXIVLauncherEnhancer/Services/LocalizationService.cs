@@ -2120,7 +2120,8 @@ public static class LocalizationService
         ("Unable to load package: {0}", "無法載入套件：{0}"),
         ("TexTools mod import failed: {0}", "TexTools 模組匯入失敗：{0}"),
         ("Normal (Load Dalamud)", "一般模式（載入 Dalamud）"),
-        ("No accessible menu labels were exposed", "未能讀取任何選單標籤")
+        ("No accessible menu labels were exposed", "未能讀取任何選單標籤"),
+        ("Unable to add XIVLauncher account: {0}", "無法新增 XIVLauncher 帳號：{0}")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
