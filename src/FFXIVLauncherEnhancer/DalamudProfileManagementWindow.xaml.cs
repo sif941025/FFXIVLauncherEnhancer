@@ -150,7 +150,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, L("Unable to Create Profile"),
+            MessageBox.Show(this, L(ex.Message), L("Unable to Create Profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -193,7 +193,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, L("Unable to Save Profile"),
+            MessageBox.Show(this, L(ex.Message), L("Unable to Save Profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -209,7 +209,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, L("Unable to Open Profile Folder"),
+            MessageBox.Show(this, L(ex.Message), L("Unable to Open Profile Folder"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -277,7 +277,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, L("Unable to Complete Profile Management"),
+            MessageBox.Show(this, L(ex.Message), L("Unable to Complete Profile Management"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
