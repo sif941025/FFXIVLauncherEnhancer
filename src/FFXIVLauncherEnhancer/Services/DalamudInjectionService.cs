@@ -11,6 +11,12 @@ namespace FFXIVLauncherEnhancer.Services;
 /// </summary>
 public sealed class DalamudInjectionService
 {
+    private static string L(string text) =>
+        LocalizationService.Translate(text, LocalizationService.CurrentLanguage);
+
+    private static string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
+
     private readonly string _launcherRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncher");
 
@@ -77,9 +83,8 @@ public sealed class DalamudInjectionService
         startInfo.Environment["DALAMUD_RUNTIME"] = install.RuntimeDirectory;
         startInfo.Environment["DOTNET_ROOT"] = install.RuntimeDirectory;
 
-        progress?.Report(
-            $"Injecting Dalamud into FFXIV PID {session.GameProcessId} using profile \"{session.AccountName}\". " +
-            $"Verbose logs: {profilePaths.LogsDirectory}");
+        progress?.Report(F("Injecting Dalamud into FFXIV PID {0} using profile \"{1}\". Verbose logs: {2}",
+            session.GameProcessId, session.AccountName, profilePaths.LogsDirectory));
 
         using var injector = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Windows could not start the official Dalamud.Injector.exe.");
@@ -180,8 +185,8 @@ public sealed class DalamudInjectionService
         }
 
         progress?.Report(noPlugins
-            ? "Dalamud boot initialization completed. No plugins were loaded for this session."
-            : "Dalamud boot initialization completed and the isolated profile was applied.");
+            ? L("Dalamud boot initialization completed. No plugins were loaded for this session.")
+            : L("Dalamud boot initialization completed and the isolated profile was applied."));
     }
 
     private static async Task<string> TryReadInjectorOutputAsync(Task<string> outputTask)
@@ -274,8 +279,8 @@ public sealed class DalamudInjectionService
         startInfo.Environment["DOTNET_ROOT"] = install.RuntimeDirectory;
 
         progress?.Report(loadPlugins
-            ? "Starting the official Dalamud Fake Launch test session with the shared installed plugins..."
-            : "Starting the official Dalamud Fake Launch test session without loading plugins...");
+            ? L("Starting the official Dalamud Fake Launch test session with the shared installed plugins...")
+            : L("Starting the official Dalamud Fake Launch test session without loading plugins..."));
 
         using var injector = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Windows could not start the official Dalamud.Injector.exe.");
@@ -328,8 +333,8 @@ public sealed class DalamudInjectionService
             gameProcessId = parsedPid;
 
         progress?.Report(gameProcessId.HasValue
-            ? $"Fake Launch started. FFXIV PID: {gameProcessId.Value}. This is a local test session, not an online login."
-            : "The official injector completed the Fake Launch request. Check the game window and FakeLaunch injector log.");
+            ? F("Fake Launch started. FFXIV PID: {0}. This is a local test session, not an online login.", gameProcessId.Value)
+            : L("The official injector completed the Fake Launch request. Check the game window and FakeLaunch injector log."));
 
         return new DalamudFakeLaunchResult(
             gameProcessId,
