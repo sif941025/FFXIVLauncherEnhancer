@@ -43,7 +43,7 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
             <TextBlock Text="TexTools Mod Manager" FontSize="25" FontWeight="SemiBold"/>
-            <TextBlock Text="Import supported mod packs with the native TexTools readers, option model and game-file transaction engine."
+            <TextBlock Text="Import supported mod packs with TexTools native readers and transaction engine. Choose an import destination before writing."
                        FontSize="12" Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap" Margin="0,5,0,0"/>
         </StackPanel>
@@ -52,6 +52,10 @@
                 BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1"
                 CornerRadius="9" Padding="12" Margin="0,0,0,12">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
@@ -60,10 +64,15 @@
                 <TextBlock Text="FFXIV game folder" FontSize="11" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <TextBox x:Name="GameFolderTextBox" Grid.Column="1" Height="34"
+                         TextChanged="GameFolderTextBox_TextChanged"
                          VerticalContentAlignment="Center"
                          ToolTip="Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder"/>
                 <Button x:Name="BrowseGameFolderButton" Grid.Column="2" Content="Browse"
                         Click="BrowseGameFolderButton_Click" Margin="8,0,0,0"/>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="3"
+                           Text="TexTools reads the selected FFXIV installation as its data source. The destination selected below controls where imported files are written."
+                           FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
+                           TextWrapping="Wrap" Margin="0,6,0,0"/>
             </Grid>
         </Border>
 
@@ -79,9 +88,12 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="False">
                         <StackPanel DockPanel.Dock="Left">
-                            <TextBlock Text="Installed in this FFXIV installation" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="Installed in this FFXIV installation (TexTools DAT/INDEX)" FontSize="16" FontWeight="SemiBold"/>
                             <TextBlock x:Name="InstalledModsCountTextBlock" Text="No packages loaded"
                                        FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,3,0,0"/>
+                            <TextBlock Text="This list shows TexTools DAT/INDEX mods. Penumbra-folder imports are managed in Penumbra instead."
+                                       FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                         <Button x:Name="ValidateFontPackageButton" DockPanel.Dock="Right"
                                 Content="Validate Font Package" Click="ValidateFontPackageButton_Click"
@@ -178,7 +190,7 @@
                         <Button x:Name="ChooseModButton" Content="Choose Mod File"
                                 Style="{StaticResource AccentButton}" Click="ChooseModButton_Click"
                                 HorizontalAlignment="Stretch"/>
-                        <Button x:Name="ChooseFolderButton" Content="Choose Penumbra Folder"
+                        <Button x:Name="ChooseFolderButton" Content="Choose Existing Penumbra Mod Folder"
                                 Click="ChooseFolderButton_Click" HorizontalAlignment="Stretch"
                                 Margin="0,7,0,0"/>
                     </StackPanel>
@@ -199,6 +211,50 @@
                         <TextBlock Text="TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes."
                                    FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        <Border Background="{DynamicResource Brush.Surface.Input}"
+                                BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1"
+                                CornerRadius="8" Padding="10" Margin="0,9,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Import destination" FontSize="12" FontWeight="SemiBold"
+                                           Margin="0,0,0,6"/>
+                                <RadioButton x:Name="GameFilesTargetRadioButton"
+                                             GroupName="ImportDestination"
+                                             IsChecked="True"
+                                             Checked="ImportTargetRadioButton_Checked"
+                                             Content="TexTools native · FFXIV DAT/INDEX"
+                                             FontSize="11" FontWeight="SemiBold"/>
+                                <TextBlock Text="Writes the selected resources into this FFXIV installation's DAT/INDEX through TexTools. Close every FFXIV client before importing; restart the game afterward."
+                                           FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                           TextWrapping="Wrap" Margin="22,2,0,7"/>
+                                <RadioButton x:Name="PenumbraTargetRadioButton"
+                                             GroupName="ImportDestination"
+                                             Checked="ImportTargetRadioButton_Checked"
+                                             Content="Penumbra mod folder"
+                                             FontSize="11" FontWeight="SemiBold"/>
+                                <TextBlock Text="Creates a new mod folder inside Penumbra's Mod Directory using TexTools' native transaction engine. No FFXIV DAT/INDEX files are changed, so the game can stay open. Penumbra reload is requested after import."
+                                           FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                           TextWrapping="Wrap" Margin="22,2,0,7"/>
+                                <StackPanel x:Name="PenumbraDirectoryPanel" Visibility="Collapsed">
+                                    <TextBlock Text="Penumbra Mod Directory" FontSize="10"
+                                               FontWeight="SemiBold" Margin="0,2,0,4"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="PenumbraDirectoryTextBox" Height="32"
+                                                 VerticalContentAlignment="Center" IsReadOnly="True"/>
+                                        <Button x:Name="BrowsePenumbraDirectoryButton" Grid.Column="1"
+                                                Content="Browse" Click="BrowsePenumbraDirectoryButton_Click"
+                                                Margin="7,0,0,0"/>
+                                    </Grid>
+                                    <TextBlock x:Name="PenumbraDirectoryStatusTextBlock"
+                                               Text="Could not detect the folder. Browse to the Mod Directory shown in Penumbra Settings."
+                                               FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
@@ -234,7 +290,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Close FFXIV before importing. All DAT/INDEX changes are handled by TexTools transactions."
+            <TextBlock Text="Game-file imports require FFXIV closed. Penumbra imports create a separate mod folder and do not change DAT/INDEX files."
                        FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap" VerticalAlignment="Center"/>
             <Button Grid.Column="1" Content="Close" IsCancel="True"

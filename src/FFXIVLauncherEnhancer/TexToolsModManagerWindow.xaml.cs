@@ -7,6 +7,7 @@ using System.Windows.Input;
 using FFXIVLauncherEnhancer.Services;
 using Microsoft.Win32;
 using xivModdingFramework.Mods;
+using xivModdingFramework.Helpers;
 
 namespace FFXIVLauncherEnhancer;
 
@@ -43,7 +44,12 @@ public partial class TexToolsModManagerWindow : Window
                     GameFolderTextBox.Text = gameDirectory;
             }
 
+            var detectedPenumbraDirectory = PenumbraAPI.GetPenumbraDirectory();
+            if (!string.IsNullOrWhiteSpace(detectedPenumbraDirectory))
+                PenumbraDirectoryTextBox.Text = detectedPenumbraDirectory.Trim();
+
             ModFilterComboBox.SelectedIndex = _initialFontsOnly ? 1 : 0;
+            UpdateImportTargetUi();
             UpdateImportButton();
             await RefreshInstalledModsAsync();
         };
@@ -482,6 +488,67 @@ public partial class TexToolsModManagerWindow : Window
         return L(key);
     }
 
+    private bool IsPenumbraTargetSelected =>
+        PenumbraTargetRadioButton.IsChecked == true;
+
+    private void ImportTargetRadioButton_Checked(object sender, RoutedEventArgs e)
+    {
+        // IsChecked can be initialized while XAML is still constructing the
+        // other named controls. The Loaded handler performs the first UI sync.
+        if (!IsLoaded)
+            return;
+
+        UpdateImportTargetUi();
+        UpdateImportButton();
+    }
+
+    private void UpdateImportTargetUi()
+    {
+        if (PenumbraDirectoryPanel is null)
+            return;
+
+        var usePenumbra = IsPenumbraTargetSelected;
+        GameFilesTargetRadioButton.Content = L("TexTools native · FFXIV DAT/INDEX");
+        PenumbraTargetRadioButton.Content = L("Penumbra mod folder");
+        PenumbraDirectoryPanel.Visibility = usePenumbra ? Visibility.Visible : Visibility.Collapsed;
+        ImportButton.Content = usePenumbra
+            ? L("Import to Penumbra with TexTools")
+            : L("Import with TexTools");
+
+        if (string.IsNullOrWhiteSpace(PenumbraDirectoryTextBox.Text))
+        {
+            PenumbraDirectoryStatusTextBlock.Text =
+                L("Could not detect the folder. Browse to the Mod Directory shown in Penumbra Settings.");
+        }
+        else
+        {
+            PenumbraDirectoryStatusTextBlock.Text = Directory.Exists(PenumbraDirectoryTextBox.Text)
+                ? L("The selected folder is ready for Penumbra imports.")
+                : L("The selected Penumbra Mod Directory does not exist. Choose the actual Mod Directory from Penumbra Settings.");
+        }
+
+        BrowsePenumbraDirectoryButton.IsEnabled = !_isBusy && usePenumbra;
+    }
+
+    private void BrowsePenumbraDirectoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = L("Select Penumbra Mod Directory"),
+            Multiselect = false,
+            InitialDirectory = Directory.Exists(PenumbraDirectoryTextBox.Text)
+                ? PenumbraDirectoryTextBox.Text
+                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            PenumbraDirectoryTextBox.Text = dialog.FolderName;
+            UpdateImportTargetUi();
+            UpdateImportButton();
+        }
+    }
+
     private async void ImportButton_Click(object sender, RoutedEventArgs e)
     {
         if (_preview is null || _hasImportedCurrentPreview)
@@ -493,12 +560,41 @@ public partial class TexToolsModManagerWindow : Window
             return;
         }
 
+        var usePenumbra = IsPenumbraTargetSelected;
+        string? penumbraModDirectory = null;
+        string confirmationText;
+
+        if (usePenumbra)
+        {
+            penumbraModDirectory = PenumbraDirectoryTextBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(penumbraModDirectory) ||
+                !Directory.Exists(penumbraModDirectory))
+            {
+                StatusTextBlock.Text = L("Select an existing Penumbra Mod Directory first.");
+                MessageBox.Show(this,
+                    L("Select an existing Penumbra Mod Directory first."),
+                    L("Penumbra Mod Directory"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            confirmationText = F(
+                "TexTools will create a new mod folder under this Penumbra Mod Directory:\n{0}\n\nThis uses TexTools' Penumbra transaction target and does not modify FFXIV DAT/INDEX files. The game may remain open. Continue?",
+                penumbraModDirectory);
+        }
+        else
+        {
+            confirmationText = L(
+                "TexTools will import the selected options into the chosen FFXIV installation. Close every FFXIV game client first. Continue?");
+        }
+
         var answer = MessageBox.Show(
             this,
-            L("TexTools will import the selected options into the chosen FFXIV installation. Close every FFXIV game client first. Continue?"),
+            confirmationText,
             L("Import Mod with TexTools"),
             MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
+            usePenumbra ? MessageBoxImage.Information : MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
@@ -522,16 +618,20 @@ public partial class TexToolsModManagerWindow : Window
         try
         {
             var expectedModPackName = _preview.PackageName;
-            var result = await _importService.ImportAsync(_preview, GameFolderTextBox.Text, progress);
+            var importTarget = usePenumbra
+                ? TexToolsModImportTarget.PenumbraModFolder
+                : TexToolsModImportTarget.GameFiles;
+
+            var result = await _importService.ImportAsync(
+                _preview,
+                GameFolderTextBox.Text,
+                progress,
+                target: importTarget,
+                penumbraModDirectory: penumbraModDirectory);
+
             _hasImportedCurrentPreview = true;
             ImportProgressBar.IsIndeterminate = false;
             ImportProgressBar.Value = 100;
-
-            // Refresh from TexTools' native XivMods.json after the transaction commits.
-            // This verifies the package is actually registered and manageable, not just written to DAT.
-            await RefreshInstalledModsAsync(expectedModPackName, manageBusy: false);
-            var registered = _installedMods.Any(x =>
-                string.Equals(x.Name, expectedModPackName, StringComparison.OrdinalIgnoreCase));
 
             StatusTextBlock.Text = F(
                 "Imported {0} resource(s) in {1:F1}s. {2} resource(s) were not imported.",
@@ -542,6 +642,27 @@ public partial class TexToolsModManagerWindow : Window
                   L("Not imported:") + Environment.NewLine +
                   string.Join(Environment.NewLine, result.NotImportedPaths.Take(20))
                 : string.Empty;
+
+            if (usePenumbra)
+            {
+                MessageBox.Show(
+                    this,
+                    F(
+                        "TexTools created the Penumbra mod folder at:\n{0}\n\nNo FFXIV DAT/INDEX files were changed. TexTools requested that Penumbra reload the mod. If it does not appear in Penumbra, refresh or rescan the mod list.{1}",
+                        result.DestinationPath ?? penumbraModDirectory ?? string.Empty,
+                        extra),
+                    L("Penumbra import complete"),
+                    MessageBoxButton.OK,
+                    result.NotImportedCount == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                return;
+            }
+
+            // Game-file imports are registered in TexTools' native XivMods.json.
+            // Penumbra-folder exports intentionally do not appear in this list.
+            await RefreshInstalledModsAsync(expectedModPackName, manageBusy: false);
+            var registered = _installedMods.Any(x =>
+                string.Equals(x.Name, expectedModPackName, StringComparison.OrdinalIgnoreCase));
+
             var registrationMessage = registered
                 ? Environment.NewLine + Environment.NewLine +
                   L("The package is registered in TexTools and is now visible in Installed Mods.")
@@ -589,10 +710,14 @@ public partial class TexToolsModManagerWindow : Window
     private void UpdateImportButton()
     {
         var hasGamePath = !string.IsNullOrWhiteSpace(GameFolderTextBox.Text);
-        ImportButton.IsEnabled = !_isBusy && _preview is not null && !_hasImportedCurrentPreview && hasGamePath;
+        var penumbraTargetReady = !IsPenumbraTargetSelected ||
+            Directory.Exists(PenumbraDirectoryTextBox.Text);
+        ImportButton.IsEnabled = !_isBusy && _preview is not null &&
+            !_hasImportedCurrentPreview && hasGamePath && penumbraTargetReady;
         ChooseModButton.IsEnabled = !_isBusy;
         ChooseFolderButton.IsEnabled = !_isBusy;
         BrowseGameFolderButton.IsEnabled = !_isBusy;
+        BrowsePenumbraDirectoryButton.IsEnabled = !_isBusy && IsPenumbraTargetSelected;
         UpdateInstalledModActions();
     }
 
@@ -600,6 +725,12 @@ public partial class TexToolsModManagerWindow : Window
     {
         _isBusy = busy;
         UpdateImportButton();
+    }
+
+    private void GameFolderTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded)
+            UpdateImportButton();
     }
 
     private void BrowseGameFolderButton_Click(object sender, RoutedEventArgs e)
