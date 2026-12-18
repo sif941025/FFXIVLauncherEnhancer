@@ -493,6 +493,11 @@ public partial class TexToolsModManagerWindow : Window
 
     private void ImportTargetRadioButton_Checked(object sender, RoutedEventArgs e)
     {
+        // IsChecked can be initialized while XAML is still constructing the
+        // other named controls. The Loaded handler performs the first UI sync.
+        if (!IsLoaded)
+            return;
+
         UpdateImportTargetUi();
         UpdateImportButton();
     }
