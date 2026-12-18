@@ -36,13 +36,13 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style TargetType="{x:Type TabControl}">
+        <Style TargetType="{x:Type TabControl}" BasedOn="{StaticResource BaseTabControlStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_10131B}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_30394A}"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
-        <Style TargetType="{x:Type TabItem}">
+        <Style TargetType="{x:Type TabItem}" BasedOn="{StaticResource BaseTabItemStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_AAB4C4}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_30394A}"/>
@@ -77,13 +77,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style TargetType="TextBox">
+        <Style TargetType="TextBox" BasedOn="{StaticResource BaseTextBoxStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_374151}"/>
             <Setter Property="Padding" Value="9,7"/>
         </Style>
-        <Style x:Key="SettingsComboItemStyle" TargetType="{x:Type ComboBoxItem}">
+        <Style x:Key="SettingsComboItemStyle" TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource BaseComboBoxItemStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
             <Setter Property="Padding" Value="12,9"/>
@@ -109,7 +109,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="SettingsLaunchModeComboStyle" TargetType="{x:Type ComboBox}">
+        <Style x:Key="SettingsLaunchModeComboStyle" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource BaseComboBoxStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_4A5670}"/>
@@ -352,7 +352,7 @@
                                                   IsChecked="{Binding LaunchOnGameStart, UpdateSourceTrigger=PropertyChanged}"
                                                   VerticalAlignment="Center" Margin="4,0">
                                             <CheckBox.Style>
-                                                <Style TargetType="{x:Type CheckBox}">
+                                                <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource BaseCheckBoxStyle}">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_D1D5DB}"/>
                                                     <Style.Triggers>
