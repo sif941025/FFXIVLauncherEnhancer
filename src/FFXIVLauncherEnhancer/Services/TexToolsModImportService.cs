@@ -375,11 +375,11 @@ public sealed class TexToolsModImportService
 
             var enabledCount = states.Count(x => x == EModState.Enabled);
             var disabledCount = states.Count(x => x == EModState.Disabled);
-            var stateLabel = states.Length == 0
+            var stateLabel = states.Count == 0
                 ? "No resources"
-                : enabledCount == states.Length
+                : enabledCount == states.Count
                     ? "Enabled"
-                    : disabledCount == states.Length
+                    : disabledCount == states.Count
                         ? "Disabled"
                         : "Mixed / invalid";
 
