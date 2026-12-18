@@ -1699,6 +1699,12 @@ public static class LocalizationService
         ("Run the official Dalamud local Fake Launch mode for testing. It does not use XIVLauncher account credentials or sign in to online services.", "使用 Dalamud 官方本機 Fake Launch 模式進行測試，不會使用 XIVLauncher 帳號憑證，也不會登入線上服務。"),
         ("Start Fake Launch (Test)", "啟動 Fake Launch（測試）"),
         ("Windows screen clipping could not be opened: {0}", "無法開啟 Windows 螢幕剪取功能：{0}"),
+        ("Latest snapshot: {0} · {1} file(s)\nIncluded: {2}", "最近快照：{0} · {1} 個檔案\n包含：{2}"),
+        ("No source snapshot exists for {0}. Save one using the currently selected settings before applying?", "來源角色 {0} 尚無快照。要先依目前勾選的設定建立來源快照，再套用嗎？"),
+        ("The latest snapshot does not include: {0}. Save a refreshed snapshot from {1} using the current selection? The target character will not be changed yet.", "最近的來源快照不包含：{0}。要依目前選項重新擷取 {1} 的來源快照嗎？此步驟尚不會修改目標角色。"),
+        ("Close all FFXIV clients before saving a source snapshot.", "儲存來源快照前，請先關閉所有 FFXIV 遊戲視窗。"),
+        ("Refresh source snapshot", "更新來源快照"),
+        ("Source snapshot refreshed with {0} file(s).", "來源快照已更新，包含 {0} 個檔案。"),
 
     );
 
@@ -1817,17 +1823,32 @@ public static class LocalizationService
     public static string FormatForceCloseAttemptStatus(
         string remainingPids,
         string launchMode,
+        bool relaunch,
         string? language)
     {
-        var template = Normalize(language) switch
+        var code = Normalize(language);
+        var template = code switch
         {
-            Japanese => "以前のゲームプロセスを閉じるよう試みましたが、終了を確認できない PID があります（{0}）。「{1}」モードの起動は続行します。",
-            German => "Das Schließen vorheriger Spielprozesse wurde versucht, aber das Beenden konnte für folgende PIDs nicht bestätigt werden ({0}). Der Start im Modus „{1}“ wird trotzdem fortgesetzt.",
-            French => "La fermeture des processus précédents a été tentée, mais leur arrêt n’a pas pu être confirmé pour les PID suivants ({0}). Le lancement en mode « {1} » continue malgré tout.",
-            TraditionalChinese => "已嘗試強制關閉先前的遊戲程序，但仍無法確認以下 PID 已退出（{0}）。仍會繼續啟動「{1}」模式。",
-            _ => "A force-close was attempted, but Windows could not confirm that these previous game processes exited (PIDs: {0}). Continuing to launch in \"{1}\" mode."
+            Japanese => relaunch
+                ? "以前のゲームプロセスを閉じるよう試みましたが、終了を確認できない PID があります（{0}）。「{1}」モードの起動は続行します。"
+                : "以前のゲームプロセスを閉じるよう試みましたが、終了を確認できない PID があります（{0}）。起動モードは同じため、新しいゲームは起動しません。",
+            German => relaunch
+                ? "Das Schließen vorheriger Spielprozesse wurde versucht, aber das Beenden konnte für folgende PIDs nicht bestätigt werden ({0}). Der Start im Modus „{1}“ wird trotzdem fortgesetzt."
+                : "Das Schließen vorheriger Spielprozesse wurde versucht, aber das Beenden konnte für folgende PIDs nicht bestätigt werden ({0}). Da der Spielmodus gleich bleibt, wird kein neues Spiel gestartet.",
+            French => relaunch
+                ? "La fermeture des processus précédents a été tentée, mais leur arrêt n’a pas pu être confirmé pour les PID suivants ({0}). Le lancement en mode « {1} » continue malgré tout."
+                : "La fermeture des processus précédents a été tentée, mais leur arrêt n’a pas pu être confirmé pour les PID suivants ({0}). Le mode étant identique, aucun nouveau jeu ne sera lancé.",
+            TraditionalChinese => relaunch
+                ? "已嘗試強制關閉先前的遊戲程序，但仍無法確認以下 PID 已退出（{0}）。仍會繼續啟動「{1}」模式。"
+                : "已嘗試強制關閉先前的遊戲程序，但仍無法確認以下 PID 已退出（{0}）。由於啟動模式相同，不會再啟動新的遊戲。",
+            _ => relaunch
+                ? "A force-close was attempted, but Windows could not confirm that these previous game processes exited (PIDs: {0}). Continuing to launch in \"{1}\" mode."
+                : "A force-close was attempted, but Windows could not confirm that these previous game processes exited (PIDs: {0}). The launch mode is unchanged, so no new game will be started."
         };
-        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, remainingPids, launchMode);
+
+        return relaunch
+            ? string.Format(System.Globalization.CultureInfo.InvariantCulture, template, remainingPids, launchMode)
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, template, remainingPids);
     }
 
     public static string FormatCharacterSyncSkippedForRunningGame(string? language)

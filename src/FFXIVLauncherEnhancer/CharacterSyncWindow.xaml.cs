@@ -186,12 +186,12 @@ public partial class CharacterSyncWindow : Window
             var captured = document.RootElement.TryGetProperty("CapturedAtUtc", out var timestamp)
                 ? timestamp.GetDateTimeOffset().ToLocalTime().ToString("yyyy-MM-dd HH:mm")
                 : L("Saved snapshot");
-            var files = document.RootElement.TryGetProperty("Files", out var fileArray) && fileArray.ValueKind == System.Text.Json.JsonValueKind.Array
-                ? fileArray.GetArrayLength()
-                : 0;
+            var files = _service.GetSnapshotFileNames(snapshot);
+            var fileList = files.Count == 0 ? L("No setting files") : string.Join(", ", files);
 
             SourceSnapshotStatusTextBlock.Text = LocalizationService.Format(
-                "Latest snapshot: {0} · {1} file(s)", _settings.Language, captured, files);
+                "Latest snapshot: {0} · {1} file(s)\nIncluded: {2}",
+                _settings.Language, captured, files.Count, fileList);
         }
         catch
         {
@@ -323,12 +323,8 @@ public partial class CharacterSyncWindow : Window
                 CharacterDataDirectoryTextBox.Text.Trim(), source.Id, selectedFiles);
 
             UpdateSnapshotStatus();
-            var missingFiles = selectedFiles.Except(result.Files, StringComparer.OrdinalIgnoreCase).ToList();
-            StatusTextBlock.Text = missingFiles.Count == 0
-                ? LocalizationService.Format("Source snapshot saved: {0} file(s).", _settings.Language, result.FileCount)
-                : LocalizationService.Format(
-                    "Snapshot saved {0} file(s), but these selected files were not found: {1}",
-                    _settings.Language, result.FileCount, string.Join(", ", missingFiles));
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Source snapshot saved: {0} file(s).", _settings.Language, result.FileCount);
         }
         catch (Exception ex)
         {
@@ -355,12 +351,6 @@ public partial class CharacterSyncWindow : Window
         }
 
         var snapshot = _service.GetLatestSnapshotDirectory(source.Id);
-        if (snapshot is null)
-        {
-            StatusTextBlock.Text = L("Save a source snapshot before applying it.");
-            return;
-        }
-
         var selectedFiles = GetSelectedFiles();
         if (selectedFiles.Count == 0)
         {
@@ -368,25 +358,64 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
-        var answer = MessageBox.Show(
-            this,
-            LocalizationService.Format(
-                "Apply the latest snapshot from {0} to {1}? Only the checked files will be replaced. A backup of the target files will be created first. Close all FFXIV clients before continuing.",
-                _settings.Language, source.DisplayName, target.DisplayName),
-            L("Confirm character sync"),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes)
-            return;
-
         try
         {
+            var snapshotFiles = snapshot is null
+                ? Array.Empty<string>()
+                : _service.GetSnapshotFileNames(snapshot);
+            var missingFromSnapshot = selectedFiles
+                .Except(snapshotFiles, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (snapshot is null || missingFromSnapshot.Count > 0)
+            {
+                var refreshPrompt = snapshot is null
+                    ? LocalizationService.Format(
+                        "No source snapshot exists for {0}. Save one using the currently selected settings before applying?",
+                        _settings.Language, source.DisplayName)
+                    : LocalizationService.Format(
+                        "The latest snapshot does not include: {0}. Save a refreshed snapshot from {1} using the current selection? The target character will not be changed yet.",
+                        _settings.Language, string.Join(", ", missingFromSnapshot), source.DisplayName);
+
+                var refreshAnswer = MessageBox.Show(
+                    this,
+                    refreshPrompt + Environment.NewLine + Environment.NewLine +
+                    L("Close all FFXIV clients before saving a source snapshot."),
+                    L("Refresh source snapshot"),
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (refreshAnswer != MessageBoxResult.Yes)
+                    return;
+
+                SaveCurrentPreferences();
+                _settings.CharacterSyncSourceFolderId = source.Id;
+                _saveSettings();
+
+                var refreshed = _service.CreateSnapshot(
+                    CharacterDataDirectoryTextBox.Text.Trim(), source.Id, selectedFiles);
+                snapshot = refreshed.Location;
+                UpdateSnapshotStatus();
+                StatusTextBlock.Text = LocalizationService.Format(
+                    "Source snapshot refreshed with {0} file(s).", _settings.Language, refreshed.FileCount);
+            }
+
+            var answer = MessageBox.Show(
+                this,
+                LocalizationService.Format(
+                    "Apply the latest snapshot from {0} to {1}? Only the checked files will be replaced. A backup of the target files will be created first. Close all FFXIV clients before continuing.",
+                    _settings.Language, source.DisplayName, target.DisplayName),
+                L("Confirm character sync"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
             SaveCurrentPreferences();
             _settings.CharacterSyncSourceFolderId = source.Id;
             _saveSettings();
 
             var result = _service.ApplySnapshot(
-                snapshot, CharacterDataDirectoryTextBox.Text.Trim(), target.Id, selectedFiles);
+                snapshot!, CharacterDataDirectoryTextBox.Text.Trim(), target.Id, selectedFiles);
 
             StatusTextBlock.Text = LocalizationService.Format(
                 "Applied {0} file(s) to {1}. Target backup: {2}",

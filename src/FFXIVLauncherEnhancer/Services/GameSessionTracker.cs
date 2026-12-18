@@ -46,6 +46,18 @@ public sealed class GameSessionTracker
         _sessionsPath = Path.Combine(directory, "game-sessions.json");
     }
 
+    /// <summary>
+    /// Same-mode requests only force-close the existing game. A different-mode
+    /// request closes the existing process and then launches with the new mode.
+    /// </summary>
+    public static bool ShouldRelaunchAfterClose(
+        IEnumerable<TrackedGameSession> sessions,
+        LaunchMode requestedMode)
+    {
+        ArgumentNullException.ThrowIfNull(sessions);
+        return sessions.Any(session => session.LaunchMode != requestedMode);
+    }
+
     public IReadOnlyList<TrackedGameSession> GetKnownSessions()
     {
         lock (_gate)

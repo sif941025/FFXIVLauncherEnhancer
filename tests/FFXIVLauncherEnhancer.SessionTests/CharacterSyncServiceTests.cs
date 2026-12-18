@@ -28,6 +28,23 @@ public static class CharacterSyncServiceTests
                 ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT", "NOT_ALLOWED.DAT"]);
             Assert(snapshot.FileCount == 3, "snapshot only captures supported files", ref failures);
             Assert(File.Exists(Path.Combine(snapshot.Location, "manifest.json")), "snapshot writes a manifest", ref failures);
+            var snapshotFiles = service.GetSnapshotFileNames(snapshot.Location);
+            Assert(snapshotFiles.Count == 3 && snapshotFiles.Contains("ADDON.DAT") &&
+                   snapshotFiles.Contains("HOTBAR.DAT") && snapshotFiles.Contains("KEYBIND.DAT"),
+                "snapshot API returns exact captured files", ref failures);
+
+            var missingSourceRejected = false;
+            try
+            {
+                service.CreateSnapshot(data, sourceId, ["ADDON.DAT", "COMMON.DAT"]);
+            }
+            catch (FileNotFoundException)
+            {
+                missingSourceRejected = true;
+            }
+            Assert(missingSourceRejected, "snapshot creation rejects missing selected source files", ref failures);
+            Assert(service.GetLatestSnapshotDirectory(sourceId) == snapshot.Location,
+                "failed snapshot creation preserves the previous valid snapshot", ref failures);
 
             var mismatchRejected = false;
             try
@@ -78,7 +95,7 @@ public static class CharacterSyncServiceTests
             Assert(outsideRootRejected, "apply rejects snapshots outside managed storage", ref failures);
 
             Console.WriteLine();
-            Console.WriteLine($"Character Sync checks: {15 - failures}/15 passed.");
+            Console.WriteLine($"Character Sync checks: {18 - failures}/18 passed.");
             return failures;
         }
         catch (Exception ex)

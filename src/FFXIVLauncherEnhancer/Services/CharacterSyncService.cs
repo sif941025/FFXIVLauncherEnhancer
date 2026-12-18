@@ -191,6 +191,18 @@ public sealed class CharacterSyncService
         return null;
     }
 
+    public IReadOnlyList<string> GetSnapshotFileNames(string snapshotDirectory)
+    {
+        var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
+        var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
+        return manifest.Files
+            .Where(entry => IsAllowedFileName(entry.Name))
+            .Select(entry => entry.Name.ToUpperInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     public CharacterSyncResult CreateSnapshot(
         string dataDirectory,
         string sourceFolderId,
@@ -202,6 +214,15 @@ public sealed class CharacterSyncService
         var selected = NormalizeFileNames(selectedFileNames);
         if (selected.Count == 0)
             throw new InvalidOperationException("Select at least one supported setting category.");
+
+        var missingSourceFiles = selected
+            .Where(fileName => !File.Exists(Path.Combine(source.Path, fileName)))
+            .ToList();
+        if (missingSourceFiles.Count > 0)
+            throw new FileNotFoundException(
+                "The source character folder does not contain: " +
+                string.Join(", ", missingSourceFiles) +
+                ". No new snapshot was created; the previous snapshot remains available.");
 
         var parent = Path.Combine(_storageRoot, "Snapshots", source.Id);
         Directory.CreateDirectory(parent);
@@ -217,9 +238,6 @@ public sealed class CharacterSyncService
             foreach (var fileName in selected)
             {
                 var sourcePath = Path.Combine(source.Path, fileName);
-                if (!File.Exists(sourcePath))
-                    continue;
-
                 var destination = Path.Combine(temporaryDirectory, fileName);
                 File.Copy(sourcePath, destination, overwrite: false);
                 entries.Add(new SnapshotFileEntry

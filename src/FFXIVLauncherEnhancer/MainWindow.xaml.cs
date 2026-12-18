@@ -1069,10 +1069,13 @@ public partial class MainWindow : Window
 
             if (!confirmationArmed)
             {
-                ArmRestartConfirmation(account, launchMode, existingSessions);
+                var shouldRelaunchAfterClose = GameSessionTracker.ShouldRelaunchAfterClose(
+                    existingSessions, launchMode);
+                ArmRestartConfirmation(account, launchMode, existingSessions, shouldRelaunchAfterClose);
                 return;
             }
 
+            var shouldRelaunch = _pendingRestartShouldRelaunch;
             ResetRestartConfirmation();
 
             StatusTextBlock.Text = $"Closing {account.UserName}'s previously launched FFXIV processes...";
@@ -1084,20 +1087,26 @@ public partial class MainWindow : Window
             {
                 var remainingPids = string.Join(", ", remaining.Select(x => x.GameProcessId));
                 StatusTextBlock.Text = LocalizationService.FormatForceCloseAttemptStatus(
-                    remainingPids, translatedMode, _settings.Language);
+                    remainingPids, translatedMode, shouldRelaunch, _settings.Language);
             }
             else
             {
                 var closedPids = closed.Count == 0
                     ? "-"
                     : string.Join(", ", closed.Select(x => x.GameProcessId));
-                StatusTextBlock.Text = LocalizationService.FormatRelaunchStatus(
-                    closedPids, translatedMode, _settings.Language);
+                StatusTextBlock.Text = shouldRelaunch
+                    ? LocalizationService.FormatRelaunchStatus(closedPids, translatedMode, _settings.Language)
+                    : LocalizationService.FormatClosedSessionStatus(closedPids, _settings.Language);
             }
 
-            // Force-close is best-effort. Even if Windows cannot confirm that every
-            // previous process exited, the user's confirmed launch request continues.
+            // Force-close is best-effort. Different-mode requests continue into
+            // the new launch even if Windows cannot confirm every previous exit.
             RefreshAccountSessionStatuses();
+
+            // Same-mode requests stop after the force-close attempt. A different
+            // mode proceeds to launch even if Windows could not confirm every exit.
+            if (!shouldRelaunch)
+                return;
         }
         else
         {
@@ -1546,12 +1555,12 @@ public partial class MainWindow : Window
     private void ArmRestartConfirmation(
         XivLauncherAccount account,
         LaunchMode launchMode,
-        IReadOnlyList<TrackedGameSession> sessions)
+        IReadOnlyList<TrackedGameSession> sessions,
+        bool shouldRelaunch)
     {
         _pendingRestartAccountId = account.Id;
         _pendingRestartMode = launchMode;
-        // The confirmation always means: attempt force-close, then launch the selected mode.
-        _pendingRestartShouldRelaunch = true;
+        _pendingRestartShouldRelaunch = shouldRelaunch;
         _restartConfirmExpiresUtc = DateTime.UtcNow.AddSeconds(8);
         _restartConfirmTimer.Start();
 
