@@ -117,6 +117,43 @@ jobs:
             throw "Start Menu/Desktop shortcuts do not explicitly use the application icon."
           }
 
+          $modImportXaml = Get-Content "src/FFXIVLauncherEnhancer/TexToolsModManagerWindow.xaml" -Raw
+          foreach ($required in @(
+            'x:Name="GameFilesTargetRadioButton"',
+            'x:Name="PenumbraTargetRadioButton"',
+            'x:Name="PenumbraDirectoryTextBox"',
+            'Click="BrowsePenumbraDirectoryButton_Click"',
+            'Penumbra-folder imports are managed in Penumbra instead'
+          )) {
+            if (-not $modImportXaml.Contains($required)) { throw "TexTools mod import destination UI is missing: $required" }
+          }
+          $modImportCode = Get-Content "src/FFXIVLauncherEnhancer/TexToolsModManagerWindow.xaml.cs" -Raw
+          foreach ($required in @("PenumbraAPI.GetPenumbraDirectory()", "TexToolsModImportTarget.PenumbraModFolder", "TexToolsModImportTarget.GameFiles", "target: importTarget")) {
+            if (-not $modImportCode.Contains($required)) { throw "TexTools dual-destination UI flow is missing: $required" }
+          }
+          $modImportService = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsModImportService.cs" -Raw
+          foreach ($required in @(
+            "ETransactionTarget.GameFiles",
+            "ETransactionTarget.PenumbraModFolder",
+            "EFileStorageType.UncompressedIndividual",
+            "TexToolsPenumbraDestinationPath.GetUniqueDirectoryPath",
+            "EnsureNoGameClientProcesses()",
+            "previousGameWriteEnabled",
+            "ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings)"
+          )) {
+            if (-not $modImportService.Contains($required)) { throw "TexTools import target safety is missing: $required" }
+          }
+          if (-not (Test-Path "src/FFXIVLauncherEnhancer/Services/TexToolsPenumbraDestinationPath.cs")) {
+            throw "Penumbra destination path validation is missing."
+          }
+          if (-not (Test-Path "tests/FFXIVLauncherEnhancer.SessionTests/TexToolsPenumbraDestinationPathTests.cs")) {
+            throw "Penumbra destination path regression tests are missing."
+          }
+          $sessionTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $sessionTests.Contains("TexToolsPenumbraDestinationPathTests.Run()")) {
+            throw "Penumbra destination path regression tests are not registered in CI."
+          }
+
           $betaInstaller = Get-Content "installer/FFXIVLauncherEnhancer.Beta.iss" -Raw
           if ($betaInstaller -notmatch '(?m)^SetupIconFile=') {
             throw "The Beta installer setup icon is not configured."
