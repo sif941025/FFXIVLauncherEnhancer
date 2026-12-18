@@ -6,8 +6,8 @@
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         ShowInTaskbar="False"
-        Background="{DynamicResource ThemeBrush_10131B}"
-        Foreground="{DynamicResource ThemeBrush_F3F4F6}">
+        Background="{DynamicResource Brush.Surface.Window}"
+        Foreground="{DynamicResource Brush.Text.Primary}">
     <Grid Margin="26">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -18,7 +18,7 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,17">
             <TextBlock Text="UPDATE AVAILABLE"
-                       Foreground="{DynamicResource ThemeBrush_A99AF4}"
+                       Foreground="{DynamicResource Brush.Accent.Focus}"
                        FontSize="11"
                        FontWeight="SemiBold"/>
             <TextBlock Text="A New Enhancer Version Is Available"
@@ -26,14 +26,14 @@
                        FontWeight="SemiBold"
                        Margin="0,7,0,0"/>
             <TextBlock x:Name="VersionSummaryTextBlock"
-                       Foreground="{DynamicResource ThemeBrush_AAB4C5}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
                        FontSize="13"
                        Margin="0,7,0,0"/>
         </StackPanel>
 
         <Border Grid.Row="1"
-                Background="{DynamicResource ThemeBrush_191F2B}"
-                BorderBrush="{DynamicResource ThemeBrush_3B465B}"
+                Background="{DynamicResource Brush.Surface.Panel}"
+                BorderBrush="{DynamicResource Brush.Border.Default}"
                 BorderThickness="1"
                 CornerRadius="9"
                 Padding="14"
@@ -46,9 +46,9 @@
                 <TextBox x:Name="ReleaseNotesTextBox"
                          Height="245"
                          MinHeight="150"
-                         Background="{DynamicResource ThemeBrush_0B1019}"
-                         Foreground="{DynamicResource ThemeBrush_DCE3F0}"
-                         BorderBrush="{DynamicResource ThemeBrush_354158}"
+                         Background="{DynamicResource Brush.Surface.WindowAlt}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         BorderBrush="{DynamicResource Brush.Border.Default}"
                          BorderThickness="1"
                          Padding="11"
                          FontFamily="Segoe UI"
@@ -58,13 +58,13 @@
                          TextWrapping="Wrap"
                          AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto"
-                         SelectionBrush="#806DDB"/>
+                         SelectionBrush="{DynamicResource Brush.Accent.Focus}"/>
             </StackPanel>
         </Border>
 
         <TextBlock Grid.Row="2"
                    Text="Update now or skip this version. If you choose Never Remind, you can still check manually under Settings → Updates."
-                   Foreground="{DynamicResource ThemeBrush_8994A6}"
+                   Foreground="{DynamicResource Brush.Text.Muted}"
                    FontSize="12"
                    TextWrapping="Wrap"
                    VerticalAlignment="Top"
@@ -83,8 +83,8 @@
                     Style="{StaticResource RefinedButtonStyle}"
                     Padding="15,10"
                     Margin="0,0,8,0"
-                    Background="{DynamicResource ThemeBrush_202938}"
-                    BorderBrush="{DynamicResource ThemeBrush_46536B}"
+                    Background="{DynamicResource Brush.Surface.PanelAlt}"
+                    BorderBrush="{DynamicResource Brush.Border.Strong}"
                     Click="NeverRemindButton_Click"/>
 
             <Button Grid.Column="2"
@@ -92,18 +92,18 @@
                     Style="{StaticResource RefinedButtonStyle}"
                     Padding="15,10"
                     Margin="0,0,8,0"
-                    Background="{DynamicResource ThemeBrush_293244}"
-                    BorderBrush="{DynamicResource ThemeBrush_3B465B}"
+                    Background="{DynamicResource Brush.Surface.Hover}"
+                    BorderBrush="{DynamicResource Brush.Border.Default}"
                     Click="SkipVersionButton_Click"/>
 
             <Button Grid.Column="3"
                     Content="Update Now"
                     Style="{StaticResource RefinedButtonStyle}"
                     Padding="19,10"
-                    Background="{DynamicResource ThemeBrush_5140A5}"
-                    BorderBrush="{DynamicResource ThemeBrush_8069E8}"
+                    Background="{DynamicResource Brush.Accent.Primary}"
+                    BorderBrush="{DynamicResource Brush.Accent.Focus}"
                     FontWeight="SemiBold"
-                    Click="UpdateNowButton_Click" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                    Click="UpdateNowButton_Click" Foreground="{DynamicResource Brush.Text.OnAccent}"/>
         </Grid>
     </Grid>
 </Window>

@@ -46,6 +46,18 @@ public sealed class GameSessionTracker
         _sessionsPath = Path.Combine(directory, "game-sessions.json");
     }
 
+    /// <summary>
+    /// Same-mode requests only force-close the existing game. A different-mode
+    /// request closes the existing process and then launches with the new mode.
+    /// </summary>
+    public static bool ShouldRelaunchAfterClose(
+        IEnumerable<TrackedGameSession> sessions,
+        LaunchMode requestedMode)
+    {
+        ArgumentNullException.ThrowIfNull(sessions);
+        return sessions.Any(session => session.LaunchMode != requestedMode);
+    }
+
     public IReadOnlyList<TrackedGameSession> GetKnownSessions()
     {
         lock (_gate)
@@ -93,18 +105,40 @@ public sealed class GameSessionTracker
             if (process.HasExited)
                 return true;
 
+            DateTime actualStart;
+            string actualProcessName;
             try
             {
-                var actualStart = process.StartTime.ToUniversalTime();
-                var actualPath = process.MainModule?.FileName;
-                if (string.IsNullOrWhiteSpace(actualPath))
-                    return false;
-
-                return !MatchesTrackedProcessIdentity(
-                    session, process.Id, actualStart, actualPath);
+                actualStart = process.StartTime.ToUniversalTime();
+                actualProcessName = process.ProcessName;
             }
             catch (System.ComponentModel.Win32Exception)
             {
+                return false;
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            }
+
+            // PID + start time + process name can still identify the original game
+            // when Windows denies access to MainModule (for example, an elevated
+            // process). A reused PID with a different name or start time is stale.
+            if (!MatchesTrackedProcessFallbackIdentity(
+                    session, process.Id, actualStart, actualProcessName))
+                return true;
+
+            try
+            {
+                var actualPath = process.MainModule?.FileName;
+                return string.IsNullOrWhiteSpace(actualPath)
+                    ? false
+                    : !MatchesTrackedProcessIdentity(session, process.Id, actualStart, actualPath);
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // The PID, start time and game process name still match. Treat it as
+                // active, but let the caller decide whether to continue launching.
                 return false;
             }
             catch (InvalidOperationException)
@@ -282,6 +316,19 @@ public sealed class GameSessionTracker
             {
                 closed.Add(session);
             }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // Force-close is best-effort. Preserve the session so the caller can
+                // report its PID, but do not prevent other sessions from being closed.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // The game may have been started with a different elevation level.
+            }
+            catch (System.Security.SecurityException)
+            {
+                // Process access can be denied by Windows policy or security software.
+            }
         }
 
         // Preserve historical rows so the matching XIVLauncher process can be
@@ -311,14 +358,52 @@ public sealed class GameSessionTracker
                 return false;
 
             var actualStart = process.StartTime.ToUniversalTime();
-            var actualPath = process.MainModule?.FileName;
-            return !string.IsNullOrWhiteSpace(actualPath) &&
-                   MatchesTrackedProcessIdentity(session, process.Id, actualStart, actualPath);
+            try
+            {
+                var actualPath = process.MainModule?.FileName;
+                if (!string.IsNullOrWhiteSpace(actualPath))
+                    return MatchesTrackedProcessIdentity(session, process.Id, actualStart, actualPath);
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // Fall back to PID + start time + process name when MainModule is
+                // inaccessible. This still prevents killing a different reused PID.
+            }
+
+            return MatchesTrackedProcessFallbackIdentity(
+                session, process.Id, actualStart, process.ProcessName);
         }
         catch
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Reduced-access identity guard for cases where Windows denies reading MainModule.
+    /// PID, process start time and the recorded FFXIV executable name must all match.
+    /// </summary>
+    public static bool MatchesTrackedProcessFallbackIdentity(
+        TrackedGameSession expected,
+        int actualProcessId,
+        DateTime actualStartUtc,
+        string actualProcessName)
+    {
+        if (expected.GameProcessId != actualProcessId)
+            return false;
+
+        if (Math.Abs((expected.GameStartUtc - actualStartUtc.ToUniversalTime()).TotalSeconds) > 2)
+            return false;
+
+        var expectedExecutableName = Path.GetFileName(expected.GameExecutablePath);
+        if (!GameExecutableNames.Contains(expectedExecutableName))
+            return false;
+
+        var expectedProcessName = Path.GetFileNameWithoutExtension(expectedExecutableName);
+        return string.Equals(
+            actualProcessName?.Trim(),
+            expectedProcessName,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

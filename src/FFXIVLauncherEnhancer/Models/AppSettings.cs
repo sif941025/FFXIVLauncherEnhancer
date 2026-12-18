@@ -31,6 +31,31 @@ public sealed class AppSettings
     public Dictionary<string, string> AccountDalamudProfileIds { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // Local FFXIV character data folder used by Character Sync.
+    public string? CharacterDataDirectoryPath { get; set; }
+
+    // Friendly labels keyed by the FFXIV_CHR folder ID.
+    public Dictionary<string, string> CharacterFolderLabels { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    // Source character used for snapshots that can be applied before an account login.
+    public string? CharacterSyncSourceFolderId { get; set; }
+
+    // File-level sync selection. The conservative defaults transfer HUD, hotbars and keybinds only.
+    public List<string> CharacterSyncSelectedFiles { get; set; } =
+        ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
+
+    // When enabled, Enhancer refreshes the master snapshot and synchronizes every enabled target
+    // before starting the game. This is independent of the selected XIVLauncher account.
+    public bool CharacterSyncAutoSyncBeforeLaunch { get; set; }
+
+    // Explicit target character folders. Each target can independently opt in to launch-time sync.
+    public List<CharacterSyncTarget> CharacterSyncTargets { get; set; } = [];
+
+    // Legacy account mappings are retained only so existing installations can be migrated once.
+    // New code must not use this collection for sync decisions.
+    public List<CharacterSyncAccountMapping> CharacterSyncAccountMappings { get; set; } = [];
+
     // Startup update notifications can be disabled permanently by the user.
     public bool AutoCheckForUpdates { get; set; } = true;
 
@@ -39,4 +64,7 @@ public sealed class AppSettings
 
     // Stable users can opt in to the separately installed Beta channel.
     public bool EnableBetaChannel { get; set; }
+
+    // Optional local FFXIV executable used by Dalamud Fake Launch test sessions.
+    public string? TestGameExecutablePath { get; set; }
 }

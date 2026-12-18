@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace FFXIVLauncherEnhancer.Services;
 
@@ -10,6 +11,12 @@ namespace FFXIVLauncherEnhancer.Services;
 /// </summary>
 public sealed class DalamudInjectionService
 {
+    private static string L(string text) =>
+        LocalizationService.Translate(text, LocalizationService.CurrentLanguage);
+
+    private static string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
+
     private readonly string _launcherRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncher");
 
@@ -40,6 +47,13 @@ public sealed class DalamudInjectionService
         var workingDirectory = Path.GetDirectoryName(install.InjectorPath)
             ?? throw new DirectoryNotFoundException("Unable to locate the Dalamud Injector working directory.");
 
+        var logName = DalamudInjectionDiagnostics.CreateLogName(
+            session.GameProcessId, DateTime.UtcNow);
+        var injectorLogPath = Path.Combine(
+            profilePaths.LogsDirectory, $"dalamud.injector-{logName}.log");
+        var bootLogPath = Path.Combine(
+            profilePaths.LogsDirectory, $"dalamud.boot-{logName}.log");
+
         var startInfo = new ProcessStartInfo
         {
             FileName = install.InjectorPath,
@@ -50,28 +64,27 @@ public sealed class DalamudInjectionService
             RedirectStandardError = true
         };
 
-        startInfo.ArgumentList.Add("inject");
-        startInfo.ArgumentList.Add(session.GameProcessId.ToString());
-        startInfo.ArgumentList.Add($"--dalamud-working-directory={workingDirectory}");
-        startInfo.ArgumentList.Add($"--dalamud-configuration-path={profilePaths.ConfigurationPath}");
-        startInfo.ArgumentList.Add($"--dalamud-plugin-directory={profilePaths.PluginDirectory}");
-        startInfo.ArgumentList.Add($"--dalamud-asset-directory={install.AssetDirectory}");
-        startInfo.ArgumentList.Add($"--dalamud-client-language={install.ClientLanguage}");
-        startInfo.ArgumentList.Add($"--dalamud-delay-initialize={install.InjectionDelayMs}");
-        startInfo.ArgumentList.Add($"--dalamud-temp-directory={profilePaths.TempDirectory}");
-        startInfo.ArgumentList.Add($"--logpath={profilePaths.LogsDirectory}");
-        startInfo.ArgumentList.Add("--fix-acl");
-        startInfo.ArgumentList.Add("--se-debug-privilege");
-
-        if (noPlugins)
-            startInfo.ArgumentList.Add("--no-plugin");
+        foreach (var argument in DalamudInjectionDiagnostics.BuildArguments(
+                     session.GameProcessId,
+                     workingDirectory,
+                     profilePaths.ConfigurationPath,
+                     profilePaths.PluginDirectory,
+                     install.AssetDirectory,
+                     install.ClientLanguage,
+                     install.InjectionDelayMs,
+                     profilePaths.TempDirectory,
+                     profilePaths.LogsDirectory,
+                     logName,
+                     noPlugins))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         startInfo.Environment["DALAMUD_RUNTIME"] = install.RuntimeDirectory;
         startInfo.Environment["DOTNET_ROOT"] = install.RuntimeDirectory;
 
-        progress?.Report(noPlugins
-            ? $"Launching Dalamud with the \"{session.AccountName}\" profile (without loading plugins)..."
-            : $"Launching Dalamud with the \"{session.AccountName}\" isolated profile...");
+        progress?.Report(F("Injecting Dalamud into FFXIV PID {0} using profile \"{1}\". Verbose logs: {2}",
+            session.GameProcessId, session.AccountName, profilePaths.LogsDirectory));
 
         using var injector = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Windows could not start the official Dalamud.Injector.exe.");
@@ -79,8 +92,204 @@ public sealed class DalamudInjectionService
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(75));
 
-        var stdoutTask = injector.StandardOutput.ReadToEndAsync(timeout.Token);
-        var stderrTask = injector.StandardError.ReadToEndAsync(timeout.Token);
+        // Drain both redirected pipes immediately so the Injector cannot block
+        // when its verbose console output fills an OS pipe buffer.
+        var stdoutTask = injector.StandardOutput.ReadToEndAsync();
+        var stderrTask = injector.StandardError.ReadToEndAsync();
+
+        try
+        {
+            await injector.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                if (!injector.HasExited)
+                    injector.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // Preserve the timeout/cancellation diagnostics below.
+            }
+
+            try
+            {
+                await injector.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch
+            {
+                // The timeout report still includes the log paths and available output.
+            }
+
+            var timeoutStdout = await TryReadInjectorOutputAsync(stdoutTask);
+            var timeoutStderr = await TryReadInjectorOutputAsync(stderrTask);
+            var timeoutInjectorLog = DalamudInjectionDiagnostics.ReadLogTail(injectorLogPath);
+            var timeoutBootLog = DalamudInjectionDiagnostics.ReadLogTail(bootLogPath);
+            var timeoutExitCode = injector.HasExited ? injector.ExitCode : -1;
+            var timeoutDetails = DalamudInjectionDiagnostics.BuildFailureDetails(
+                timeoutExitCode,
+                profilePaths.LogsDirectory,
+                injectorLogPath,
+                bootLogPath,
+                timeoutStdout,
+                timeoutStderr,
+                timeoutInjectorLog,
+                timeoutBootLog);
+
+            if (cancellationToken.IsCancellationRequested)
+                throw new OperationCanceledException(
+                    "Dalamud injection was cancelled. " + timeoutDetails,
+                    cancellationToken);
+
+            throw new TimeoutException(
+                "Dalamud Injector did not complete within 75 seconds." +
+                Environment.NewLine + timeoutDetails);
+        }
+
+        var stdout = await stdoutTask;
+        var stderr = await stderrTask;
+        var injectorLog = DalamudInjectionDiagnostics.ReadLogTail(injectorLogPath);
+        var bootLog = DalamudInjectionDiagnostics.ReadLogTail(bootLogPath);
+
+        if (!DalamudInjectionDiagnostics.IsSuccessful(
+                injector.ExitCode, stdout, stderr, injectorLog, bootLog))
+        {
+            var details = DalamudInjectionDiagnostics.BuildFailureDetails(
+                injector.ExitCode,
+                profilePaths.LogsDirectory,
+                injectorLogPath,
+                bootLogPath,
+                stdout,
+                stderr,
+                injectorLog,
+                bootLog);
+
+            throw new InvalidOperationException(details);
+        }
+
+        if (!GameSessionTracker.IsGameSessionRunning(session))
+        {
+            throw new InvalidOperationException(
+                "The official Injector reported successful Dalamud boot initialization, but the target FFXIV process exited immediately afterwards." +
+                Environment.NewLine +
+                DalamudInjectionDiagnostics.BuildFailureDetails(
+                    injector.ExitCode,
+                    profilePaths.LogsDirectory,
+                    injectorLogPath,
+                    bootLogPath,
+                    stdout,
+                    stderr,
+                    injectorLog,
+                    bootLog));
+        }
+
+        progress?.Report(noPlugins
+            ? L("Dalamud boot initialization completed. No plugins were loaded for this session.")
+            : L("Dalamud boot initialization completed and the isolated profile was applied."));
+    }
+
+    private static async Task<string> TryReadInjectorOutputAsync(Task<string> outputTask)
+    {
+        try
+        {
+            return await outputTask.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (Exception ex)
+        {
+            return $"(output collection failed: {ex.GetType().Name}: {ex.Message})";
+        }
+    }
+
+    /// <summary>
+    /// Starts the official Dalamud development Fake Launch flow. It uses
+    /// XivLauncher's installed injector and local fake arguments, not account
+    /// credentials or an authenticated online session.
+    /// </summary>
+    public async Task<DalamudFakeLaunchResult> LaunchFakeTestSessionAsync(
+        string gameExecutablePath,
+        DalamudProfilePaths profilePaths,
+        bool loadPlugins,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(gameExecutablePath);
+        ArgumentNullException.ThrowIfNull(profilePaths);
+
+        if (DalamudProfileService.IsAnyGameRunning())
+            throw new InvalidOperationException(
+                "Close every FFXIV game process before starting a Fake Launch test session.");
+
+        var normalizedGamePath = Path.GetFullPath(gameExecutablePath);
+        if (!Path.GetFileName(normalizedGamePath).Equals("ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(normalizedGamePath))
+        {
+            throw new FileNotFoundException(
+                "Select the installed FFXIV DirectX 11 executable (game\\ffxiv_dx11.exe).",
+                normalizedGamePath);
+        }
+
+        var gameDirectory = Path.GetDirectoryName(normalizedGamePath)
+            ?? throw new DirectoryNotFoundException("Unable to determine the FFXIV game directory.");
+        if (!File.Exists(Path.Combine(gameDirectory, "ffxivgame.ver")))
+            throw new FileNotFoundException(
+                "The FFXIV installation is missing game\\ffxivgame.ver. Complete a normal game update before using Fake Launch.",
+                Path.Combine(gameDirectory, "ffxivgame.ver"));
+
+        var install = ResolveOfficialInstall();
+        var workingDirectory = Path.GetDirectoryName(install.InjectorPath)
+            ?? throw new DirectoryNotFoundException("Unable to locate the Dalamud Injector working directory.");
+
+        Directory.CreateDirectory(profilePaths.Root);
+        Directory.CreateDirectory(profilePaths.PluginDirectory);
+        Directory.CreateDirectory(profilePaths.DevPluginDirectory);
+        Directory.CreateDirectory(profilePaths.PluginConfigsDirectory);
+        Directory.CreateDirectory(profilePaths.LogsDirectory);
+        Directory.CreateDirectory(profilePaths.TempDirectory);
+
+        if (!File.Exists(profilePaths.ConfigurationPath))
+            File.WriteAllText(profilePaths.ConfigurationPath, "{}");
+
+        var arguments = DalamudFakeLaunchCommand.BuildArguments(
+            normalizedGamePath,
+            workingDirectory,
+            profilePaths.ConfigurationPath,
+            profilePaths.PluginDirectory,
+            install.AssetDirectory,
+            profilePaths.TempDirectory,
+            profilePaths.LogsDirectory,
+            install.ClientLanguage,
+            install.InjectionDelayMs,
+            loadPlugins);
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = install.InjectorPath,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+
+        startInfo.Environment["DALAMUD_RUNTIME"] = install.RuntimeDirectory;
+        startInfo.Environment["DOTNET_ROOT"] = install.RuntimeDirectory;
+
+        progress?.Report(loadPlugins
+            ? L("Starting the official Dalamud Fake Launch test session with the shared installed plugins...")
+            : L("Starting the official Dalamud Fake Launch test session without loading plugins..."));
+
+        using var injector = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Windows could not start the official Dalamud.Injector.exe.");
+
+        var stdoutTask = injector.StandardOutput.ReadToEndAsync();
+        var stderrTask = injector.StandardError.ReadToEndAsync();
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(120));
 
         try
         {
@@ -91,14 +300,15 @@ public sealed class DalamudInjectionService
             try
             {
                 if (!injector.HasExited)
-                    injector.Kill(entireProcessTree: true);
+                    injector.Kill();
             }
             catch
             {
-                // Preserve the timeout message below.
+                // Keep the timeout error as the actionable failure.
             }
 
-            throw new TimeoutException("Dalamud Injector did not complete within 75 seconds. Check the profile's logs folder.");
+            throw new TimeoutException(
+                "Dalamud Injector did not finish starting the Fake Launch session within 120 seconds. Check the FakeLaunch injector log.");
         }
 
         var stdout = await stdoutTask;
@@ -108,15 +318,30 @@ public sealed class DalamudInjectionService
         {
             var details = string.Join(
                 Environment.NewLine,
-                new[] { stderr.Trim(), stdout.Trim() }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                new[] { stderr.Trim(), stdout.Trim() }.Where(value => !string.IsNullOrWhiteSpace(value)));
 
             throw new InvalidOperationException(
-                $"Official Dalamud Injector exit code: {injector.ExitCode}.{Environment.NewLine}{details}");
+                $"Official Dalamud Fake Launch failed with exit code {injector.ExitCode}.{Environment.NewLine}{details}");
         }
 
-        progress?.Report(noPlugins
-            ? "Dalamud started. No plugins were loaded for this session."
-            : "The Dalamud plugin profile assigned to this account was loaded successfully.");
+        int? gameProcessId = null;
+        var processMatch = Regex.Match(
+            stdout + Environment.NewLine + stderr,
+            "\\\"pid\\\"\\s*:\\s*(\\d+)",
+            RegexOptions.CultureInvariant);
+        if (processMatch.Success && int.TryParse(processMatch.Groups[1].Value, out var parsedPid))
+            gameProcessId = parsedPid;
+
+        progress?.Report(gameProcessId.HasValue
+            ? F("Fake Launch started. FFXIV PID: {0}. This is a local test session, not an online login.", gameProcessId.Value)
+            : L("The official injector completed the Fake Launch request. Check the game window and FakeLaunch injector log."));
+
+        return new DalamudFakeLaunchResult(
+            gameProcessId,
+            profilePaths.LogsDirectory,
+            loadPlugins,
+            stdout,
+            stderr);
     }
 
     public void ValidatePrerequisites()
@@ -300,3 +525,10 @@ public sealed class DalamudInjectionService
         string ClientLanguage,
         int InjectionDelayMs);
 }
+
+public sealed record DalamudFakeLaunchResult(
+    int? GameProcessId,
+    string LogDirectory,
+    bool PluginsLoaded,
+    string StandardOutput,
+    string StandardError);

@@ -4,74 +4,11 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <!-- Palette first; shared styles resolve semantic DynamicResource tokens from it. -->
+                <ResourceDictionary Source="Styles/Themes/Theme.Dark.xaml"/>
                 <ResourceDictionary Source="Styles/RefinedButtonStyles.xaml"/>
+                <ResourceDictionary Source="Styles/ThemeControlStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-            <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="DisabledButtonBackgroundBrush" Color="#38304F"/>
-            <SolidColorBrush x:Key="DisabledButtonBorderBrush" Color="#5A4D86"/>
-            <SolidColorBrush x:Key="DisabledButtonForegroundBrush" Color="#C4B5FD"/>
-            <SolidColorBrush x:Key="ThemeBrush_059669" Color="#059669"/>
-            <SolidColorBrush x:Key="ThemeBrush_0891B2" Color="#0891B2"/>
-            <SolidColorBrush x:Key="ThemeBrush_0B1019" Color="#0B1019"/>
-            <SolidColorBrush x:Key="ThemeBrush_10131B" Color="#10131B"/>
-            <SolidColorBrush x:Key="ThemeBrush_111722" Color="#111722"/>
-            <SolidColorBrush x:Key="ThemeBrush_191F2B" Color="#191F2B"/>
-            <SolidColorBrush x:Key="ThemeBrush_202938" Color="#202938"/>
-            <SolidColorBrush x:Key="ThemeBrush_211922" Color="#211922"/>
-            <SolidColorBrush x:Key="ThemeBrush_252D3C" Color="#252D3C"/>
-            <SolidColorBrush x:Key="ThemeBrush_2563EB" Color="#2563EB"/>
-            <SolidColorBrush x:Key="ThemeBrush_26070A12" Color="#26070A12"/>
-            <SolidColorBrush x:Key="ThemeBrush_293244" Color="#293244"/>
-            <SolidColorBrush x:Key="ThemeBrush_2C3545" Color="#2C3545"/>
-            <SolidColorBrush x:Key="ThemeBrush_303744" Color="#303744"/>
-            <SolidColorBrush x:Key="ThemeBrush_30394A" Color="#30394A"/>
-            <SolidColorBrush x:Key="ThemeBrush_34425B" Color="#34425B"/>
-            <SolidColorBrush x:Key="ThemeBrush_354158" Color="#354158"/>
-            <SolidColorBrush x:Key="ThemeBrush_374151" Color="#374151"/>
-            <SolidColorBrush x:Key="ThemeBrush_38304F" Color="#38304F"/>
-            <SolidColorBrush x:Key="ThemeBrush_3A252E" Color="#3A252E"/>
-            <SolidColorBrush x:Key="ThemeBrush_3B465B" Color="#3B465B"/>
-            <SolidColorBrush x:Key="ThemeBrush_46536B" Color="#46536B"/>
-            <SolidColorBrush x:Key="ThemeBrush_4A5670" Color="#4A5670"/>
-            <SolidColorBrush x:Key="ThemeBrush_4B5563" Color="#4B5563"/>
-            <SolidColorBrush x:Key="ThemeBrush_5140A5" Color="#5140A5"/>
-            <SolidColorBrush x:Key="ThemeBrush_5B3038" Color="#5B3038"/>
-            <SolidColorBrush x:Key="ThemeBrush_637083" Color="#637083"/>
-            <SolidColorBrush x:Key="ThemeBrush_65404C" Color="#65404C"/>
-            <SolidColorBrush x:Key="ThemeBrush_687386" Color="#687386"/>
-            <SolidColorBrush x:Key="ThemeBrush_70C6A2" Color="#70C6A2"/>
-            <SolidColorBrush x:Key="ThemeBrush_7256D8" Color="#7256D8"/>
-            <SolidColorBrush x:Key="ThemeBrush_8069E8" Color="#8069E8"/>
-            <SolidColorBrush x:Key="ThemeBrush_8373D8" Color="#8373D8"/>
-            <SolidColorBrush x:Key="ThemeBrush_8792A6" Color="#8792A6"/>
-            <SolidColorBrush x:Key="ThemeBrush_88505E" Color="#88505E"/>
-            <SolidColorBrush x:Key="ThemeBrush_8994A6" Color="#8994A6"/>
-            <SolidColorBrush x:Key="ThemeBrush_8E4652" Color="#8E4652"/>
-            <SolidColorBrush x:Key="ThemeBrush_8F9AAF" Color="#8F9AAF"/>
-            <SolidColorBrush x:Key="ThemeBrush_9B8CE8" Color="#9B8CE8"/>
-            <SolidColorBrush x:Key="ThemeBrush_9CA3AF" Color="#9CA3AF"/>
-            <SolidColorBrush x:Key="ThemeBrush_A997A1" Color="#A997A1"/>
-            <SolidColorBrush x:Key="ThemeBrush_A99AF4" Color="#A99AF4"/>
-            <SolidColorBrush x:Key="ThemeBrush_A9B8D0" Color="#A9B8D0"/>
-            <SolidColorBrush x:Key="ThemeBrush_AAB4C4" Color="#AAB4C4"/>
-            <SolidColorBrush x:Key="ThemeBrush_AAB4C5" Color="#AAB4C5"/>
-            <SolidColorBrush x:Key="ThemeBrush_B42331" Color="#B42331"/>
-            <SolidColorBrush x:Key="ThemeBrush_CBD5E1" Color="#CBD5E1"/>
-            <SolidColorBrush x:Key="ThemeBrush_D1D5DB" Color="#D1D5DB"/>
-            <SolidColorBrush x:Key="ThemeBrush_D8B56D" Color="#D8B56D"/>
-            <SolidColorBrush x:Key="ThemeBrush_D97706" Color="#D97706"/>
-            <SolidColorBrush x:Key="ThemeBrush_DC2626" Color="#DC2626"/>
-            <SolidColorBrush x:Key="ThemeBrush_DCE3F0" Color="#DCE3F0"/>
-            <SolidColorBrush x:Key="ThemeBrush_E34B5D" Color="#E34B5D"/>
-            <SolidColorBrush x:Key="ThemeBrush_E5E7EB" Color="#E5E7EB"/>
-            <SolidColorBrush x:Key="ThemeBrush_F0C2CC" Color="#F0C2CC"/>
-            <SolidColorBrush x:Key="ThemeBrush_F3F4F6" Color="#F3F4F6"/>
-            <SolidColorBrush x:Key="ThemeBrush_F5C86B" Color="#F5C86B"/>
-            <SolidColorBrush x:Key="ThemeBrush_F9FAFB" Color="#F9FAFB"/>
-            <SolidColorBrush x:Key="ThemeBrush_FFFFFF" Color="#FFFFFF"/>
-            <Style TargetType="{x:Type TextBlock}">
-                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

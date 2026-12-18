@@ -1,0 +1,300 @@
+<Window x:Class="FFXIVLauncherEnhancer.TexToolsModManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TexTools Mod Manager"
+        Width="1040" Height="780" MinWidth="850" MinHeight="620"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Brush.Surface.WindowAlt}"
+        Foreground="{DynamicResource Brush.Text.Primary}"
+        AllowDrop="True"
+        PreviewDragOver="Window_PreviewDragOver"
+        PreviewDrop="Window_PreviewDrop"
+        Closing="Window_Closing">
+    <Window.Resources>
+        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Raised}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,8"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style x:Key="AccentButton" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{DynamicResource Brush.Accent.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Focus}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}"/>
+        </Style>
+        <Style TargetType="{x:Type TextBox}">
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
+            <Setter Property="Padding" Value="8,6"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="TexTools Mod Manager" FontSize="25" FontWeight="SemiBold"/>
+            <TextBlock Text="Import supported mod packs with TexTools native readers. Choose whether to write game files or create a complete Penumbra mod folder."
+                       FontSize="12" Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap" Margin="0,5,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{DynamicResource Brush.Surface.Panel}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1"
+                CornerRadius="9" Padding="12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="FFXIV game folder" FontSize="11" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBox x:Name="GameFolderTextBox" Grid.Column="1" Height="34"
+                         TextChanged="GameFolderTextBox_TextChanged"
+                         VerticalContentAlignment="Center"
+                         ToolTip="Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder"/>
+                <Button x:Name="BrowseGameFolderButton" Grid.Column="2" Content="Browse"
+                        Click="BrowseGameFolderButton_Click" Margin="8,0,0,0"/>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="3"
+                           Text="TexTools reads the selected FFXIV installation as its data source. The destination selected below controls where imported files are written."
+                           FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
+                           TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </Grid>
+        </Border>
+
+        <TabControl x:Name="ManagerTabs" Grid.Row="2"
+                    Background="{DynamicResource Brush.Surface.WindowAlt}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}">
+            <TabItem Header="Installed Mods">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="False">
+                        <StackPanel DockPanel.Dock="Left">
+                            <TextBlock Text="Installed in this FFXIV installation (TexTools DAT/INDEX)" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="InstalledModsCountTextBlock" Text="No packages loaded"
+                                       FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,3,0,0"/>
+                            <TextBlock Text="This list shows TexTools DAT/INDEX mods. Penumbra-folder imports are managed in Penumbra instead."
+                                       FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="ValidateFontPackageButton" DockPanel.Dock="Right"
+                                Content="Validate Font Package" Click="ValidateFontPackageButton_Click"
+                                Margin="0,0,8,0" Visibility="Collapsed"
+                                ToolTip="Inspect a TTMP2 font package before importing. This tool is read-only."/>
+                        <ComboBox x:Name="ModFilterComboBox" DockPanel.Dock="Right" Width="145" Height="32"
+                                  VerticalContentAlignment="Center" SelectionChanged="ModFilterComboBox_SelectionChanged">
+                            <ComboBoxItem Content="All Mods" IsSelected="True"/>
+                            <ComboBoxItem Content="Font Mods"/>
+                            <ComboBoxItem Content="Other Mods"/>
+                        </ComboBox>
+                        <Button x:Name="RefreshInstalledModsButton" DockPanel.Dock="Right" Content="Refresh"
+                                Click="RefreshInstalledModsButton_Click" Margin="0,0,8,0"/>
+                    </DockPanel>
+
+                    <ListView x:Name="InstalledModsListView" Grid.Row="1"
+                              Background="{DynamicResource Brush.Surface.Input}"
+                              Foreground="{DynamicResource Brush.Text.Primary}"
+                              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                              SelectionChanged="InstalledModsListView_SelectionChanged">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Mod pack" Width="245" DisplayMemberBinding="{Binding Name}"/>
+                                <GridViewColumn Header="Author" Width="130" DisplayMemberBinding="{Binding AuthorLabel}"/>
+                                <GridViewColumn Header="Type" Width="75" DisplayMemberBinding="{Binding CategoryLabel}"/>
+                                <GridViewColumn Header="Resources" Width="78" DisplayMemberBinding="{Binding ResourceCount}"/>
+                                <GridViewColumn Header="State" Width="105" DisplayMemberBinding="{Binding StateLabel}"/>
+                                <GridViewColumn Header="Version" Width="85" DisplayMemberBinding="{Binding VersionLabel}"/>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+
+                    <Grid Grid.Row="2" Margin="0,10,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="InstalledModsStatusTextBlock" Text="Refresh to read TexTools' installed mod list."
+                                   FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <WrapPanel Grid.Row="1" HorizontalAlignment="Left">
+                            <Button x:Name="EnableSelectedModButton" Content="Enable" Click="EnableSelectedModButton_Click" IsEnabled="False"/>
+                            <Button x:Name="DisableSelectedModButton" Content="Disable" Click="DisableSelectedModButton_Click" IsEnabled="False"/>
+                            <Button x:Name="UninstallSelectedModButton" Content="Uninstall" Click="UninstallSelectedModButton_Click" IsEnabled="False"/>
+                            <Button x:Name="RestoreDefaultFontsButton" Content="Restore Default Fonts"
+                                    Click="RestoreDefaultFontsButton_Click" IsEnabled="False"
+                                    ToolTip="Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved."/>
+                        </WrapPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Import Mod">
+                <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="330"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{DynamicResource Brush.Surface.Panel}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1"
+                    CornerRadius="10" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Mod package" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Row="1" Text="Choose a file or drop it into this window."
+                               FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Margin="0,4,0,10" TextWrapping="Wrap"/>
+                    <Border Grid.Row="2" Background="{DynamicResource Brush.Surface.Input}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1"
+                            CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock x:Name="PackageNameTextBlock" Text="No package selected"
+                                       FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PackageTypeTextBlock" Text="PMP · TTMP · TTMP2 · Penumbra folder"
+                                       FontSize="11" Foreground="{DynamicResource Brush.Accent.Hover}"
+                                       Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PackagePathTextBlock" Text=""
+                                       FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            <Separator Margin="0,12,0,10" Background="{DynamicResource Brush.Border.Subtle}"/>
+                            <TextBlock x:Name="PackageSummaryTextBlock"
+                                       Text="Native TexTools import. Mod options and file formats are handled by xivModdingFramework."
+                                       FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                        <Button x:Name="ChooseModButton" Content="Choose Mod File"
+                                Style="{StaticResource AccentButton}" Click="ChooseModButton_Click"
+                                HorizontalAlignment="Stretch"/>
+                        <Button x:Name="ChooseFolderButton" Content="Choose Existing Penumbra Mod Folder"
+                                Click="ChooseFolderButton_Click" HorizontalAlignment="Stretch"
+                                Margin="0,7,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Background="{DynamicResource Brush.Surface.Panel}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1"
+                    CornerRadius="10" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="Package options" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes."
+                                   FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        <Border Background="{DynamicResource Brush.Surface.Input}"
+                                BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1"
+                                CornerRadius="8" Padding="10" Margin="0,9,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Import destination" FontSize="12" FontWeight="SemiBold"
+                                           Margin="0,0,0,6"/>
+                                <RadioButton x:Name="GameFilesTargetRadioButton"
+                                             GroupName="ImportDestination"
+                                             IsChecked="True"
+                                             Checked="ImportTargetRadioButton_Checked"
+                                             Content="TexTools native · FFXIV DAT/INDEX"
+                                             FontSize="11" FontWeight="SemiBold"/>
+                                <TextBlock Text="Writes the selected resources into this FFXIV installation's DAT/INDEX through TexTools. Close every FFXIV client before importing; restart the game afterward."
+                                           FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                           TextWrapping="Wrap" Margin="22,2,0,7"/>
+                                <RadioButton x:Name="PenumbraTargetRadioButton"
+                                             GroupName="ImportDestination"
+                                             Checked="ImportTargetRadioButton_Checked"
+                                             Content="Penumbra mod folder"
+                                             FontSize="11" FontWeight="SemiBold"/>
+                                <TextBlock Text="Creates a complete Penumbra mod folder, preserving supported option groups and their resources. No FFXIV DAT/INDEX files are changed, so the game can stay open."
+                                           FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                           TextWrapping="Wrap" Margin="22,2,0,7"/>
+                                <StackPanel x:Name="PenumbraDirectoryPanel" Visibility="Collapsed">
+                                    <TextBlock Text="Penumbra Mod Directory" FontSize="10"
+                                               FontWeight="SemiBold" Margin="0,2,0,4"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="PenumbraDirectoryTextBox" Height="32"
+                                                 VerticalContentAlignment="Center" IsReadOnly="True"/>
+                                        <Button x:Name="BrowsePenumbraDirectoryButton" Grid.Column="1"
+                                                Content="Browse" Click="BrowsePenumbraDirectoryButton_Click"
+                                                Margin="7,0,0,0"/>
+                                    </Grid>
+                                    <TextBlock x:Name="PenumbraDirectoryStatusTextBlock"
+                                               Text="Could not detect the folder. Browse to the Mod Directory shown in Penumbra Settings."
+                                               FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="OptionsPanel"/>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                        <TextBlock x:Name="StatusTextBlock" Text="Ready."
+                                   FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   TextWrapping="Wrap" Margin="0,0,0,7"/>
+                        <ProgressBar x:Name="ImportProgressBar" Height="6" Minimum="0" Maximum="100"
+                                     Value="0" Visibility="Collapsed"/>
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="SelectionSummaryTextBlock" Text="No package loaded"
+                                       FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                            <Button x:Name="ImportButton" Grid.Column="1" Content="Import with TexTools"
+                                    Style="{StaticResource AccentButton}" Click="ImportButton_Click"
+                                    IsEnabled="False" MinWidth="170" Margin="8,0,0,0"/>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Game-file imports require FFXIV closed. Penumbra imports create a separate mod folder and do not change DAT/INDEX files."
+                       FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Content="Close" IsCancel="True"
+                    HorizontalAlignment="Right" MinWidth="90" Margin="8,0,0,0"/>
+        </Grid>
+    </Grid>
+</Window>

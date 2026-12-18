@@ -88,4 +88,18 @@ A profile copy includes installed plugins, the standard `devPlugins` folder, `da
 
 Custom dev-plugin paths outside the standard profile folder remain external references and are not silently copied. These should be reviewed in the source profile before relying on strict isolation. Copying and deleting profiles is blocked while an FFXIV game process is running; profile changes apply to the next launch and do not hot-swap the current game session.
 
+## TexTools Font Manager（Beta 實驗功能）
+
+- **Fonts** 提供 TTMP2 字體套件管理、封裝驗證、Wizard 選項選擇與資源預覽。
+- 實際安裝、啟用、停用及解除安裝由 TexTools `xivModdingFramework` 的 TTMP2 匯入與 `ModTransaction` 交易 API 處理。
+- Enhancer 只允許將 `common/font/*.fdt` 與 `common/font/*.tex` 資源交給框架；混合套件中的模型、材質及其他非字體資源不會被匯入。
+- 使用者必須先選擇 FFXIV 國際服遊戲資料夾，且在安裝、啟用、停用或解除安裝前完全關閉遊戲。
+- 字體停用會透過 TexTools mod list 還原該 Mod 記錄的原始資源位址；解除安裝會移除該 Mod 記錄。這與逐位元還原整個 DAT／INDEX 檔案不同。
+- 此功能目前只在 Beta，尚未通過完整遊戲副本上的安裝、啟動、停用及解除安裝整合測試。首次初始化 TexTools 快取也可能需要較長時間。
+- TexTools `xivModdingFramework` 固定於 3.1.1.7（commit `25b3ae72099c12915eb68a574d1e2b40cee0d1c9`），採 GPL-3.0。整合後的 Enhancer 發布亦採 GPL-3.0；請以 `git clone --recurse-submodules` 取得完整對應原始碼。詳見 `LICENSE`、`THIRD_PARTY_NOTICES.md` 與 `docs/RESOURCE_LOADER_PLAN.md`。
+
 The session test suite covers profile copying, blank profile creation, installed and dev plugin isolation, configuration-path rebasing, account assignment, deletion fallback, and duplicate-name validation.
+
+## UI theme system (semantic design tokens)
+
+New UI must use semantic theme resources and shared WPF component styles. See [UI Theme Guidelines](docs/UI_THEME_GUIDELINES.md). Cross-AI development decisions and current handoff notes are maintained in [AI_LOG.md](AI_LOG.md).

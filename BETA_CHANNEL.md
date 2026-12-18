@@ -24,6 +24,21 @@ XIVLauncher's own account data, passwords, and credential vault are not copied o
 
 ## Release versioning
 
-Stable now uses `v1.1.0`. Beta prereleases use the separate `beta-1.1.0.<run-number>` tag format and remain installed side-by-side with Stable. Each Beta build uses the GitHub Actions run number as its fourth version component.
+Stable is being promoted to `v1.2.0`. Beta prereleases use `beta-1.2.0.<run-number>`; each Beta build keeps the `1.2.0` feature version and uses the GitHub Actions run number as its fourth version component. Beta installs side-by-side with Stable.
 
-Version `1.1.0` promotes the tested Beta feature set to Stable, including Google Authenticator migration QR import, local QR image decoding, clipboard image paste, and the OTP dialog scrolling improvements. The QR migration data is parsed locally; OTP secrets continue to be stored in Windows Credential Manager.
+## TexTools-backed Font Manager Beta test
+
+The Fonts window retains Enhancer's TTMP2 package library and preview UI. Game installation, resource writes, mod enable/disable, and uninstall are delegated to TexTools' `xivModdingFramework` transaction and mod-list APIs. The custom Enhancer DAT/INDEX writer has been removed from this development branch.
+
+1. Open **Fonts** in Enhancer.
+2. Use **Download Font Generator** to install the official FontChanger generator (the download is checked against its published SHA-256).
+3. Create a font pack and export it as `.ttmp2`.
+4. Import the TTMP2 package into Enhancer. The package is validated and stored under the Enhancer FontProfiles directory.
+5. Select the target FFXIV game folder and choose the exact wizard options.
+6. Choose **Preview Font Package**. Only `common/font/*.fdt` and `common/font/*.tex` entries are eligible for the TexTools install call; non-font resources in a larger package are excluded.
+7. Close every FFXIV game client, then choose **Install Font Mod**. TexTools records the mod in its mod list and uses its own transaction flow.
+8. Use **Disable Font Mod** to return those resources to their previous offsets while keeping the profile installed. Use **Uninstall & Delete** to remove the TexTools mod-pack entry and the stored TTMP2 profile.
+
+The game client must be closed before install, enable, disable, or uninstall. The framework initializes its game cache on first use; this may take longer than later operations. The first implementation is Beta-only and has not yet passed a full in-game Apply → launch → disable/uninstall test on a disposable game installation. Back up the game before testing.
+
+The integration pins TexTools `xivModdingFramework` version 3.1.1.7 at commit `25b3ae72099c12915eb68a574d1e2b40cee0d1c9`. The framework is GPL-3.0; the Enhancer project adopts GPL-3.0 for this integrated distribution. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.

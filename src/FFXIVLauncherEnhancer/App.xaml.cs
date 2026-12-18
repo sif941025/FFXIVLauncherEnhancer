@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using FFXIVLauncherEnhancer.Services;
 
 namespace FFXIVLauncherEnhancer;
 
@@ -21,6 +22,9 @@ public partial class App : System.Windows.Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Must run before any System.Data.SQLite connection is constructed.
+        SQLiteSingleFileCompatibility.Configure();
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;

@@ -15,6 +15,12 @@ public sealed class LauncherUiAutomationService
     private const int LoginWindowTimeoutSeconds = 300;
     private const int OtpDialogTimeoutSeconds = 45;
 
+    private static string L(string text) =>
+        LocalizationService.Translate(text, LocalizationService.CurrentLanguage);
+
+    private static string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
+
     public async Task<LoginAutomationResult> ClickLoginAndHandleOtpAsync(
         Process launchedProcess,
         string? otpSecret,
@@ -23,7 +29,7 @@ public sealed class LauncherUiAutomationService
         CancellationToken cancellationToken = default)
     {
         var processId = launchedProcess.Id;
-        status?.Report("Waiting for the XIVLauncher window launched by this session...");
+        status?.Report(L("Waiting for the XIVLauncher window launched by this session..."));
 
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
@@ -31,7 +37,7 @@ public sealed class LauncherUiAutomationService
         if (mainWindow == IntPtr.Zero)
         {
             return new LoginAutomationResult(false, false, true,
-                "XIVLauncher did not finish its update check and display an interactive login form within 5 minutes. Check for update errors or confirmation dialogs. Enhancer did not click any unidentified buttons.");
+                L("XIVLauncher did not finish its update check and display an interactive login form within 5 minutes. Check for update errors or confirmation dialogs. Enhancer did not click any unidentified buttons."));
         }
 
         // --autologin can start the native login flow immediately. Check for an
@@ -41,7 +47,7 @@ public sealed class LauncherUiAutomationService
             var preOpenedOtp = FindOtpWindow(processId);
             if (preOpenedOtp != IntPtr.Zero)
             {
-                status?.Report("XIVLauncher is requesting OTP verification. Filling in the code...");
+                status?.Report(L("XIVLauncher is requesting OTP verification. Filling in the code..."));
                 return await FillOtpAsync(preOpenedOtp, otpSecret, cancellationToken);
             }
         }
@@ -54,73 +60,74 @@ public sealed class LauncherUiAutomationService
         catch (Exception ex)
         {
             return new LoginAutomationResult(false, false, true,
-                $"Unable to read XIVLauncher window controls: {ex.Message}");
+                F("Unable to read XIVLauncher window controls: {0}", ex.Message));
         }
 
-        status?.Report("Locating the XIVLauncher Login button...");
+        status?.Report(L("Locating the XIVLauncher Login button..."));
         var loginButton = FindLoginButton(root);
 
         if (loginButton is null)
         {
             var diagnostic = GetButtonDiagnostics(root);
             return new LoginAutomationResult(false, false, true,
-                $"No Login button could be safely identified, so Enhancer did not click anything. Buttons detected by UI Automation: {diagnostic}");
+                F("No Login button could be safely identified, so Enhancer did not click anything. Buttons detected by UI Automation: {0}", diagnostic));
         }
 
         status?.Report(launchMode == LaunchMode.Normal
-            ? "Login button located. Submitting login in Normal mode..."
-            : "Opening the native XIVLauncher launch-mode menu...");
+            ? L("Login button located. Submitting login in Normal mode...")
+            : L("Opening the native XIVLauncher launch-mode menu..."));
 
         var clicked = false;
         if (launchMode == LaunchMode.Normal)
         {
-            clicked = InvokeOrClick(loginButton, mainWindow);
+            clicked = ActivateControl(loginButton, mainWindow, VirtualKeyEnter);
         }
         else
         {
             var optionsButton = FindLoginOptionsButton(root, loginButton);
-            if (optionsButton is null || !InvokeOrClick(optionsButton, mainWindow))
+            if (optionsButton is null || !ActivateControl(optionsButton, mainWindow, VirtualKeySpace))
             {
                 return new LoginAutomationResult(false, false, true,
-                    "The Login button was found, but the native launch-mode menu could not be opened. Enhancer did not fall back to Normal mode, to avoid loading Dalamud unexpectedly.");
+                    L("The Login button was found, but the native launch-mode menu could not be opened. Enhancer did not fall back to Normal mode, to avoid loading Dalamud unexpectedly."));
             }
 
-            status?.Report($"Selecting \"{launchMode.ToDisplayName()}\"...");
+            status?.Report(F("Selecting \"{0}\"...", L(launchMode.ToDisplayName())));
             var menuItem = await WaitForLaunchModeMenuItemAsync(
                 processId, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
             if (menuItem is null)
             {
+                var menuDiagnostics = GetLaunchModeMenuDiagnostics(processId, root);
                 return new LoginAutomationResult(false, false, true,
-                    $"XIVLauncher opened the launch-mode menu, but the option \"{launchMode.ToDisplayName()}\" was not found. Login was stopped to avoid launching in the wrong mode.");
+                    F("XIVLauncher opened the launch-mode menu, but the option \"{0}\" was not found. Login was stopped to avoid launching in the wrong mode. Accessible menu entries: {1}", L(launchMode.ToDisplayName()), menuDiagnostics));
             }
 
-            clicked = InvokeOrClick(menuItem, mainWindow);
+            clicked = ActivateControl(menuItem, mainWindow, VirtualKeyEnter);
         }
 
         if (!clicked)
         {
             return new LoginAutomationResult(false, false, true,
-                "The launch control was located, but Windows could not activate it. Make sure Enhancer and XIVLauncher are running at the same privilege level, then try again.");
+                L("The launch control was located, but Windows could not activate it. Make sure Enhancer and XIVLauncher are running at the same privilege level, then try again."));
         }
 
         if (string.IsNullOrWhiteSpace(otpSecret))
         {
             return new LoginAutomationResult(true, false, false,
-                "Login was submitted automatically. If OTP is enabled for this account, enter the current code manually when the verification prompt appears in XIVLauncher.");
+                L("Login was submitted automatically. If OTP is enabled for this account, enter the current code manually when the verification prompt appears in XIVLauncher."));
         }
 
-        status?.Report("Login submitted. Waiting for this account's OTP dialog...");
+        status?.Report(L("Login submitted. Waiting for this account's OTP dialog..."));
         var otpWindow = await WaitForOtpWindowAsync(
             processId, TimeSpan.FromSeconds(OtpDialogTimeoutSeconds), cancellationToken);
 
         if (otpWindow == IntPtr.Zero)
         {
             return new LoginAutomationResult(true, false, true,
-                "Login was submitted automatically, but no OTP dialog appeared. UID Cache may have skipped verification, or XIVLauncher may still be processing the login. Check the launcher window.");
+                L("Login was submitted automatically, but no OTP dialog appeared. UID Cache may have skipped verification, or XIVLauncher may still be processing the login. Check the launcher window."));
         }
 
-        status?.Report("OTP dialog found. Entering the verification code...");
+        status?.Report(L("OTP dialog found. Entering the verification code..."));
         return await FillOtpAsync(otpWindow, otpSecret, cancellationToken);
     }
 
@@ -137,7 +144,7 @@ public sealed class LauncherUiAutomationService
         if (launchMode == LaunchMode.Normal)
             return true;
 
-        status?.Report("Preparing the manual login launch mode in XIVLauncher...");
+        status?.Report(L("Preparing the manual login launch mode in XIVLauncher..."));
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
 
@@ -159,17 +166,17 @@ public sealed class LauncherUiAutomationService
             return false;
 
         var optionsButton = FindLoginOptionsButton(root, loginButton);
-        if (optionsButton is null || !InvokeOrClick(optionsButton, mainWindow))
+        if (optionsButton is null || !ActivateControl(optionsButton, mainWindow, VirtualKeySpace))
             return false;
 
-        status?.Report($"Setting the launch mode to \"{launchMode.ToDisplayName()}\"...");
+        status?.Report(F("Setting the launch mode to \"{0}\"...", L(launchMode.ToDisplayName())));
         var menuItem = await WaitForLaunchModeMenuItemAsync(
             launchedProcess.Id, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
-        if (menuItem is null || !InvokeOrClick(menuItem, mainWindow))
+        if (menuItem is null || !ActivateControl(menuItem, mainWindow, VirtualKeyEnter))
             return false;
 
-        status?.Report($"Selected \"{launchMode.ToDisplayName()}\". Enter your password, then click Login.");
+        status?.Report(F("Selected \"{0}\". Enter your password, then click Login.", L(launchMode.ToDisplayName())));
         return true;
     }
 
@@ -290,6 +297,13 @@ public sealed class LauncherUiAutomationService
     private static AutomationElement? FindLoginOptionsButton(
         AutomationElement root, AutomationElement loginButton)
     {
+        // The upstream XIVLauncher XAML names this control LaunchOptionsPopupBox.
+        // Prefer that stable automation ID over the old nearest-rectangle guess.
+        var named = root.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, "LaunchOptionsPopupBox"));
+        if (named is not null && IsUsable(named))
+            return named;
+
         var loginRect = loginButton.Current.BoundingRectangle;
         if (loginRect.IsEmpty)
             return null;
@@ -312,18 +326,18 @@ public sealed class LauncherUiAutomationService
                     continue;
 
                 var rect = element.Current.BoundingRectangle;
-                if (rect.IsEmpty || rect.Width < 14 || rect.Width > 55 ||
-                    rect.Height < 16 || rect.Height > 55)
+                if (rect.IsEmpty || rect.Width < 14 || rect.Width > 70 ||
+                    rect.Height < 16 || rect.Height > 70)
                     continue;
 
                 var verticalDistance = Math.Abs(
                     (rect.Top + rect.Height / 2) - (loginRect.Top + loginRect.Height / 2));
                 var horizontalGap = rect.Left - loginRect.Right;
 
-                if (verticalDistance > 12 || horizontalGap < -2 || horizontalGap > 28)
+                if (verticalDistance > 14 || horizontalGap < -2 || horizontalGap > 34)
                     continue;
 
-                var score = verticalDistance + Math.Abs(horizontalGap - 4);
+                var score = verticalDistance + Math.Abs(horizontalGap - 6);
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -407,23 +421,102 @@ public sealed class LauncherUiAutomationService
         return null;
     }
 
+    private static string GetLaunchModeMenuDiagnostics(int processId, AutomationElement mainRoot)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var roots = new List<AutomationElement> { mainRoot };
+
+        foreach (var handle in GetTopLevelWindows(processId))
+        {
+            try
+            {
+                roots.Add(AutomationElement.FromHandle(handle));
+            }
+            catch
+            {
+                // Ignore transient popup windows.
+            }
+        }
+
+        foreach (var root in roots)
+        {
+            try
+            {
+                var items = root.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem));
+                for (var i = 0; i < items.Count; i++)
+                {
+                    var name = items[i].Current.Name;
+                    if (!string.IsNullOrWhiteSpace(name))
+                        names.Add(name.Trim());
+                }
+
+                var texts = root.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
+                for (var i = 0; i < texts.Count; i++)
+                {
+                    var name = texts[i].Current.Name;
+                    if (!string.IsNullOrWhiteSpace(name) && name.Length <= 100)
+                        names.Add(name.Trim());
+                }
+            }
+            catch
+            {
+                // Keep diagnostics from any other accessible popup roots.
+            }
+        }
+
+        return names.Count == 0
+            ? "No accessible menu labels were exposed"
+            : string.Join(" | ", names.Take(20));
+    }
+
     private static bool IsLaunchModeMenuLabel(string name, LaunchMode mode)
     {
         if (string.IsNullOrWhiteSpace(name))
             return false;
 
+        var normalized = name.Trim().ToLowerInvariant();
+        var compact = new string(normalized.Where(char.IsLetterOrDigit).ToArray());
+
         return mode switch
         {
             LaunchMode.WithoutDalamud =>
-                name.Contains("停用 Dalamud", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("Without Dalamud", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("Disable Dalamud", StringComparison.OrdinalIgnoreCase),
+                normalized.Contains("停用 dalamud", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("停用dalamud", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("不載入 dalamud", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("不載入dalamud", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("不使用 dalamud", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("不使用dalamud", StringComparison.OrdinalIgnoreCase) ||
+                compact.Contains("disabledalamud", StringComparison.Ordinal) ||
+                compact.Contains("withoutdalamud", StringComparison.Ordinal) ||
+                compact.Contains("startwithoutdalamud", StringComparison.Ordinal) ||
+                compact.Contains("startwodalamud", StringComparison.Ordinal) ||
+                compact.Contains("wodalamud", StringComparison.Ordinal) ||
+                compact.Contains("ohnedalamud", StringComparison.Ordinal) ||
+                compact.Contains("sansdalamud", StringComparison.Ordinal) ||
+                compact.Contains("dalamudnashi", StringComparison.Ordinal) ||
+                compact.Contains("dalamudwounzai", StringComparison.Ordinal) ||
+                compact.Contains("dalamudを無効", StringComparison.Ordinal) ||
+                compact.Contains("dalamudを使わない", StringComparison.Ordinal) ||
+                compact.Contains("dalamudなし", StringComparison.Ordinal),
             LaunchMode.WithoutAllPlugins =>
-                name.Contains("停用所有外掛程式", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("停用所有插件", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("Without All Plugins", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("Without Plugins", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("No Plugins", StringComparison.OrdinalIgnoreCase),
+                normalized.Contains("停用所有外掛程式", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("停用所有插件", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("不載入任何插件", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("不載入任何外掛", StringComparison.OrdinalIgnoreCase) ||
+                compact.Contains("withoutallplugins", StringComparison.Ordinal) ||
+                compact.Contains("withoutplugins", StringComparison.Ordinal) ||
+                compact.Contains("startwithoutplugins", StringComparison.Ordinal) ||
+                compact.Contains("startwoanyplugins", StringComparison.Ordinal) ||
+                compact.Contains("startwithoutanyplugins", StringComparison.Ordinal) ||
+                compact.Contains("startwoplugins", StringComparison.Ordinal) ||
+                compact.Contains("launchwithoutplugins", StringComparison.Ordinal) ||
+                compact.Contains("startwithoutthirdpartyplugins", StringComparison.Ordinal) ||
+                compact.Contains("noplugins", StringComparison.Ordinal) ||
+                compact.Contains("disableallplugins", StringComparison.Ordinal) ||
+                compact.Contains("sansplugin", StringComparison.Ordinal) ||
+                compact.Contains("ohneplugins", StringComparison.Ordinal),
             _ => false
         };
     }
@@ -478,32 +571,144 @@ public sealed class LauncherUiAutomationService
                normalized.Contains("Iniciar sesión", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool InvokeOrClick(AutomationElement button, IntPtr ownerWindow)
+    private const byte VirtualKeyEnter = 0x0D;
+    private const byte VirtualKeySpace = 0x20;
+    private const uint KeyUp = 0x0002;
+
+    /// <summary>
+    /// Activates a control without moving or clicking the physical mouse.
+    /// Prefer UI Automation patterns; fall back to keyboard focus and a key press.
+    /// </summary>
+    private static bool ActivateControl(
+        AutomationElement element,
+        IntPtr ownerWindow,
+        byte fallbackKey = VirtualKeyEnter)
     {
         try
         {
-            if (button.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke))
-            {
-                ((InvokePattern)invoke).Invoke();
-                return true;
-            }
-
-            // Last resort: click the center of the identified button rectangle.
-            var rect = button.Current.BoundingRectangle;
-            if (rect.IsEmpty || rect.Width <= 0 || rect.Height <= 0)
-                return false;
-
             SetForegroundWindow(ownerWindow);
-            Thread.Sleep(180);
-            SetCursorPos((int)(rect.Left + rect.Width / 2), (int)(rect.Top + rect.Height / 2));
-            mouse_event(MouseLeftDown, 0, 0, 0, UIntPtr.Zero);
-            mouse_event(MouseLeftUp, 0, 0, 0, UIntPtr.Zero);
-            return true;
+            Thread.Sleep(60);
         }
         catch
         {
-            return false;
+            // UI Automation can still succeed even if foreground activation is denied.
         }
+
+        foreach (var target in EnumerateActivationTargets(element))
+        {
+            if (TryActivateWithAutomationPattern(target))
+                return true;
+        }
+
+        // No Invoke/Expand/Toggle pattern was exposed. Focus the control (or one
+        // of its keyboard-focusable descendants) and use its native keyboard action.
+        foreach (var target in EnumerateActivationTargets(element))
+        {
+            try
+            {
+                if (!target.Current.IsEnabled || target.Current.IsOffscreen)
+                    continue;
+
+                target.SetFocus();
+                Thread.Sleep(45);
+                SendKeyPress(fallbackKey);
+                return true;
+            }
+            catch
+            {
+                // Parent automation peers are not always focusable; try descendants.
+            }
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<AutomationElement> EnumerateActivationTargets(AutomationElement root)
+    {
+        yield return root;
+
+        AutomationElementCollection descendants;
+        try
+        {
+            descendants = root.FindAll(TreeScope.Descendants,
+                System.Windows.Automation.Condition.TrueCondition);
+        }
+        catch
+        {
+            yield break;
+        }
+
+        for (var i = 0; i < descendants.Count; i++)
+        {
+            AutomationElement? child = null;
+            try
+            {
+                child = descendants[i];
+                if (!child.Current.IsEnabled || child.Current.IsOffscreen)
+                    child = null;
+            }
+            catch
+            {
+                // Ignore stale automation nodes.
+            }
+
+            if (child is not null)
+                yield return child;
+        }
+    }
+
+    private static bool TryActivateWithAutomationPattern(AutomationElement element)
+    {
+        try
+        {
+            if (!element.Current.IsEnabled || element.Current.IsOffscreen)
+                return false;
+
+            if (element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expandObject))
+            {
+                var expand = (ExpandCollapsePattern)expandObject;
+                if (expand.Current.ExpandCollapseState == ExpandCollapseState.Collapsed)
+                    expand.Expand();
+
+                if (expand.Current.ExpandCollapseState == ExpandCollapseState.Expanded)
+                    return true;
+            }
+
+            if (element.TryGetCurrentPattern(InvokePattern.Pattern, out var invokeObject))
+            {
+                ((InvokePattern)invokeObject).Invoke();
+                return true;
+            }
+
+            if (element.TryGetCurrentPattern(TogglePattern.Pattern, out var toggleObject))
+            {
+                var toggle = (TogglePattern)toggleObject;
+                if (toggle.Current.ToggleState != ToggleState.On)
+                    toggle.Toggle();
+
+                return true;
+            }
+
+            if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selectionObject))
+            {
+                ((SelectionItemPattern)selectionObject).Select();
+                SendKeyPress(VirtualKeyEnter);
+                return true;
+            }
+
+        }
+        catch
+        {
+            // Pattern providers can disappear during popup transitions; try keyboard.
+        }
+
+        return false;
+    }
+
+    private static void SendKeyPress(byte virtualKey)
+    {
+        keybd_event(virtualKey, 0, 0, UIntPtr.Zero);
+        keybd_event(virtualKey, 0, KeyUp, UIntPtr.Zero);
     }
 
     private static async Task<LoginAutomationResult> FillOtpAsync(
@@ -515,7 +720,7 @@ public sealed class LauncherUiAutomationService
             var otpTextBox = FindOtpTextBox(otpRoot);
             if (otpTextBox is null)
                 return new LoginAutomationResult(true, false, true,
-                    "The OTP window was found, but its input field could not be identified. Enter the code shown in Enhancer manually.");
+                    L("The OTP window was found, but its input field could not be identified. Enter the code shown in Enhancer manually."));
 
             var valuePattern = (ValuePattern)otpTextBox.GetCurrentPattern(ValuePattern.Pattern);
             var code = TotpGenerator.Generate(secret);
@@ -530,22 +735,22 @@ public sealed class LauncherUiAutomationService
             valuePattern.SetValue(code);
 
             var okButton = FindOtpConfirmButton(otpRoot);
-            if (okButton is not null && InvokeOrClick(okButton, otpWindow))
+            if (okButton is not null && ActivateControl(okButton, otpWindow, VirtualKeyEnter))
             {
                 return new LoginAutomationResult(true, true, false,
-                    "OTP was entered and submitted automatically. XIVLauncher is logging in to the game.");
+                    L("OTP was entered and submitted automatically. XIVLauncher is logging in to the game."));
             }
 
             SetForegroundWindow(otpWindow);
             otpTextBox.SetFocus();
-            SendEnterKey();
+            SendKeyPress(VirtualKeyEnter);
             return new LoginAutomationResult(true, true, false,
-                "OTP was entered automatically and the confirmation key was sent. XIVLauncher is logging in to the game.");
+                L("OTP was entered automatically and the confirmation key was sent. XIVLauncher is logging in to the game."));
         }
         catch (Exception ex)
         {
             return new LoginAutomationResult(true, false, true,
-                $"Login was submitted, but automatic OTP entry failed: {ex.Message}");
+                F("Login was submitted, but automatic OTP entry failed: {0}", ex.Message));
         }
     }
 
@@ -682,10 +887,10 @@ public sealed class LauncherUiAutomationService
                 }
 
                 var nextStatus = updateCheckVisible
-                    ? "XIVLauncher is checking for or installing updates. Login will continue automatically when it is done..."
+                    ? L("XIVLauncher is checking for or installing updates. Login will continue automatically when it is done...")
                     : mainWindowSeen
-                        ? "The XIVLauncher main window is visible. Waiting for the account field and Login button to load..."
-                        : "Waiting for XIVLauncher to finish starting and checking for updates...";
+                        ? L("The XIVLauncher main window is visible. Waiting for the account field and Login button to load...")
+                        : L("Waiting for XIVLauncher to finish starting and checking for updates...");
 
                 if (!string.Equals(lastStatus, nextStatus, StringComparison.Ordinal))
                 {
@@ -767,14 +972,6 @@ public sealed class LauncherUiAutomationService
             : Rect.Empty;
     }
 
-    private static void SendEnterKey()
-    {
-        keybd_event(0x0D, 0, 0, UIntPtr.Zero);
-        keybd_event(0x0D, 0, 2, UIntPtr.Zero);
-    }
-
-    private const uint MouseLeftDown = 0x0002;
-    private const uint MouseLeftUp = 0x0004;
 
     private delegate bool EnumWindowsCallback(IntPtr handle, IntPtr lParam);
 
@@ -801,12 +998,6 @@ public sealed class LauncherUiAutomationService
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr handle);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);

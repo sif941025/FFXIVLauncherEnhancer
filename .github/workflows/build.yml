@@ -16,7 +16,7 @@ on:
           - beta
           - stable
       release_version:
-        description: '正式版版本號（僅 stable 通道使用），例如 1.1.0'
+        description: '正式版版本號（僅 stable 通道使用），例如 1.2.0'
         required: false
         type: string
 
@@ -35,6 +35,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Patch TexTools for .NET single-file application paths
+        shell: pwsh
+        run: |
+          ./scripts/ApplyTexToolsSingleFileCompatibility.ps1
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
@@ -48,26 +55,34 @@ jobs:
         shell: pwsh
         run: |
           if ($env:BUILD_CHANNEL -eq 'Beta') {
-            $version = "1.1.0.$($env:RUN_NUMBER)"
+            $version = "1.2.0.$($env:RUN_NUMBER)"
           } elseif ($env:GITHUB_REF -like 'refs/tags/v*') {
             $version = $env:GITHUB_REF_NAME.TrimStart('v')
           } elseif (-not [string]::IsNullOrWhiteSpace($env:RELEASE_VERSION)) {
             $version = $env:RELEASE_VERSION.TrimStart('v')
           } else {
-            $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-            $versionMatch = [regex]::Match($project, '<Version>\s*([^<]+)\s*</Version>')
-            if (-not $versionMatch.Success) {
-              throw "Unable to resolve the Stable version from the project file."
-            }
-            $version = $versionMatch.Groups[1].Value.Trim()
+            $version = '1.2.0'
           }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Verify application requests administrator privileges
+        shell: pwsh
+        run: |
+          $manifest = Get-Content "src/FFXIVLauncherEnhancer/app.manifest" -Raw
+          if ($manifest -notmatch '<requestedExecutionLevel\s+level="requireAdministrator"\s+uiAccess="false"\s*/>') {
+            throw "The application manifest must request administrator privileges at launch."
+          }
 
       - name: Run account-session safety tests
         shell: pwsh
         run: |
           dotnet run --project tests/FFXIVLauncherEnhancer.SessionTests/FFXIVLauncherEnhancer.SessionTests.csproj --configuration Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Traditional Chinese localization
+        shell: pwsh
+        run: |
+          ./scripts/VerifyTraditionalChineseLocalization.ps1
 
       - name: Verify icon wiring in application windows and installer
         shell: pwsh
@@ -100,6 +115,50 @@ jobs:
           }
           if (-not $installer.Contains('IconFilename: "{app}\{#MyAppExeName}"')) {
             throw "Start Menu/Desktop shortcuts do not explicitly use the application icon."
+          }
+
+          $modImportXaml = Get-Content "src/FFXIVLauncherEnhancer/TexToolsModManagerWindow.xaml" -Raw
+          foreach ($required in @(
+            'x:Name="GameFilesTargetRadioButton"',
+            'x:Name="PenumbraTargetRadioButton"',
+            'x:Name="PenumbraDirectoryTextBox"',
+            'Click="BrowsePenumbraDirectoryButton_Click"',
+            'Penumbra-folder imports are managed in Penumbra instead'
+          )) {
+            if (-not $modImportXaml.Contains($required)) { throw "TexTools mod import destination UI is missing: $required" }
+          }
+          $modImportCode = Get-Content "src/FFXIVLauncherEnhancer/TexToolsModManagerWindow.xaml.cs" -Raw
+          foreach ($required in @("PenumbraAPI.GetPenumbraDirectory()", "TexToolsModImportTarget.PenumbraModFolder", "TexToolsModImportTarget.GameFiles", "target: importTarget")) {
+            if (-not $modImportCode.Contains($required)) { throw "TexTools dual-destination UI flow is missing: $required" }
+          }
+          $modImportService = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsModImportService.cs" -Raw
+          foreach ($required in @(
+            "ETransactionTarget.GameFiles",
+            "TexToolsPenumbraDestinationPath.GetUniqueDirectoryPath",
+            "EnsureNoGameClientProcesses()",
+            "previousGameWriteEnabled",
+            "ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings)",
+            "preview.WizardData.WritePmp(",
+            "zip: false",
+            "CopyDirectoryContents(",
+            "PenumbraAPI.ReloadMod(",
+            'Path.Combine(targetDirectory, "meta.json")'
+          )) {
+            if (-not $modImportService.Contains($required)) { throw "TexTools import target safety or complete Penumbra package preservation is missing: $required" }
+          }
+          if ($modImportService.Contains("PMP.ImportPMP(") -and
+              -not $modImportService.Contains("if (!writesGameFiles)")) {
+            throw "Penumbra imports must preserve complete PMP structures instead of applying only selected resources."
+          }
+          if (-not (Test-Path "src/FFXIVLauncherEnhancer/Services/TexToolsPenumbraDestinationPath.cs")) {
+            throw "Penumbra destination path validation is missing."
+          }
+          if (-not (Test-Path "tests/FFXIVLauncherEnhancer.SessionTests/TexToolsPenumbraDestinationPathTests.cs")) {
+            throw "Penumbra destination path regression tests are missing."
+          }
+          $sessionTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $sessionTests.Contains("TexToolsPenumbraDestinationPathTests.Run()")) {
+            throw "Penumbra destination path regression tests are not registered in CI."
           }
 
           $betaInstaller = Get-Content "installer/FFXIVLauncherEnhancer.Beta.iss" -Raw
@@ -136,57 +195,165 @@ jobs:
             }
           }
 
-      - name: Verify light-theme contrast and XIVLauncher shortcut
+      - name: Verify semantic theme system and shared component styles
         shell: pwsh
         run: |
           $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
-          $converter = Get-Content "src/FFXIVLauncherEnhancer/Services/HexColorBrushConverter.cs" -Raw
-          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
-          $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          if (-not $app.Contains('x:Key="AccentForegroundBrush"')) { throw "Accent foreground brush is missing." }
-          if (-not $converter.Contains("GetRelativeLuminance")) { throw "Quick-link foreground contrast calculation is missing." }
-          if (-not $mainWindow.Contains('x:Name="OpenXivLauncherQuickLinkButton"')) { throw "Pinned XIVLauncher shortcut is missing." }
-          if (-not $mainCode.Contains("OpenXivLauncherQuickLinkButton_Click")) { throw "Pinned XIVLauncher shortcut is not wired to its launch handler." }
-          if (-not $app.Contains('<Style TargetType="{x:Type TextBlock}">')) {
-            throw "Application-wide readable TextBlock style is missing."
-          }
-          if (-not $app.Contains('Value="{DynamicResource ThemeBrush_F3F4F6}"')) {
-            throw "Default heading foreground is not theme-aware."
-          }
-          $buttonStyle = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
-          foreach ($required in @("DisabledButtonBackgroundBrush", "DisabledButtonBorderBrush", "DisabledButtonForegroundBrush")) {
-            if (-not $buttonStyle.Contains($required)) { throw "Disabled button contrast styling is missing: $required" }
-          }
-          if ($buttonStyle.Contains('Opacity" Value="0.48"')) {
-            throw "Disabled buttons are still washed out by the old 48% opacity."
-          }
-          if (-not $mainCode.Contains("DeleteOtpButton.Foreground = new SolidColorBrush(foreground)")) {
-            throw "OTP deletion button does not explicitly set a readable foreground."
-          }
-          foreach ($required in @("ThemeService.CurrentTheme == ThemeService.Light", "Color.FromRgb(0x9F, 0x12, 0x39)", "Colors.White")) {
-            if (-not $mainCode.Contains($required)) { throw "OTP deletion theme state is missing: $required" }
-          }
-          if (-not $mainWindow.Contains('Text="FFXIV Launcher Enhancer" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}"')) {
-            throw "Main heading does not use a theme-aware readable foreground."
-          }
-          if (-not $mainCode.Contains('Math.Clamp(AccountsLayoutGrid.ActualWidth * 0.48, 400, 540)')) {
-            throw "Account details panel is missing its responsive minimum width."
-          }
-          if (-not $mainWindow.Contains('ItemContainerStyle="{StaticResource AccountListBoxItemStyle}"')) {
-            throw "Account list theme-aware selection styling is missing."
-          }
-          foreach ($windowPath in @(
-            "src/FFXIVLauncherEnhancer/MainWindow.xaml",
-            "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml",
-            "src/FFXIVLauncherEnhancer/DalamudProfileManagementWindow.xaml",
-            "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml",
-            "src/FFXIVLauncherEnhancer/UpdateAvailableDialog.xaml",
-            "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml"
+          foreach ($required in @(
+            'Styles/Themes/Theme.Dark.xaml',
+            'Styles/RefinedButtonStyles.xaml',
+            'Styles/ThemeControlStyles.xaml'
           )) {
-            $window = Get-Content $windowPath -Raw
-            if ($window.Contains('Value="{DynamicResource ThemeBrush_FFFFFF}"')) {
-              throw "A fixed white foreground remains in $windowPath; use a theme-aware or accent foreground."
+            if (-not $app.Contains($required)) { throw "App.xaml is missing a shared theme resource: $required" }
+          }
+
+          foreach ($theme in @("Dark", "Light")) {
+            $themePath = "src/FFXIVLauncherEnhancer/Styles/Themes/Theme.$theme.xaml"
+            if (-not (Test-Path $themePath)) { throw "Theme dictionary is missing: $themePath" }
+            [xml]$themeXml = Get-Content $themePath -Raw
+          }
+
+          $themeService = Get-Content "src/FFXIVLauncherEnhancer/Services/ThemeService.cs" -Raw
+          foreach ($required in @(
+            "RequiredBrushTokens",
+            "RequiredColorTokens",
+            "ResourceDictionary",
+            "MergedDictionaries",
+            "Brush.Surface.Window"
+          )) {
+            if (-not $themeService.Contains($required)) { throw "ThemeService is missing dictionary/token management: $required" }
+          }
+
+          $controlStyles = Get-Content "src/FFXIVLauncherEnhancer/Styles/ThemeControlStyles.xaml" -Raw
+          foreach ($required in @(
+            'TargetType="{x:Type TextBlock}"',
+            'TargetType="{x:Type TextBox}"',
+            'TargetType="{x:Type PasswordBox}"',
+            'TargetType="{x:Type ComboBox}"',
+            'TargetType="{x:Type ComboBoxItem}"',
+            'TargetType="{x:Type TabControl}"',
+            'TargetType="{x:Type ListBox}"',
+            'TargetType="{x:Type DataGrid}"',
+            'x:Key="Button.Primary"',
+            'x:Key="Button.Secondary"',
+            'x:Key="Button.Danger"'
+          )) {
+            if (-not $controlStyles.Contains($required)) { throw "Shared component styles are missing: $required" }
+          }
+          if ($controlStyles.Contains("ThemeBrush_")) { throw "Shared component styles must use semantic design tokens, not legacy HEX keys." }
+
+          $buttonStyles = Get-Content "src/FFXIVLauncherEnhancer/Styles/RefinedButtonStyles.xaml" -Raw
+          foreach ($required in @("Brush.Button.Disabled.Background", "Brush.Button.Disabled.Border", "Brush.Button.Disabled.Foreground", "Color.Accent.Glow")) {
+            if (-not $buttonStyles.Contains($required)) { throw "Shared button theme is missing: $required" }
+          }
+
+          $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw
+          if (-not $settingsCode.Contains("ThemeService.AvailableThemes")) { throw "Theme selection is not populated from ThemeService.AvailableThemes." }
+          if ($settingsCode.Contains("ThemeComboBox.DisplayMemberPath")) { throw "Theme selection must not rely on a generated DisplayMemberPath in the custom ComboBox template." }
+          $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
+          foreach ($required in @(
+            '<ComboBox.ItemTemplate>',
+            '<TextBlock Text="{Binding DisplayName}"',
+            'TextTrimming="CharacterEllipsis"'
+          )) {
+            if (-not $settingsXaml.Contains($required)) { throw "Theme ComboBox is missing explicit localized item rendering: $required" }
+          }
+
+          $themeTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/ThemeTokenValidationTests.cs" -Raw
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $themeTests.Contains("ContrastPairs")) { throw "Semantic theme contrast checks are missing." }
+          if (-not $tests.Contains("ThemeTokenValidationTests.Run()")) { throw "Theme token validation is not included in the CI test runner." }
+
+          $xamlFiles = Get-ChildItem "src/FFXIVLauncherEnhancer" -Filter "*.xaml" -Recurse |
+            Where-Object { $_.FullName -notmatch "[\\/]Styles[\\/]Themes[\\/]" }
+          foreach ($file in $xamlFiles) {
+            $content = Get-Content $file.FullName -Raw
+            if ($content.Contains("ThemeBrush_")) { throw "Legacy HEX theme key remains in $($file.FullName)." }
+            if ($content -match '(Background|Foreground|BorderBrush|Fill|Stroke|SelectionBrush|CaretBrush)\s*=\s*"#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})"') {
+              throw "Hard-coded visual color found in $($file.FullName); use a semantic theme token."
             }
+          }
+
+      - name: Verify Character Sync responsive UI and master-target safety
+        shell: pwsh
+        run: |
+          $syncXaml = Get-Content "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml" -Raw
+          foreach ($required in @(
+            'CharacterFolderChoiceDisplayTemplate',
+            'Content="{TemplateBinding Content}"',
+            'ContentTemplate="{TemplateBinding ContentTemplate}"',
+            'ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"',
+            'ItemTemplate="{StaticResource CharacterFolderChoiceDisplayTemplate}"',
+            'x:Name="SyncTargetsListView"',
+            'x:Name="AutoSyncBeforeLaunchCheckBox"',
+            'IsChecked="{Binding AutoSyncEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"',
+            'Click="SyncSelectedTargetButton_Click"',
+            'Click="SyncAllEnabledTargetsButton_Click"',
+            'Click="AddTargetButton_Click"'
+          )) {
+            if (-not $syncXaml.Contains($required)) { throw "Character Sync master/target UI is missing: $required" }
+          }
+          foreach ($obsoleteControl in @("AccountSyncComboBox", "AccountTargetFolderComboBox", "AccountChoiceDisplayTemplate")) {
+            if ($syncXaml.Contains($obsoleteControl)) {
+              throw "Character Sync still contains obsolete account-mapping UI: $obsoleteControl"
+            }
+          }
+
+          $syncCode = Get-Content "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml.cs" -Raw
+          foreach ($required in @(
+            "SystemParameters.WorkArea",
+            "FitToWorkingArea()",
+            "ConfirmContinueWhileGameRunning()",
+            "CharacterSyncService.IsFfxivRunning()",
+            "AddTargetButton_Click",
+            "RemoveSelectedTargetButton_Click",
+            "SyncSelectedTargetButton_Click",
+            "SyncAllEnabledTargetsButton_Click",
+            "RestoreBackupButton_Click",
+            "CharacterSyncSettingsMigration.MigrateLegacyAccountMappings"
+          )) {
+            if (-not $syncCode.Contains($required)) { throw "Character Sync responsive, safety or target-list behavior is missing: $required" }
+          }
+          if (([regex]::Matches($syncCode, "ConfirmContinueWhileGameRunning\(\)")).Count -lt 4) {
+            throw "Manual snapshot, manual sync and restore must all use the running-game warning."
+          }
+
+          $settings = Get-Content "src/FFXIVLauncherEnhancer/Models/AppSettings.cs" -Raw
+          foreach ($required in @("CharacterSyncAutoSyncBeforeLaunch", "CharacterSyncTargets")) {
+            if (-not $settings.Contains($required)) { throw "Character Sync settings are missing: $required" }
+          }
+
+          $migration = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncSettingsMigration.cs" -Raw
+          foreach ($required in @("CharacterSyncAccountMappings.Clear()", "CharacterSyncAutoSyncBeforeLaunch = true", "CharacterSyncTargets.Add")) {
+            if (-not $migration.Contains($required)) { throw "Legacy Character Sync settings migration is incomplete: $required" }
+          }
+
+          $batch = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncBatchService.cs" -Raw
+          foreach ($required in @("CreateFullFolderSnapshot(", "ApplyFullFolderSnapshot(", "target.LastSyncedUtc", "catch (Exception ex)")) {
+            if (-not $batch.Contains($required)) { throw "Character Sync batch behavior is missing: $required" }
+          }
+
+          $mainWindow = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          if (-not $mainWindow.Contains("TryApplyAutomaticCharacterSync()") -or
+              -not $mainWindow.Contains("CharacterSyncBatchService().SyncEnabledTargets(")) {
+            throw "Game launch must run the master-to-enabled-target sync before opening XIVLauncher."
+          }
+          if ($mainWindow.Contains("CharacterSyncIdentityGuard.Compare(")) {
+            throw "Automatic Character Sync must no longer depend on XIVLauncher character identity."
+          }
+          if (-not $mainWindow.Contains("Automatic character sync was skipped because an FFXIV client is running.") -or
+              -not $mainWindow.Contains("CharacterSyncService.IsFfxivRunning()")) {
+            throw "Automatic Character Sync must warn when the game is running and explain when the user declines."
+          }
+
+          $sessionTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          foreach ($required in @("CharacterSyncBatchServiceTests.Run()", "CharacterSyncSettingsMigrationTests.Run()")) {
+            if (-not $sessionTests.Contains($required)) { throw "Character Sync regression tests are not registered: $required" }
+          }
+
+          $syncService = Get-Content "src/FFXIVLauncherEnhancer/Services/CharacterSyncService.cs" -Raw
+          if ($syncService.Contains("EnsureGameClosed")) {
+            throw "Character Sync service must not hard-block manual operations when an FFXIV client is running."
           }
 
       - name: Verify selectable injector error dialog
@@ -326,11 +493,11 @@ jobs:
         shell: pwsh
         run: |
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if (-not $project.Contains("<Version>1.1.0</Version>")) {
-            throw "Beta development version must be 1.1.0."
+          if (-not $project.Contains("<Version>1.2.0</Version>")) {
+            throw "Beta development version must be 1.2.0."
           }
           $workflow = Get-Content ".github/workflows/build.yml" -Raw
-          foreach ($required in @('1.1.0.$($env:RUN_NUMBER)', "'1.1.0.0'", '$tag = "beta-$env:APP_VERSION"')) {
+          foreach ($required in @('1.2.0.$($env:RUN_NUMBER)', "'1.2.0.0'", '$tag = "beta-$env:APP_VERSION"')) {
             if (-not $workflow.Contains($required)) { throw "Beta versioning contract is missing: $required" }
           }
 
@@ -359,8 +526,165 @@ jobs:
           }
 
           $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
-          if (-not $project.Contains("<Version>1.1.0</Version>")) {
-            throw "Beta development application version is not 1.1.0."
+          if (-not $project.Contains("<Version>1.2.0</Version>")) {
+            throw "Beta development application version is not 1.2.0."
+          }
+
+      - name: Verify TexTools font manager and official Fake Launch test mode
+        shell: pwsh
+        run: |
+          $fontXaml = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml" -Raw
+          foreach ($required in @('x:Name="ProfilesListBox"', 'x:Name="FontOptionsItemsControl"', 'x:Name="PlannedResourcesDataGrid"', 'x:Name="GameFolderTextBox"', 'x:Name="ApplyFontButton"', 'x:Name="RestoreOriginalFontsButton"', 'x:Name="RestoreDefaultFontsButton"', 'TexTools Font Manager', 'Install Font Mod', 'Disable Font Mod', 'Restore Default Fonts')) {
+            if (-not $fontXaml.Contains($required)) { throw "TexTools font manager UI is missing: $required" }
+          }
+          foreach ($required in @('SqPackDataGridColumnHeaderStyle', 'SqPackDataGridRowStyle', 'SqPackDataGridCellStyle', 'SqPackDataGridTextStyle', 'ColumnHeaderStyle=', 'CellStyle=')) {
+            if (-not $fontXaml.Contains($required)) { throw "Font resource DataGrid dark-theme styling is missing: $required" }
+          }
+          $fontCode = Get-Content "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml.cs" -Raw
+          foreach ($required in @("TexToolsFontModService", "InstallOrEnableAsync(", "SetEnabledAsync(", "UninstallAsync(", "BuildApplyPlan(")) {
+            if (-not $fontCode.Contains($required)) { throw "TexTools-backed font UI flow is missing: $required" }
+          }
+          foreach ($required in @("RestoreDefaultFontsButton_Click(", "RestoreDefaultFontsAsync(", "GetManagedFontInstallCount(")) {
+            if (-not $fontCode.Contains($required)) { throw "Font Manager restore-defaults UI flow is missing: $required" }
+          }
+          $fontEngine = Get-Content "src/FFXIVLauncherEnhancer/Services/TexToolsFontModService.cs" -Raw
+          $singleFilePatch = Get-Content "scripts/ApplyTexToolsSingleFileCompatibility.ps1" -Raw
+          foreach ($required in @("AppDomain.CurrentDomain.BaseDirectory", "xivModdingFramework", "Cache/XivCache.cs", "Cache/ConsoleConfig.cs", "Models/FileTypes/Sklb.cs", "Models/FileTypes/PDB.cs", "Models/FileTypes/Mdl.cs", "Textures/FileTypes/DDS.cs")) {
+            if (-not $singleFilePatch.Contains($required)) { throw "TexTools single-file compatibility patch is incomplete: $required" }
+          }
+          $frameworkRoot = "external/xivModdingFramework/xivModdingFramework"
+          foreach ($relativePath in @("Cache/XivCache.cs", "Cache/ConsoleConfig.cs", "Models/FileTypes/Sklb.cs", "Models/FileTypes/PDB.cs", "Models/FileTypes/Mdl.cs", "Textures/FileTypes/DDS.cs")) {
+            $frameworkSource = Get-Content (Join-Path $frameworkRoot $relativePath) -Raw
+            if ($frameworkSource.Contains("Assembly.GetEntryAssembly().Location")) { throw "Unpatched single-file path lookup remains in TexTools: $relativePath" }
+            if (-not $frameworkSource.Contains("AppDomain.CurrentDomain.BaseDirectory")) { throw "TexTools base-directory compatibility patch was not applied: $relativePath" }
+          }
+          foreach ($required in @("TTMP.GetModpackList(", "TTMP.ImportModPackAsync(", "ModTransaction.BeginTransaction(", "ModTransaction.CommitTransaction(", "Modding.SetModpackState(", "Modding.DeleteModPack(", "EnsureNoGameClientProcesses(", "common/font/")) {
+            if (-not $fontEngine.Contains($required)) { throw "TexTools font engine integration is missing: $required" }
+          }
+          foreach ($required in @("EnsureFrameworkCacheSchema(", "FindUnsafeFontBaseResourcesAsync(", "Dat.IsOriginalDat(", "CREATE TABLE IF NOT EXISTS", "TexToolsCacheBackups")) {
+            if (-not $fontEngine.Contains($required)) { throw "TexTools cache validation or safe-base preflight is missing: $required" }
+          }
+          foreach ($required in @("EnsureFrameworkRuntimeResources(", "GetManifestResourceNames()", "CreateCacheDB.sql", "CreateRootCacheDB.sql", "item_sets.db", "shader_info.db", "uv_heuristics.db")) {
+            if (-not $fontEngine.Contains($required)) { throw "Self-contained TexTools resource extraction is missing: $required" }
+          }
+          foreach ($required in @("EnsureFrameworkModListExists(", "CreateModlist", "BindingFlags.NonPublic", "XivMods.json")) {
+            if (-not $fontEngine.Contains($required)) { throw "TexTools mod-list bootstrap is missing: $required" }
+          }
+          foreach ($required in @("RestoreDefaultFontsAsync(", "GetManagedFontInstallCount(", "FindManagedFontInstallations(", "ModPackNamePrefix", "StaleInstallRecordsCleaned", "ProfileId", "NormalizeDirectoryPath(")) {
+            if (-not $fontEngine.Contains($required)) { throw "Safe Enhancer-managed font reset is missing: $required" }
+          }
+          foreach ($required in @("imported TTMP2 packages will be kept", "Other TexTools/Penumbra mods will not be removed", "XIVLauncher Repair game files")) {
+            if (-not $fontCode.Contains($required)) { throw "Font reset confirmation must describe its safe scope and limitations: $required" }
+          }
+
+          $betaInstaller = Get-Content "installer/FFXIVLauncherEnhancer.Beta.iss" -Raw
+          foreach ($required in @("PrivilegesRequired=lowest", "CloseApplications=yes", "PrepareToInstall", "CloseEnhancerBeforeInstall.ps1", "ShellExec('runas'", "ewWaitUntilTerminated")) {
+            if (-not $betaInstaller.Contains($required)) { throw "Beta in-place update protection is missing: $required" }
+          }
+          $betaInstallerHelper = Get-Content "installer/CloseEnhancerBeforeInstall.ps1" -Raw
+          foreach ($required in @("FFXIVLauncherEnhancer.exe", "ExecutablePath", "OrdinalIgnoreCase", "CloseMainWindow()", "WaitForExit", "NativeErrorCode -eq 5", "exit 10")) {
+            if (-not $betaInstallerHelper.Contains($required)) { throw "Beta exact-path process shutdown helper is missing: $required" }
+          }
+          $appStartup = Get-Content "src/FFXIVLauncherEnhancer/App.xaml.cs" -Raw
+          if (-not $appStartup.Contains("Directory.SetCurrentDirectory(AppContext.BaseDirectory)")) {
+            throw "The single-file app must set its working directory so xivModdingFramework can find Resources/SQL."
+          }
+          if (-not $appStartup.Contains("SQLiteSingleFileCompatibility.Configure()")) {
+            throw "The SQLite single-file configure directory must be set before application startup can construct a database connection."
+          }
+          $sqliteCompatibility = Get-Content "src/FFXIVLauncherEnhancer/Services/SQLiteSingleFileCompatibility.cs" -Raw
+          foreach ($required in @("SQLite_ConfigureDirectory", "SQLite_NoConfigure", "Environment.SetEnvironmentVariable", "AppContext.BaseDirectory", "EnvironmentVariableTarget.Process")) {
+            if (-not $sqliteCompatibility.Contains($required)) { throw "SQLite single-file compatibility setup is missing: $required" }
+          }
+          if (-not (Test-Path "tests/FFXIVLauncherEnhancer.SessionTests/SQLiteSingleFileCompatibilityTests.cs")) {
+            throw "SQLite single-file compatibility regression tests are missing."
+          }
+          $sessionTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          if (-not $sessionTests.Contains("SQLiteSingleFileCompatibilityTests.Run()")) {
+            throw "SQLite single-file compatibility regression tests are not executed."
+          }
+          $project = Get-Content "src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj" -Raw
+          if (-not $project.Contains("xivModdingFramework.csproj")) { throw "The TexTools xivModdingFramework project reference is missing." }
+          foreach ($required in @("CopyTexToolsResourcesToBuildOutput", "CopyTexToolsResourcesToPublishOutput", "Resources\SQL", "Resources\DB")) {
+            if (-not $project.Contains($required)) { throw "TexTools runtime resource deployment is missing: $required" }
+          }
+          foreach ($required in @("Resources\SQL\*.sql", "Resources\DB\*.db", "FFXIVLauncherEnhancer.TexTools.Resources.SQL.", "FFXIVLauncherEnhancer.TexTools.Resources.DB.")) {
+            if (-not $project.Contains($required)) { throw "TexTools runtime resources are not embedded for standalone builds: $required" }
+          }
+          foreach ($installerPath in @("installer/FFXIVLauncherEnhancer.Beta.iss", "installer/FFXIVLauncherEnhancer.iss")) {
+            $installerSource = Get-Content $installerPath -Raw
+            if (-not $installerSource.Contains('Resources\*"; DestDir: "{app}\Resources')) {
+              throw "The installer does not copy TexTools Resources beside the executable: $installerPath"
+            }
+          }
+          $gitmodules = Get-Content ".gitmodules" -Raw
+          if (-not $gitmodules.Contains("TexTools/xivModdingFramework")) { throw "The pinned TexTools framework submodule is missing." }
+          foreach ($removed in @(
+            "src/FFXIVLauncherEnhancer/Services/SqPackFontApplyService.cs",
+            "src/FFXIVLauncherEnhancer/Services/SqPackDataFileWriter.cs",
+            "src/FFXIVLauncherEnhancer/Services/SqPackIndexEditor.cs"
+          )) {
+            if (Test-Path $removed) { throw "The custom SqPack writer must not ship: $removed" }
+          }
+          $fontPackageService = Get-Content "src/FFXIVLauncherEnhancer/Services/SqPackFontPackageService.cs" -Raw
+          foreach ($required in @("ImportPackage(", "BuildApplyPlan(", "ComputeSha256(", "IsSupportedPackage(", "CreateOptionKey(")) {
+            if (-not $fontPackageService.Contains($required)) { throw "TTMP2 font package validation is missing: $required" }
+          }
+
+          $injectionService = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionService.cs" -Raw
+          foreach ($required in @("DalamudInjectionDiagnostics.BuildArguments(", "DalamudInjectionDiagnostics.IsSuccessful(", "dalamud.injector-", "dalamud.boot-", "TryReadInjectorOutputAsync(")) {
+            if (-not $injectionService.Contains($required)) { throw "Dalamud boot-aware injection diagnostics are missing: $required" }
+          }
+          $injectionDiagnostics = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionDiagnostics.cs" -Raw
+          foreach ($required in @('"Dalamud.Boot::Initialize returned"', '"Operation failed."', '"Done"', '--logname=', '"--fix-acl"', '"--se-debug-privilege"')) {
+            if (-not $injectionDiagnostics.Contains($required)) { throw "Official Injector result verification is missing: $required" }
+          }
+          $mainWindowCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          foreach ($required in @("injectionFailures.Add(", "Dalamud injection failed for PID(s):")) {
+            if (-not $mainWindowCode.Contains($required)) { throw "Failed injection status reporting is missing: $required" }
+          }
+
+          $fakeLaunch = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudInjectionService.cs" -Raw
+          if (-not $fakeLaunch.Contains("LaunchFakeTestSessionAsync(")) { throw "Official Dalamud Fake Launch service is missing." }
+          $command = Get-Content "src/FFXIVLauncherEnhancer/Services/DalamudFakeLaunchCommand.cs" -Raw
+          foreach ($required in @('"launch"', '"-f"', '"-m"', '"inject"', '"--no-plugin"')) {
+            if (-not $command.Contains($required)) { throw "Official Fake Launch command contract is missing: $required" }
+          }
+          $pathReader = Get-Content "src/FFXIVLauncherEnhancer/Services/XivLauncherGamePathReader.cs" -Raw
+          foreach ($required in @("launcherConfigV3.json", '"GamePath"', "ffxiv_dx11.exe")) {
+            if (-not $pathReader.Contains($required)) { throw "Read-only XIVLauncher game path detection is missing: $required" }
+          }
+
+          $mainXaml = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
+          if (-not $mainXaml.Contains('x:Name="CharacterSyncButton"')) { throw "Character Sync is missing from the main quick actions." }
+          if ($mainXaml.Contains('x:Name="FontsButton"')) { throw "The duplicate Fonts shortcut should be removed from the main window." }
+          if ($mainXaml.Contains('x:Name="FakeLaunchButton"')) { throw "Fake Launch should be moved out of the main quick actions." }
+
+          $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
+          foreach ($required in @('x:Name="ToolsSettingsTab"', 'x:Name="StartFakeLaunchTestButton"')) {
+            if (-not $settingsXaml.Contains($required)) { throw "Settings Tools UI is missing: $required" }
+          }
+          if ($settingsXaml.Contains('OpenSnippingToolButton') -or $settingsXaml.Contains('Screenshot Tool')) {
+            throw "An in-app screenshot launcher should not be added; use the keyboard screenshot shortcut."
+          }
+
+          $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
+          foreach ($required in @("RunFakeLaunchTestAsync(Window owner)", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session", "Key.PrintScreen", 'Arguments = "ms-screenclip:"', 'FileName = "explorer.exe"')) {
+            if (-not $mainCode.Contains($required)) { throw "Fake Launch or native PrtScn fallback is missing: $required" }
+          }
+
+          $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw
+          if ($settingsCode.Contains('OpenSnippingToolButton_Click') -or $settingsCode.Contains('SnippingTool.exe')) {
+            throw "The incorrect direct SnippingTool.exe launcher must not return."
+          }
+
+          $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
+          foreach ($required in @("RunFakeLaunchCommandTests()", "RunXivLauncherGamePathReaderTests()", "Fake Launch does not include account, password, OTP, or session-token arguments")) {
+            if (-not $tests.Contains($required)) { throw "Fake Launch safety tests are missing: $required" }
+          }
+          $testProject = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/FFXIVLauncherEnhancer.SessionTests.csproj" -Raw
+          foreach ($required in @("DalamudFakeLaunchCommand.cs", "XivLauncherGamePathReader.cs")) {
+            if (-not $testProject.Contains($required)) { throw "Fake Launch test source is not linked: $required" }
           }
 
       - name: Publish Windows x64
@@ -378,11 +702,29 @@ jobs:
         if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
         shell: pwsh
         run: |
-          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.1.0.0' }
+          $betaVersion = if ($env:BUILD_CHANNEL -eq 'Beta') { $env:APP_VERSION } else { '1.2.0.0' }
           dotnet publish src/FFXIVLauncherEnhancer/FFXIVLauncherEnhancer.csproj --configuration Release --runtime win-x64 --self-contained true -p:BuildChannel=Beta -p:Version=$betaVersion -p:AssemblyVersion=$betaVersion -p:FileVersion=$betaVersion -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/beta-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "BETA_VERSION=$betaVersion" >> $env:GITHUB_ENV
           Remove-Item artifacts/beta-win-x64/*.pdb -ErrorAction SilentlyContinue
+
+      - name: Verify TexTools runtime cache resources
+        if: github.event_name == 'pull_request' || env.BUILD_CHANNEL == 'Beta'
+        shell: pwsh
+        run: |
+          $requiredFiles = @(
+            "artifacts/beta-win-x64/Resources/SQL/CreateCacheDB.sql",
+            "artifacts/beta-win-x64/Resources/SQL/CreateRootCacheDB.sql",
+            "artifacts/beta-win-x64/Resources/DB/item_sets.db",
+            "artifacts/beta-win-x64/Resources/DB/shader_info.db",
+            "artifacts/beta-win-x64/Resources/DB/uv_heuristics.db",
+            "artifacts/beta-win-x64/Resources/SQL/CreateImportDB.sql",
+            "artifacts/beta-win-x64/Resources/SQL/CreateShaderDB.sql",
+            "artifacts/beta-win-x64/Resources/SQL/ShrinkShaderCache.sql"
+          )
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path $file)) { throw "Missing TexTools runtime resource in published Beta output: $file" }
+          }
 
       - name: Remove development symbols
         shell: pwsh

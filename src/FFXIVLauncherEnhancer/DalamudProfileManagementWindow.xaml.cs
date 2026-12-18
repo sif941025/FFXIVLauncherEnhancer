@@ -16,6 +16,10 @@ public partial class DalamudProfileManagementWindow : Window
     private readonly HashSet<string> _createdProfileIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _pendingDeleteIds = new(StringComparer.Ordinal);
 
+    private string L(string text) => LocalizationService.Translate(text, LocalizationService.CurrentLanguage);
+    private string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
+
     public IReadOnlyList<DalamudProfile> UpdatedProfiles { get; private set; } = [];
     public IReadOnlyDictionary<string, string> UpdatedAccountMappings { get; private set; } =
         new Dictionary<string, string>();
@@ -72,8 +76,8 @@ public partial class DalamudProfileManagementWindow : Window
         ProfileDescriptionTextBox.Text = profile.Description;
         var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
         ProfileUsageTextBlock.Text = assignedCount == 0
-            ? "No accounts are using this profile."
-            : $"{assignedCount} account(s) are using this profile.";
+            ? L("No accounts are using this profile.")
+            : F("{0} account(s) are using this profile.", assignedCount);
     }
 
     private void ShowCreatePanelButton_Click(object sender, RoutedEventArgs e)
@@ -94,7 +98,7 @@ public partial class DalamudProfileManagementWindow : Window
     {
         var sources = new List<ProfileSourceOption>
         {
-            new(BlankSourceId, "Completely blank (do not copy any plugins or settings)"),
+            new(BlankSourceId, L("Completely blank (do not copy any plugins or settings)")),
             new(SharedSourceId, DalamudProfileService.SharedProfileName)
         };
 
@@ -113,8 +117,8 @@ public partial class DalamudProfileManagementWindow : Window
             var sourceId = CopySourceComboBox.SelectedValue?.ToString();
             if (string.IsNullOrWhiteSpace(sourceId))
             {
-                MessageBox.Show(this, "Select a blank profile or a source profile to copy.",
-                    "Unable to Create Profile", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, L("Select a blank profile or a source profile to copy."),
+                    L("Unable to Create Profile"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -128,8 +132,8 @@ public partial class DalamudProfileManagementWindow : Window
             if (copyFromId is not null && DalamudProfileService.IsAnyGameRunning())
             {
                 MessageBox.Show(this,
-                    "Close all FFXIV game processes before copying a profile. This ensures the plugin list and profile files are complete.",
-                    "A game is currently running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    L("Close all FFXIV game processes before copying a profile. This ensures the plugin list and profile files are complete."),
+                    L("A game is currently running"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -146,7 +150,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Create Profile",
+            MessageBox.Show(this, L(ex.Message), L("Unable to Create Profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -180,16 +184,16 @@ public partial class DalamudProfileManagementWindow : Window
             ProfilesListBox.Items.Refresh();
             var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
             ProfileUsageTextBlock.Text = assignedCount == 0
-                ? "No accounts are using this profile."
-                : $"{assignedCount} account(s) are using this profile.";
+                ? L("No accounts are using this profile.")
+                : F("{0} account(s) are using this profile.", assignedCount);
 
             RefreshSourceOptions();
-            MessageBox.Show(this, "The profile name and description have been updated.",
-                "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, L("The profile name and description have been updated."),
+                L("Saved"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Save Profile",
+            MessageBox.Show(this, L(ex.Message), L("Unable to Save Profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -205,7 +209,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Open Profile Folder",
+            MessageBox.Show(this, L(ex.Message), L("Unable to Open Profile Folder"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -218,17 +222,16 @@ public partial class DalamudProfileManagementWindow : Window
         if (DalamudProfileService.IsAnyGameRunning())
         {
             MessageBox.Show(this,
-                "To prevent changes while the game is reading or writing plugin data, close all FFXIV game processes before deleting the profile.",
-                "A game is currently running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("To prevent changes while the game is reading or writing plugin data, close all FFXIV game processes before deleting the profile."),
+                L("A game is currently running"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var assignedCount = _profileService.CountAssignedAccounts(_workingSettings, profile.Id);
         var answer = MessageBox.Show(this,
-            $"Are you sure you want to delete \"{profile.Name}\"?\n\n" +
-            $"{assignedCount} account(s) are using this profile. They will automatically be switched back to \"{DalamudProfileService.SharedProfileName}\" after deletion.\n\n" +
-            "The folder will be moved to Enhancer's .trash folder and will not be permanently deleted immediately.",
-            "Delete Dalamud Profile", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            F("Are you sure you want to delete \"{0}\"?\n\n{1} account(s) are using this profile. They will automatically be switched back to \"{2}\" after deletion.\n\nThe folder will be moved to Enhancer's .trash folder and will not be permanently deleted immediately.",
+                profile.Name, assignedCount, DalamudProfileService.SharedProfileName),
+            L("Delete Dalamud Profile"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
         if (answer != MessageBoxResult.Yes)
             return;
@@ -256,8 +259,8 @@ public partial class DalamudProfileManagementWindow : Window
         if (_pendingDeleteIds.Count > 0 && DalamudProfileService.IsAnyGameRunning())
         {
             MessageBox.Show(this,
-                "FFXIV game processes are still running. Close all game processes before completing deletion.",
-                "A game is currently running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("FFXIV game processes are still running. Close all game processes before completing deletion."),
+                L("A game is currently running"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -274,7 +277,7 @@ public partial class DalamudProfileManagementWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Complete Profile Management",
+            MessageBox.Show(this, L(ex.Message), L("Unable to Complete Profile Management"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
