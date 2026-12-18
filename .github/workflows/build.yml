@@ -79,6 +79,12 @@ jobs:
           dotnet run --project tests/FFXIVLauncherEnhancer.SessionTests/FFXIVLauncherEnhancer.SessionTests.csproj --configuration Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify Traditional Chinese localization
+        shell: pwsh
+        run: |
+          ./scripts/VerifyTraditionalChineseLocalization.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Verify icon wiring in application windows and installer
         shell: pwsh
         run: |
