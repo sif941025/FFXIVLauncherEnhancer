@@ -70,7 +70,6 @@ public partial class LauncherSettingsWindow : Window
         LanguageComboBox.SelectedValue = SelectedLanguage;
         SelectedTheme = ThemeService.Normalize(theme);
         _initialTheme = SelectedTheme;
-        ThemeComboBox.DisplayMemberPath = nameof(ThemeOption.DisplayName);
         ThemeComboBox.SelectedValuePath = nameof(ThemeOption.Value);
         RefreshThemeOptions();
         Closed += (_, _) =>
