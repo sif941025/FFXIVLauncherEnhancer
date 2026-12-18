@@ -241,7 +241,7 @@
                                                 Margin="7,0,0,0"/>
                                     </Grid>
                                     <TextBlock x:Name="PenumbraDirectoryStatusTextBlock"
-                                               Text="Choose the Mod Directory shown in Penumbra Settings."
+                                               Text="Could not detect the folder. Browse to the Mod Directory shown in Penumbra Settings."
                                                FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
                                                TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
