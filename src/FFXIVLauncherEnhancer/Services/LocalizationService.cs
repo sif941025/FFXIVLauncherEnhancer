@@ -1838,7 +1838,7 @@ public static class LocalizationService
         ("Starting TexTools game-file transaction...", "正在啟動 TexTools 遊戲檔案交易..."),
         ("Starting TexTools Penumbra-folder transaction...", "正在啟動 TexTools Penumbra 資料夾交易..."),
         ("TexTools game-file transaction committed.", "TexTools 遊戲檔案交易已完成。"),
-        ("TexTools Penumbra-folder transaction committed.", "TexTools Penumbra 資料夾交易已完成。"),
+        ("Complete Penumbra mod folder created and refreshed.", "完整的 Penumbra 模組資料夾已建立並要求重新載入。"),
         ("Game-file imports require FFXIV closed. Penumbra imports create a separate mod folder and do not change DAT/INDEX files.", "遊戲檔案匯入前必須關閉 FFXIV。Penumbra 匯入會建立獨立的模組資料夾，不會修改 DAT／INDEX。"),
         ("Choose Mod File", "選擇模組檔案"),
         ("Choose Penumbra Folder", "選擇 Penumbra 資料夾"),
