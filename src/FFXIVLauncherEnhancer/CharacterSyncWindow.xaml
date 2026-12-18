@@ -170,11 +170,6 @@
                        TextTrimming="CharacterEllipsis"
                        ToolTip="{Binding DisplayName}"/>
         </DataTemplate>
-        <DataTemplate x:Key="AccountChoiceDisplayTemplate">
-            <TextBlock Text="{Binding DisplayName}"
-                       TextTrimming="CharacterEllipsis"
-                       ToolTip="{Binding DisplayName}"/>
-        </DataTemplate>
     </Window.Resources>
 
     <Grid Margin="20">
