@@ -849,7 +849,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                StatusTextBlock.Text = $"Unable to open program: {ex.Message}";
+                StatusTextBlock.Text = F("Unable to open program: {0}", ex.Message);
             }
             return;
         }
@@ -873,7 +873,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to open website: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to open website: {0}", ex.Message);
         }
     }
 
@@ -1057,8 +1057,8 @@ public partial class MainWindow : Window
 
         if (account is null || candidate is null)
         {
-            MessageBox.Show(this, "Select an account first and make sure a valid XIVLauncher.exe is configured in Settings.",
-                "Unable to Launch", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, L("Select an account first and make sure a valid XIVLauncher.exe is configured in Settings."),
+                L("Unable to Launch"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -1082,7 +1082,7 @@ public partial class MainWindow : Window
             var shouldRelaunch = _pendingRestartShouldRelaunch;
             ResetRestartConfirmation();
 
-            StatusTextBlock.Text = $"Closing {account.UserName}'s previously launched FFXIV processes...";
+            StatusTextBlock.Text = F("Closing {0}'s previously launched FFXIV processes...", account.UserName);
             var closed = _sessionTracker.ForceCloseAccountSessions(account.Id);
             var remaining = _sessionTracker.GetActiveSessions(account.Id);
             var translatedMode = LocalizationService.Translate(launchMode.ToDisplayName(), _settings.Language);
@@ -1132,7 +1132,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                StatusTextBlock.Text = $"Account {account.UserName}'s login process is still in progress. Waiting for the game process to start.";
+                StatusTextBlock.Text = F("Account {0}'s login process is still in progress. Waiting for the game process to start.", account.UserName);
                 return;
             }
         }
@@ -1220,7 +1220,7 @@ public partial class MainWindow : Window
                 "Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}",
                 _settings.Language,
                 ex.Message);
-            StatusTextBlock.Text = LocalizationService.Translate("Automatic character sync failed; login was cancelled.", _settings.Language) + " " + ex.Message;
+            StatusTextBlock.Text = L("Automatic character sync failed; login was cancelled.") + " " + ex.Message;
             MessageBox.Show(this,
                 message,
                 LocalizationService.Translate("Character sync blocked", _settings.Language),
@@ -1621,7 +1621,7 @@ public partial class MainWindow : Window
         _pendingRestartAccountId = null;
         _pendingRestartShouldRelaunch = false;
         _restartConfirmExpiresUtc = DateTime.MinValue;
-        LoginSelectedAccountButton.Content = "Launch Game";
+        LoginSelectedAccountButton.Content = L("Launch Game");
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
         RestartPromptTextBlock.Text = string.Empty;
@@ -1737,7 +1737,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Failed to read the XIVLauncher account list: {ex.Message}";
+            StatusTextBlock.Text = F("Failed to read the XIVLauncher account list: {0}", ex.Message);
         }
     }
 
@@ -2206,11 +2206,11 @@ public partial class MainWindow : Window
             _dalamudProfileService.SetAssignedProfileId(_settings, _selectedAccount.Id, selectedId);
             SaveSettings();
             UpdateDalamudProfileHint();
-            StatusTextBlock.Text = "Assigned " + _selectedAccount.UserName + " to the Dalamud plugin profile.";
+            StatusTextBlock.Text = F("Assigned {0} to the Dalamud plugin profile.", _selectedAccount.UserName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to change plugin profile",
+            MessageBox.Show(this, ex.Message, L("Unable to change plugin profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
         }
@@ -2232,7 +2232,7 @@ public partial class MainWindow : Window
         _dalamudProfileService.NormalizeSettings(_settings);
         SaveSettings();
         RefreshDalamudProfileSelector();
-        StatusTextBlock.Text = "Dalamud profile updated. Account profile assignments have been preserved.";
+        StatusTextBlock.Text = L("Dalamud profile updated. Account profile assignments have been preserved.");
     }
 
     private void CopyOtpButton_Click(object sender, RoutedEventArgs e)
@@ -2247,11 +2247,11 @@ public partial class MainWindow : Window
                 return;
 
             Clipboard.SetText(TotpGenerator.Generate(secret));
-            StatusTextBlock.Text = $"Copied {_selectedAccount.UserName}'s OTP code.";
+            StatusTextBlock.Text = F("Copied {0}'s OTP code.", _selectedAccount.UserName);
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to copy OTP: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to copy OTP: {0}", ex.Message);
         }
     }
 
@@ -2268,15 +2268,15 @@ public partial class MainWindow : Window
         try
         {
             _otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret);
-            account.OtpStatus = "OTP secret saved";
+            account.OtpStatus = L("OTP secret saved");
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = true;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"Account info saved for {account.UserName}. OTP codes will be generated automatically.";
+            StatusTextBlock.Text = F("Account info saved for {0}. OTP codes will be generated automatically.", account.UserName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Save Account Info",
+            MessageBox.Show(this, ex.Message, L("Unable to Save Account Info"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2320,16 +2320,16 @@ public partial class MainWindow : Window
         {
             _otpSecretStore.DeleteSecret(accountId);
             account.OtpStatus = account.UseOtp
-                ? "OTP enabled (manual entry available)" : "OTP is not enabled in XIVLauncher";
+                ? L("OTP enabled (manual entry available)") : L("OTP is not enabled in XIVLauncher");
             AccountsListBox.Items.Refresh();
             if (_selectedAccount?.Id == accountId)
                 DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"Deleted the OTP secret for account {accountName}.";
+            StatusTextBlock.Text = F("Deleted the OTP secret for account {0}.", accountName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to delete OTP secret",
+            MessageBox.Show(this, ex.Message, L("Unable to delete OTP secret"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2384,7 +2384,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            OtpCodeTextBlock.Text = "Error";
+            OtpCodeTextBlock.Text = L("Error");
             OtpCountdownTextBlock.Text = ex.Message;
             OtpCountdownProgressBar.Value = 0;
             CopyOtpButton.IsEnabled = false;
@@ -2427,9 +2427,9 @@ public partial class MainWindow : Window
 
             if (!update.HasUpdate)
             {
-                StatusTextBlock.Text = $"You are up to date (v{update.CurrentVersion}).";
-                MessageBox.Show(owner, $"Version v{update.CurrentVersion} is up to date.",
-                    "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                StatusTextBlock.Text = F("You are up to date (v{0}).", update.CurrentVersion);
+                MessageBox.Show(owner, F("Version v{0} is up to date.", update.CurrentVersion),
+                    L("Check for updates"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -2437,9 +2437,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Update failed: {ex.Message}";
-            MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
-                "Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            StatusTextBlock.Text = F("Update failed: {0}", ex.Message);
+            MessageBox.Show(owner, F("Update failed. Your current installation has not been changed.\n\n{0}", ex.Message),
+                L("Update Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -2459,7 +2459,7 @@ public partial class MainWindow : Window
                 SaveSettings();
                 if (owner is LauncherSettingsWindow skipSettingsWindow)
                     skipSettingsWindow.SetAutoCheckForUpdates(_settings.AutoCheckForUpdates);
-                StatusTextBlock.Text = $"Skipped v{update.LatestVersion}; you will be notified again when a newer version is available.";
+                StatusTextBlock.Text = F("Skipped v{0}; you will be notified again when a newer version is available.", update.LatestVersion);
                 break;
 
             case UpdatePromptChoice.NeverRemind:
@@ -2471,7 +2471,7 @@ public partial class MainWindow : Window
                 break;
 
             default:
-                StatusTextBlock.Text = $"Keeping the current version v{update.CurrentVersion}。";
+                StatusTextBlock.Text = F("Keeping the current version v{0}.", update.CurrentVersion);
                 break;
         }
     }
@@ -2482,7 +2482,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = L("Downloading update...");
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading update... {value:P0}");
+                StatusTextBlock.Text = F("Downloading update... {0:P0}", value));
 
 #if BETA_BUILD
             var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
@@ -2497,8 +2497,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = $"Update failed: {ex.Message}";
-            MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
-                "Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(owner, F("Update failed. Your current installation has not been changed.\n\n{0}", ex.Message),
+                L("Update Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -2510,7 +2510,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to save settings: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to save settings: {0}", ex.Message);
         }
     }
 }
