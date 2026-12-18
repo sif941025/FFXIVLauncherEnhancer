@@ -25,6 +25,7 @@ public partial class CharacterSyncWindow : Window
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
+        FitToWorkingArea();
 
         _settings = settings;
         _saveSettings = saveSettings;
@@ -60,6 +61,36 @@ public partial class CharacterSyncWindow : Window
     }
 
     private string L(string text) => LocalizationService.Translate(text, _settings.Language);
+
+    private void FitToWorkingArea()
+    {
+        var workArea = SystemParameters.WorkArea;
+        if (workArea.Width <= 0 || workArea.Height <= 0)
+            return;
+
+        var maxWidth = Math.Max(480, workArea.Width * 0.96);
+        var maxHeight = Math.Max(360, workArea.Height * 0.92);
+
+        MinWidth = Math.Min(MinWidth, maxWidth);
+        MinHeight = Math.Min(MinHeight, maxHeight);
+        MaxWidth = maxWidth;
+        MaxHeight = maxHeight;
+        Width = Math.Min(Width, maxWidth);
+        Height = Math.Min(Height, maxHeight);
+    }
+
+    private bool ConfirmContinueWhileGameRunning()
+    {
+        if (!CharacterSyncService.IsFfxivRunning())
+            return true;
+
+        return MessageBox.Show(
+            this,
+            L("A FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?"),
+            L("FFXIV is running"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning) == MessageBoxResult.Yes;
+    }
 
     private CharacterFolderChoice? SelectedSource => SourceCharacterComboBox.SelectedItem as CharacterFolderChoice;
     private CharacterFolderChoice? SelectedTarget => TargetCharacterComboBox.SelectedItem as CharacterFolderChoice;
@@ -281,6 +312,9 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
+        if (!ConfirmContinueWhileGameRunning())
+            return;
+
         try
         {
             SaveCurrentPreferences();
@@ -320,6 +354,9 @@ public partial class CharacterSyncWindow : Window
             return;
         }
 
+        if (!ConfirmContinueWhileGameRunning())
+            return;
+
         try
         {
             var snapshot = _service.GetLatestSnapshotDirectory(source.Id);
@@ -336,7 +373,7 @@ public partial class CharacterSyncWindow : Window
                 var refreshAnswer = MessageBox.Show(
                     this,
                     prompt + Environment.NewLine + Environment.NewLine +
-                    L("Close all FFXIV clients before saving a full-folder snapshot. The snapshot includes every file and subfolder, including chat logs."),
+                    L("The snapshot includes every file and subfolder, including chat logs."),
                     L("Create full-folder snapshot"),
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
@@ -360,7 +397,7 @@ public partial class CharacterSyncWindow : Window
             var answer = MessageBox.Show(
                 this,
                 LocalizationService.Format(
-                    "Copy the entire character folder from {0} to {1}? All matching files will be overwritten. Files that exist only in the target will be kept. A complete backup of the target folder will be created first. The copy includes subfolders and chat logs. Close all FFXIV clients before continuing.",
+                    "Copy the entire character folder from {0} to {1}? All matching files will be overwritten. Files that exist only in the target will be kept. A complete backup of the target folder will be created first. The copy includes subfolders and chat logs.",
                     _settings.Language, source.DisplayName, target.DisplayName),
                 L("Confirm full character folder sync"),
                 MessageBoxButton.YesNo,
@@ -396,6 +433,9 @@ public partial class CharacterSyncWindow : Window
             StatusTextBlock.Text = L("Select a target character first.");
             return;
         }
+
+        if (!ConfirmContinueWhileGameRunning())
+            return;
 
         var answer = MessageBox.Show(
             this,
