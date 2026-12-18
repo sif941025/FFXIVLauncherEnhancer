@@ -1121,7 +1121,7 @@ public partial class MainWindow : Window
                 // leave this account locked in a phantom "login in progress" state.
                 _pendingTrackingAccounts.Remove(account.Id);
                 _pendingLaunchProcesses.Remove(account.Id);
-                StatusTextBlock.Text = "The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...";
+                StatusTextBlock.Text = L("The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...");
                 RefreshAccountSessionStatuses();
             }
             else
@@ -2425,7 +2425,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            StatusTextBlock.Text = "Checking for Enhancer updates...";
+            StatusTextBlock.Text = L("Checking for Enhancer updates...");
             var update = await _updateService.CheckForUpdateAsync();
 
             if (!update.HasUpdate)
@@ -2470,7 +2470,7 @@ public partial class MainWindow : Window
                 SaveSettings();
                 if (owner is LauncherSettingsWindow neverSettingsWindow)
                     neverSettingsWindow.SetAutoCheckForUpdates(false);
-                StatusTextBlock.Text = "Automatic update notifications at startup have been disabled. You can still check for updates manually in Settings."; 
+                StatusTextBlock.Text = L("Automatic update notifications at startup have been disabled. You can still check for updates manually in Settings."); 
                 break;
 
             default:
@@ -2483,17 +2483,17 @@ public partial class MainWindow : Window
     {
         try
         {
-            StatusTextBlock.Text = "Downloading update...";
+            StatusTextBlock.Text = L("Downloading update...");
             var progress = new Progress<double>(value =>
                 StatusTextBlock.Text = $"Downloading update... {value:P0}");
 
 #if BETA_BUILD
             var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
-            StatusTextBlock.Text = "Download complete and SHA-256 verified. Applying the update and restarting...";
+            StatusTextBlock.Text = L("Download complete and SHA-256 verified. Applying the update and restarting...");
             _updateService.StartSelfUpdateAndExit(updatePath);
 #else
             var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
-            StatusTextBlock.Text = "Download complete and SHA-256 verified. Starting the installer...";
+            StatusTextBlock.Text = L("Download complete and SHA-256 verified. Starting the installer...");
             _updateService.StartInstallerAndExit(installerPath);
 #endif
         }
