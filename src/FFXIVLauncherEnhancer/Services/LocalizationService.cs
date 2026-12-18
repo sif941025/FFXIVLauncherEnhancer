@@ -2427,11 +2427,6 @@ public static class LocalizationService
             foreach (var column in gridView.Columns)
                 ApplyText(column, GridViewColumn.HeaderProperty, language);
         }
-        if (element is ListView listView && listView.View is GridView gridView)
-        {
-            foreach (var column in gridView.Columns)
-                ApplyText(column, GridViewColumn.HeaderProperty, language);
-        }
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
         if (element is Button)
