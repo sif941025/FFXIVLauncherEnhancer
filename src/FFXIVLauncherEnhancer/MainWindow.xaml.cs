@@ -1257,8 +1257,8 @@ public partial class MainWindow : Window
 
         if (usesIsolatedProfile && profile is null)
         {
-            MessageBox.Show(this, "The selected Dalamud profile was not found. Select a profile again.",
-                "Profile Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, L("The selected Dalamud profile was not found. Select a profile again."),
+                L("Profile Not Found"), MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
             return;
         }
@@ -1274,10 +1274,9 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 MessageBox.Show(this,
-                    "A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\n" +
-                    "Launch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n" +
-                    ex.Message,
-                    "Dalamud is not ready", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    F("A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\nLaunch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n{0}",
+                        ex.Message),
+                    L("Dalamud is not ready"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
