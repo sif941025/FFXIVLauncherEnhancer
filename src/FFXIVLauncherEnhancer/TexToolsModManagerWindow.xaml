@@ -43,7 +43,7 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
             <TextBlock Text="TexTools Mod Manager" FontSize="25" FontWeight="SemiBold"/>
-            <TextBlock Text="Import supported mod packs with TexTools native readers and transaction engine. Choose an import destination before writing."
+            <TextBlock Text="Import supported mod packs with TexTools native readers. Choose whether to write game files or create a complete Penumbra mod folder."
                        FontSize="12" Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap" Margin="0,5,0,0"/>
         </StackPanel>
