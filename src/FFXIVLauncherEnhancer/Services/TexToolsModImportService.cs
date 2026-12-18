@@ -148,7 +148,6 @@ public sealed class TexToolsModImportService
 
             try
             {
-                ModTransactionSettings transactionSettings;
                 if (writesGameFiles)
                 {
                     // Re-check immediately before starting the write transaction. The game
@@ -156,13 +155,15 @@ public sealed class TexToolsModImportService
                     TexToolsFontModService.EnsureNoGameClientProcesses();
                     XivCache.GameWriteEnabled = true;
 
-                    transactionSettings = new ModTransactionSettings
+                    var transactionSettings = new ModTransactionSettings
                     {
                         StorageType = EFileStorageType.CompressedIndividual,
                         Target = ETransactionTarget.GameFiles,
                         TargetPath = sqPackDirectory,
                         Unsafe = false
                     };
+                    ModTransaction.SetDefaultTransactionSettings(transactionSettings);
+                    defaultSettingsChanged = true;
                 }
                 else
                 {
@@ -182,39 +183,94 @@ public sealed class TexToolsModImportService
                             "The selected source folder is the Penumbra Mod Directory itself. Choose an individual mod folder or a mod package file instead.");
                     }
 
-                    // The framework writes a standalone Penumbra-style mod folder here,
-                    // rather than writing any FFXIV DAT/INDEX resources.
                     Directory.CreateDirectory(destinationPath);
                     destinationDirectoryCreated = true;
-
-                    transactionSettings = new ModTransactionSettings
-                    {
-                        StorageType = EFileStorageType.UncompressedIndividual,
-                        Target = ETransactionTarget.PenumbraModFolder,
-                        TargetPath = destinationPath,
-                        Unsafe = false
-                    };
                 }
-
-                ModTransaction.SetDefaultTransactionSettings(transactionSettings);
-                defaultSettingsChanged = true;
 
                 List<string> imported;
                 List<string> notImported;
                 float duration;
+                bool? penumbraReloadSucceeded = null;
 
                 progress?.Report(new TexToolsModImportProgress(
                     0, 0,
                     writesGameFiles
                         ? "Starting TexTools game-file transaction..."
-                        : "Starting TexTools Penumbra-folder transaction..."));
+                        : "Preparing a complete Penumbra mod folder..."));
 
-                if (preview.PackageType == TTMP.EModpackType.Pmp)
+                if (!writesGameFiles)
+                {
+                    var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                    var targetDirectory = destinationPath
+                        ?? throw new InvalidOperationException("The Penumbra destination folder was not prepared.");
+
+                    if (preview.PackageType == TTMP.EModpackType.Pmp)
+                    {
+                        // PMP sources already contain Penumbra's complete native structure.
+                        // Copy the package as-is instead of applying only its currently
+                        // selected resources through PMP.ImportPMP, which creates a flat mod.
+                        CopyDirectoryContents(preview.WorkingDirectory, targetDirectory);
+                    }
+                    else
+                    {
+                        // Convert the complete TTMP wizard model directly into a native
+                        // Penumbra mod folder. WritePmp emits meta.json, default_mod.json,
+                        // group_*.json and each option's own resource payload.
+                        if (preview.WizardData.DataPages
+                            .SelectMany(page => page.Groups)
+                            .Any(group => group.GroupType == EGroupType.Combining))
+                        {
+                            throw new InvalidDataException(
+                                "This TTMP contains a Combining option group that the pinned TexTools framework cannot export to PMP. The import was stopped rather than silently discarding its options.");
+                        }
+
+                        try
+                        {
+                            await preview.WizardData.WritePmp(
+                                targetDirectory,
+                                zip: false,
+                                saveExtraFiles: true).ConfigureAwait(false);
+                        }
+                        catch (NotImplementedException ex)
+                        {
+                            throw new InvalidDataException(
+                                "This TTMP contains an option type that the pinned TexTools framework cannot convert to a Penumbra mod while preserving its settings. No flattened import was performed.",
+                                ex);
+                        }
+                    }
+
+                    var metaPath = Path.Combine(targetDirectory, "meta.json");
+                    if (!File.Exists(metaPath))
+                        throw new InvalidDataException(
+                            "The Penumbra mod folder was created without meta.json. The import was not accepted as complete.");
+
+                    imported = Directory.EnumerateFiles(targetDirectory, "*", SearchOption.AllDirectories)
+                        .Select(path => Path.GetRelativePath(targetDirectory, path).Replace('\\\\', '/'))
+                        .ToList();
+                    notImported = [];
+                    stopwatch.Stop();
+                    duration = (float)stopwatch.Elapsed.TotalSeconds;
+
+                    // Match the framework's native Penumbra refresh behaviour used by its
+                    // PenumbraModFolder transaction target.
+                    var modFolderName = new DirectoryInfo(targetDirectory).Name;
+                    penumbraReloadSucceeded = await PenumbraAPI.ReloadMod(modFolderName).ConfigureAwait(false);
+                    if (XivCache.FrameworkSettings.PenumbraRedrawMode ==
+                        FrameworkSettings.EPenumbraRedrawMode.RedrawAll)
+                    {
+                        await PenumbraAPI.Redraw().ConfigureAwait(false);
+                    }
+                    else if (XivCache.FrameworkSettings.PenumbraRedrawMode ==
+                             FrameworkSettings.EPenumbraRedrawMode.RedrawSelf)
+                    {
+                        await PenumbraAPI.RedrawSelf().ConfigureAwait(false);
+                    }
+                }
+                else if (preview.PackageType == TTMP.EModpackType.Pmp)
                 {
                     var pmp = preview.Pmp
                         ?? throw new InvalidDataException("The loaded Penumbra package data is missing.");
 
-                    // Apply the user's current choices to the native Penumbra JSON model.
                     preview.WizardData.FinalizePmpSelections();
                     var result = await PMP.ImportPMP(
                         pmp,
@@ -225,66 +281,6 @@ public sealed class TexToolsModImportService
                     imported = result.Imported ?? [];
                     notImported = result.NotImported ?? [];
                     duration = result.Duration;
-                }
-                else if (target == TexToolsModImportTarget.PenumbraModFolder)
-                {
-                    // A TTMP's selected-resource list is sufficient for a flat game-file
-                    // import, but it discards the original wizard structure. Convert the
-                    // complete WizardData model to a PMP first so Penumbra receives the
-                    // original pages, groups, option types, descriptions, images, default
-                    // selections, and per-option file/manipulation payloads.
-                    var temporaryPmpPath = Path.Combine(
-                        Path.GetTempPath(),
-                        "FFXIVLauncherEnhancer-" + Guid.NewGuid().ToString("N") + ".pmp");
-                    string? convertedPmpDirectory = null;
-                    try
-                    {
-                        if (preview.WizardData.DataPages
-                            .SelectMany(page => page.Groups)
-                            .Any(group => group.GroupType == EGroupType.Combining))
-                        {
-                            throw new InvalidDataException(
-                                "This TTMP contains a Combining option group. The pinned TexTools framework does not support converting that group to PMP yet, so the import was stopped rather than silently flattening or losing its options.");
-                        }
-
-                        await preview.WizardData.WritePmp(
-                            temporaryPmpPath,
-                            zip: true,
-                            saveExtraFiles: true).ConfigureAwait(false);
-
-                        var converted = await PMP.LoadPMP(
-                            temporaryPmpPath,
-                            jsonOnly: false,
-                            includeImages: true).ConfigureAwait(false);
-                        convertedPmpDirectory = converted.path;
-
-                        var result = await PMP.ImportPMP(
-                            converted.pmp,
-                            converted.path,
-                            settings,
-                            tx: null).ConfigureAwait(false);
-
-                        imported = result.Imported ?? [];
-                        notImported = result.NotImported ?? [];
-                        duration = result.Duration;
-                    }
-                    catch (NotImplementedException ex)
-                    {
-                        throw new InvalidDataException(
-                            "This TTMP contains an option type that the pinned TexTools framework cannot convert to a Penumbra mod while preserving its settings. No flattened import was performed, because that would silently remove the original options.",
-                            ex);
-                    }
-                    finally
-                    {
-                        if (!string.IsNullOrWhiteSpace(convertedPmpDirectory))
-                            IOUtil.DeleteTempDirectory(convertedPmpDirectory);
-
-                        if (File.Exists(temporaryPmpPath))
-                        {
-                            try { File.Delete(temporaryPmpPath); }
-                            catch { /* Best-effort cleanup of the temporary conversion archive. */ }
-                        }
-                    }
                 }
                 else
                 {
@@ -328,7 +324,8 @@ public sealed class TexToolsModImportService
                     duration,
                     imported,
                     notImported,
-                    destinationPath);
+                    destinationPath,
+                    penumbraReloadSucceeded);
             }
             finally
             {
@@ -359,6 +356,36 @@ public sealed class TexToolsModImportService
         finally
         {
             TexToolsFontModService.OperationGate.Release();
+        }
+    }
+
+    private static void CopyDirectoryContents(string sourceDirectory, string destinationDirectory)
+    {
+        var sourceRoot = Path.GetFullPath(sourceDirectory);
+        Directory.CreateDirectory(destinationDirectory);
+
+        foreach (var directory in Directory.EnumerateDirectories(
+                     sourceRoot, "*", SearchOption.AllDirectories))
+        {
+            var info = new DirectoryInfo(directory);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                continue;
+
+            var relative = Path.GetRelativePath(sourceRoot, directory);
+            Directory.CreateDirectory(Path.Combine(destinationDirectory, relative));
+        }
+
+        foreach (var file in Directory.EnumerateFiles(
+                     sourceRoot, "*", SearchOption.AllDirectories))
+        {
+            var info = new FileInfo(file);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                continue;
+
+            var relative = Path.GetRelativePath(sourceRoot, file);
+            var target = Path.Combine(destinationDirectory, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: false);
         }
     }
 
@@ -758,7 +785,8 @@ public sealed record TexToolsModImportResult(
     float DurationSeconds,
     IReadOnlyList<string> ImportedPaths,
     IReadOnlyList<string> NotImportedPaths,
-    string? DestinationPath = null);
+    string? DestinationPath = null,
+    bool? PenumbraReloadSucceeded = null);
 
 public sealed record TexToolsInstalledModPack(
     string Name,
