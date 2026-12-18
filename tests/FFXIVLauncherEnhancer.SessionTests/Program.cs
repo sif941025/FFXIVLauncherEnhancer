@@ -46,8 +46,36 @@ foreach (var test in cases)
         failures++;
 }
 
+var fallbackCases = new (string Name, int Pid, DateTime Start, string ProcessName, TrackedGameSession Session, bool Expected)[]
+{
+    ("matching PID/start/game name is accepted when MainModule is inaccessible",
+        42000, started, "ffxiv_dx11", expected, true),
+    ("legacy FFXIV executable name is accepted by the fallback",
+        42000, started, "ffxiv", expected with
+        {
+            GameExecutablePath = @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv.exe"
+        }, true),
+    ("a different process name is rejected even when the PID matches",
+        42000, started, "notepad", expected, false),
+    ("a reused PID with a different start time is rejected",
+        42000, started.AddMinutes(5), "ffxiv_dx11", expected, false),
+    ("a different PID is rejected by the fallback",
+        42001, started, "ffxiv_dx11", expected, false)
+};
+
+foreach (var test in fallbackCases)
+{
+    var actual = GameSessionTracker.MatchesTrackedProcessFallbackIdentity(
+        test.Session, test.Pid, test.Start, test.ProcessName);
+
+    var passed = actual == test.Expected;
+    Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {test.Name} (expected={test.Expected}, actual={actual})");
+    if (!passed)
+        failures++;
+}
+
 Console.WriteLine();
-Console.WriteLine($"{cases.Length - failures}/{cases.Length} process identity tests passed.");
+Console.WriteLine($"{cases.Length + fallbackCases.Length - failures}/{cases.Length + fallbackCases.Length} process identity tests passed.");
 
 var profileFailures = RunDalamudProfileTests();
 failures += profileFailures;

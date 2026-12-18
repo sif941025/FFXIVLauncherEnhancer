@@ -1085,35 +1085,30 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var relaunchAfterClose = existingSessions.Any(session => session.LaunchMode != launchMode);
             ResetRestartConfirmation();
 
             StatusTextBlock.Text = $"Closing {account.UserName}'s previously launched FFXIV processes...";
             var closed = _sessionTracker.ForceCloseAccountSessions(account.Id);
             var remaining = _sessionTracker.GetActiveSessions(account.Id);
+            var translatedMode = LocalizationService.Translate(launchMode.ToDisplayName(), _settings.Language);
 
             if (remaining.Count > 0)
             {
-                var pids = string.Join(", ", remaining.Select(x => x.GameProcessId));
-                MessageBox.Show(this,
-                    $"Some game processes could not be closed (PIDs: {pids}). To prevent launching the same account twice, login will not continue.\n\nMake sure the game is not running as administrator and that Enhancer and the game are running with the same permission level.",
-                    "Unable to close previous game", MessageBoxButton.OK, MessageBoxImage.Warning);
-                RefreshAccountSessionStatuses();
-                return;
+                var remainingPids = string.Join(", ", remaining.Select(x => x.GameProcessId));
+                StatusTextBlock.Text = LocalizationService.FormatForceCloseAttemptStatus(
+                    remainingPids, translatedMode, _settings.Language);
             }
-
-            var closedPids = closed.Count == 0
-                ? "-"
-                : string.Join(", ", closed.Select(x => x.GameProcessId));
-            if (!relaunchAfterClose)
+            else
             {
-                StatusTextBlock.Text = LocalizationService.FormatClosedSessionStatus(closedPids, _settings.Language);
-                RefreshAccountSessionStatuses();
-                return;
+                var closedPids = closed.Count == 0
+                    ? "-"
+                    : string.Join(", ", closed.Select(x => x.GameProcessId));
+                StatusTextBlock.Text = LocalizationService.FormatRelaunchStatus(
+                    closedPids, translatedMode, _settings.Language);
             }
 
-            var translatedMode = LocalizationService.Translate(launchMode.ToDisplayName(), _settings.Language);
-            StatusTextBlock.Text = LocalizationService.FormatRelaunchStatus(closedPids, translatedMode, _settings.Language);
+            // Force-close is best-effort. Even if Windows cannot confirm that every
+            // previous process exited, the user's confirmed launch request continues.
             RefreshAccountSessionStatuses();
         }
         else
@@ -1166,6 +1161,15 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return false;
+        }
+
+        // Never modify per-character files while any FFXIV process may still be
+        // running. However, a failed best-effort force-close must not block login.
+        if (CharacterSyncService.IsFfxivRunning())
+        {
+            StatusTextBlock.Text = LocalizationService.FormatCharacterSyncSkippedForRunningGame(
+                _settings.Language);
+            return true;
         }
 
         try
@@ -1558,7 +1562,8 @@ public partial class MainWindow : Window
     {
         _pendingRestartAccountId = account.Id;
         _pendingRestartMode = launchMode;
-        _pendingRestartShouldRelaunch = sessions.Any(session => session.LaunchMode != launchMode);
+        // The confirmation always means: attempt force-close, then launch the selected mode.
+        _pendingRestartShouldRelaunch = true;
         _restartConfirmExpiresUtc = DateTime.UtcNow.AddSeconds(8);
         _restartConfirmTimer.Start();
 

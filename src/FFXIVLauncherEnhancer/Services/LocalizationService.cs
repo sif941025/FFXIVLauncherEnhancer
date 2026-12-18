@@ -1808,6 +1808,34 @@ public static class LocalizationService
         return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, processList, launchMode);
     }
 
+    public static string FormatForceCloseAttemptStatus(
+        string remainingPids,
+        string launchMode,
+        string? language)
+    {
+        var template = Normalize(language) switch
+        {
+            Japanese => "以前のゲームプロセスを閉じるよう試みましたが、終了を確認できない PID があります（{0}）。「{1}」モードの起動は続行します。",
+            German => "Das Schließen vorheriger Spielprozesse wurde versucht, aber das Beenden konnte für folgende PIDs nicht bestätigt werden ({0}). Der Start im Modus „{1}“ wird trotzdem fortgesetzt.",
+            French => "La fermeture des processus précédents a été tentée, mais leur arrêt n’a pas pu être confirmé pour les PID suivants ({0}). Le lancement en mode « {1} » continue malgré tout.",
+            TraditionalChinese => "已嘗試強制關閉先前的遊戲程序，但仍無法確認以下 PID 已退出（{0}）。仍會繼續啟動「{1}」模式。",
+            _ => "A force-close was attempted, but Windows could not confirm that these previous game processes exited (PIDs: {0}). Continuing to launch in \"{1}\" mode."
+        };
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, remainingPids, launchMode);
+    }
+
+    public static string FormatCharacterSyncSkippedForRunningGame(string? language)
+    {
+        return Normalize(language) switch
+        {
+            Japanese => "以前の FFXIV プロセスがまだ実行中の可能性があるため、キャラクター設定の自動同期をスキップしました。設定ファイルは変更せず、ログインを続行します。",
+            German => "Da möglicherweise noch ein vorheriger FFXIV-Prozess läuft, wurde die automatische Charaktersynchronisierung übersprungen. Es wurden keine Einstellungsdateien geändert; die Anmeldung wird fortgesetzt.",
+            French => "Un ancien processus FFXIV peut encore être actif. La synchronisation automatique du personnage a été ignorée, aucun fichier de configuration n’a été modifié et la connexion continue.",
+            TraditionalChinese => "可能仍有先前的 FFXIV 程序執行，因此已略過自動角色設定同步；不會修改角色設定檔，並會繼續登入。",
+            _ => "A previous FFXIV process may still be running, so automatic character sync was skipped. No character settings were changed; login will continue."
+        };
+    }
+
     public static string FormatProgramLaunchFailure(string shortcutName, string? language)
     {
         var template = Normalize(language) switch
