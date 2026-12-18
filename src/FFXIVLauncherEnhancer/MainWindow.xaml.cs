@@ -386,17 +386,6 @@ public partial class MainWindow : Window
         await OpenSettingsAsync(focusQuickLinks: false);
     }
 
-    private void FontsButton_Click(object sender, RoutedEventArgs e)
-    {
-        // Fonts are mod packs too. Reuse the same native TexTools manager and
-        // open it with the Font filter rather than maintaining a separate importer.
-        var window = new TexToolsModManagerWindow(_settings.Language, showOnlyFontMods: true)
-        {
-            Owner = this
-        };
-        window.ShowDialog();
-    }
-
     private void ModsButton_Click(object sender, RoutedEventArgs e)
     {
         var window = new TexToolsModManagerWindow(_settings.Language)
@@ -465,7 +454,8 @@ public partial class MainWindow : Window
             rollbackBackup is not null,
             rollbackBackup?.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese),
             _settings.Language,
-            _settings.Theme)
+            _settings.Theme,
+            RunFakeLaunchTestAsync)
         {
             Owner = this
         };
@@ -940,14 +930,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void FakeLaunchButton_Click(object sender, RoutedEventArgs e)
+    private async Task RunFakeLaunchTestAsync(Window owner)
     {
         if (_isFakeLaunchRunning)
             return;
 
         if (DalamudProfileService.IsAnyGameRunning())
         {
-            MessageBox.Show(this,
+            MessageBox.Show(owner,
                 LocalizationService.Translate(
                     "Close every FFXIV game process before starting a separate Fake Launch test session.",
                     _settings.Language),
@@ -971,7 +961,7 @@ public partial class MainWindow : Window
                 Multiselect = false
             };
 
-            if (dialog.ShowDialog(this) != true)
+            if (dialog.ShowDialog(owner) != true)
                 return;
 
             gameExecutablePath = Path.GetFullPath(dialog.FileName);
@@ -979,7 +969,7 @@ public partial class MainWindow : Window
 
         if (!Path.GetFileName(gameExecutablePath).Equals("ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show(this,
+            MessageBox.Show(owner,
                 LocalizationService.Translate(
                     "Select the installed FFXIV DirectX 11 executable (game\\ffxiv_dx11.exe).",
                     _settings.Language),
@@ -992,7 +982,7 @@ public partial class MainWindow : Window
         _settings.TestGameExecutablePath = gameExecutablePath;
         SaveSettings();
 
-        var pluginChoice = MessageBox.Show(this,
+        var pluginChoice = MessageBox.Show(owner,
             LocalizationService.Translate(
                 "This uses the official Dalamud Injector Fake Launch mode with local development arguments. It does not read or submit XIVLauncher account credentials, does not create an authenticated online session, and cannot enter online characters or servers.\n\nChoose Yes to load plugins from the shared Dalamud profile, No to load Dalamud only, or Cancel to abort.",
                 _settings.Language),
@@ -1006,7 +996,6 @@ public partial class MainWindow : Window
 
         var loadPlugins = pluginChoice == MessageBoxResult.Yes;
         _isFakeLaunchRunning = true;
-        FakeLaunchButton.IsEnabled = false;
 
         try
         {
@@ -1041,7 +1030,7 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = LocalizationService.Format(
                 "Fake Launch failed: {0}", _settings.Language, ex.Message);
-            MessageBox.Show(this,
+            MessageBox.Show(owner,
                 LocalizationService.Format(
                     "Unable to start the Fake Launch test session.\n\n{0}",
                     _settings.Language,
@@ -1053,7 +1042,6 @@ public partial class MainWindow : Window
         finally
         {
             _isFakeLaunchRunning = false;
-            FakeLaunchButton.IsEnabled = true;
         }
     }
 

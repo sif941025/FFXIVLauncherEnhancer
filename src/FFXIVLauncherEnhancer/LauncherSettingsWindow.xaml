@@ -229,6 +229,42 @@
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
+                <TabItem x:Name="ToolsSettingsTab" Header="Tools">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="12">
+                            <Border Background="{DynamicResource ThemeBrush_191F2B}"
+                                    BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                                    BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Fake Launch Test Mode" FontSize="16" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Run the official Dalamud local Fake Launch mode for testing. It does not use XIVLauncher account credentials or sign in to online services."
+                                               Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                    <Button x:Name="StartFakeLaunchTestButton" Content="Start Fake Launch (Test)"
+                                            Click="StartFakeLaunchTestButton_Click"
+                                            HorizontalAlignment="Left"
+                                            Background="{DynamicResource ThemeBrush_5140A5}"
+                                            BorderBrush="{DynamicResource ThemeBrush_8069E8}"
+                                            Foreground="{DynamicResource AccentForegroundBrush}"
+                                            Margin="0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource ThemeBrush_191F2B}"
+                                    BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                                    BorderThickness="1" CornerRadius="10" Padding="14">
+                                <StackPanel>
+                                    <TextBlock Text="Screenshot Tool" FontSize="16" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Enhancer runs with administrator permissions. The standard Windows screenshot overlay may not capture an elevated window reliably. This opens Snipping Tool from the same permission level so you can capture this app."
+                                               Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                    <Button x:Name="OpenSnippingToolButton" Content="Open Snipping Tool (Administrator)"
+                                            Click="OpenSnippingToolButton_Click"
+                                            HorizontalAlignment="Left" Margin="0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
                 <TabItem x:Name="InterfaceSettingsTab" Header="Interface">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="12">                

@@ -1693,7 +1693,17 @@ public static class LocalizationService
 ("Automatic character sync failed; login was cancelled.", "自動角色同步失敗，已取消登入。"),
 ("Automatic character sync completed: {0} file(s).", "自動角色同步完成：已套用 {0} 個檔案。"),
 ("Snapshot saved {0} file(s), but these selected files were not found: {1}", "快照已儲存 {0} 個檔案，但找不到以下已勾選檔案：{1}"),
-("Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}", "自動角色同步失敗。為避免以錯誤角色設定啟動，已取消登入。\n\n{0}")
+("Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}", "自動角色同步失敗。為避免以錯誤角色設定啟動，已取消登入。\n\n{0}"),
+        ("Tools", "工具"),
+        ("Fake Launch Test Mode", "Fake Launch 測試模式"),
+        ("Run the official Dalamud local Fake Launch mode for testing. It does not use XIVLauncher account credentials or sign in to online services.", "使用 Dalamud 官方本機 Fake Launch 模式進行測試，不會使用 XIVLauncher 帳號憑證，也不會登入線上服務。"),
+        ("Start Fake Launch (Test)", "啟動 Fake Launch（測試）"),
+        ("Screenshot Tool", "截圖工具"),
+        ("Enhancer runs with administrator permissions. The standard Windows screenshot overlay may not capture an elevated window reliably. This opens Snipping Tool from the same permission level so you can capture this app.", "Enhancer 以系統管理員權限執行。Windows 一般截圖浮層可能無法穩定擷取提升權限的視窗；此按鈕會以相同權限開啟剪取工具，方便截取 Enhancer。"),
+        ("Open Snipping Tool (Administrator)", "以系統管理員權限開啟剪取工具"),
+        ("Snipping Tool could not be found in the Windows system directory.", "在 Windows 系統資料夾中找不到剪取工具。"),
+        ("Unable to open Snipping Tool.\n\n{0}", "無法開啟剪取工具。\n\n{0}")
+
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>

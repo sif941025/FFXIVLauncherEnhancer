@@ -28,6 +28,7 @@ public partial class LauncherSettingsWindow : Window
     private readonly Action? _syncAccounts;
     private readonly Func<Window, Task>? _installBetaAsync;
     private readonly Func<Window, Task>? _rollbackStableAsync;
+    private readonly Func<Window, Task>? _runFakeLaunchAsync;
     private readonly ObservableCollection<QuickLinkSetting> _builtInLinks = [];
     private readonly ObservableCollection<QuickLinkSetting> _customLinks = [];
 
@@ -59,7 +60,8 @@ public partial class LauncherSettingsWindow : Window
         bool hasRollbackBackup = false,
         string? rollbackBackupStatus = null,
         string? language = null,
-        string? theme = null)
+        string? theme = null,
+        Func<Window, Task>? runFakeLaunchAsync = null)
     {
         InitializeComponent();
         WindowIconHelper.TryApply(this);
@@ -92,6 +94,7 @@ public partial class LauncherSettingsWindow : Window
         _syncAccounts = syncAccounts;
         _installBetaAsync = installBetaAsync;
         _rollbackStableAsync = rollbackStableAsync;
+        _runFakeLaunchAsync = runFakeLaunchAsync;
 
         // Built-in shortcuts are retired from the UI. Keep their settings disabled
         // so only shortcuts explicitly added in the unified list appear on the main screen.
@@ -147,6 +150,68 @@ public partial class LauncherSettingsWindow : Window
 
         SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
         ThemeService.Apply(SelectedTheme);
+    }
+
+    private async void StartFakeLaunchTestButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_runFakeLaunchAsync is null)
+            return;
+
+        StartFakeLaunchTestButton.IsEnabled = false;
+        try
+        {
+            await _runFakeLaunchAsync(this);
+        }
+        finally
+        {
+            StartFakeLaunchTestButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenSnippingToolButton_Click(object sender, RoutedEventArgs e)
+    {
+        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var snippingToolPath = Path.Combine(systemDirectory, "SnippingTool.exe");
+
+        if (!File.Exists(snippingToolPath))
+        {
+            MessageBox.Show(this,
+                LocalizationService.Translate(
+                    "Snipping Tool could not be found in the Windows system directory.",
+                    SelectedLanguage),
+                LocalizationService.Translate("Screenshot Tool", SelectedLanguage),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            // Start directly from this elevated application. The child process
+            // inherits Enhancer's integrity level and can capture the admin window.
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = snippingToolPath,
+                WorkingDirectory = systemDirectory,
+                UseShellExecute = false
+            };
+            startInfo.ArgumentList.Add("/clip");
+
+            using var process = Process.Start(startInfo);
+            if (process is null)
+                throw new InvalidOperationException("Windows did not start Snipping Tool.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this,
+                LocalizationService.Format(
+                    "Unable to open Snipping Tool.\n\n{0}",
+                    SelectedLanguage,
+                    ex.Message),
+                LocalizationService.Translate("Screenshot Tool", SelectedLanguage),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void LauncherSettingsWindow_PreviewKeyDown(object sender, KeyEventArgs e)

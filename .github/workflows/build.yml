@@ -553,10 +553,23 @@ jobs:
           }
 
           $mainXaml = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml" -Raw
-          if (-not $mainXaml.Contains('x:Name="FakeLaunchButton"')) { throw "Main window Fake Launch test button is missing." }
+          if (-not $mainXaml.Contains('x:Name="CharacterSyncButton"')) { throw "Character Sync is missing from the main quick actions." }
+          if ($mainXaml.Contains('x:Name="FontsButton"')) { throw "The duplicate Fonts shortcut should be removed from the main window." }
+          if ($mainXaml.Contains('x:Name="FakeLaunchButton"')) { throw "Fake Launch should be moved out of the main quick actions." }
+
+          $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
+          foreach ($required in @('x:Name="ToolsSettingsTab"', 'x:Name="StartFakeLaunchTestButton"', 'x:Name="OpenSnippingToolButton"')) {
+            if (-not $settingsXaml.Contains($required)) { throw "Settings Tools UI is missing: $required" }
+          }
+
           $mainCode = Get-Content "src/FFXIVLauncherEnhancer/MainWindow.xaml.cs" -Raw
-          foreach ($required in @("FakeLaunchButton_Click", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session")) {
+          foreach ($required in @("RunFakeLaunchTestAsync(Window owner)", "LaunchFakeTestSessionAsync(", "does not create an authenticated online session")) {
             if (-not $mainCode.Contains($required)) { throw "Fake Launch guard or UI flow is missing: $required" }
+          }
+
+          $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw
+          foreach ($required in @('OpenSnippingToolButton_Click', 'SnippingTool.exe', 'ArgumentList.Add("/clip")')) {
+            if (-not $settingsCode.Contains($required)) { throw "Snipping Tool launch support is missing: $required" }
           }
 
           $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
