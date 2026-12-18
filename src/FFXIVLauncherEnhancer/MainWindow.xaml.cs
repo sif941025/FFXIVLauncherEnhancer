@@ -61,6 +61,9 @@ public partial class MainWindow : Window
         BetaUpdateButton.Visibility = AppBuildChannel.IsBeta ? Visibility.Visible : Visibility.Collapsed;
 
         _settings = _settingsStore.Load();
+        _settings.CharacterFolderLabels ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        _settings.CharacterSyncSelectedFiles ??= ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
+        _settings.CharacterSyncAccountMappings ??= [];
         _settings.Language = LocalizationService.Normalize(_settings.Language);
         _settings.Theme = ThemeService.Normalize(_settings.Theme);
         ThemeService.Apply(_settings.Theme);
@@ -880,6 +883,19 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CharacterSyncButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new CharacterSyncWindow(
+            _settings,
+            _accounts.ToList(),
+            _gamePathReader.ReadGameExecutablePath(),
+            SaveSettings)
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+    }
+
     private async void OpenXivLauncherQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
         await OpenXivLauncherAsync();
@@ -1128,11 +1144,87 @@ public partial class MainWindow : Window
         await LaunchAccountAsync(account, candidate, launchMode);
     }
 
+    private bool TryApplyAutomaticCharacterSync(XivLauncherAccount account)
+    {
+        var mapping = _settings.CharacterSyncAccountMappings?.FirstOrDefault(item =>
+            string.Equals(item.AccountId, account.Id, StringComparison.OrdinalIgnoreCase));
+        if (mapping is null)
+            return true;
+
+        if (string.IsNullOrWhiteSpace(account.CharacterName) ||
+            string.IsNullOrWhiteSpace(account.CharacterWorld) ||
+            !string.Equals(account.CharacterName.Trim(), mapping.CharacterName.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(account.CharacterWorld.Trim(), mapping.CharacterWorld.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            var changedCharacterMessage =
+                "Automatic character sync was blocked because XIVLauncher now remembers a different character for this account. " +
+                "Open Character Sync and update or remove the account mapping before logging in.";
+            StatusTextBlock.Text = LocalizationService.Translate(changedCharacterMessage, _settings.Language);
+            MessageBox.Show(this,
+                LocalizationService.Translate(changedCharacterMessage, _settings.Language),
+                LocalizationService.Translate("Character sync blocked", _settings.Language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+
+        try
+        {
+            var dataDirectory = string.IsNullOrWhiteSpace(_settings.CharacterDataDirectoryPath)
+                ? CharacterSyncService.GetDefaultCharacterDataDirectory(_gamePathReader.ReadGameExecutablePath())
+                : _settings.CharacterDataDirectoryPath;
+
+            if (!Directory.Exists(dataDirectory))
+                throw new DirectoryNotFoundException("The configured FFXIV character data directory does not exist. Open Character Sync and select the correct folder.");
+
+            var sourceId = _settings.CharacterSyncSourceFolderId;
+            if (string.IsNullOrWhiteSpace(sourceId))
+                throw new InvalidOperationException("No source character snapshot is configured. Open Character Sync and save a source snapshot first.");
+
+            var selectedFiles = _settings.CharacterSyncSelectedFiles ?? [];
+            if (selectedFiles.Count == 0)
+                throw new InvalidOperationException("No Character Sync categories are selected.");
+
+            var service = new CharacterSyncService();
+            var snapshot = service.GetLatestSnapshotDirectory(sourceId);
+            if (snapshot is null)
+                throw new DirectoryNotFoundException("The source character snapshot is missing. Open Character Sync and save it again.");
+
+            var target = service.FindCharacterFolder(dataDirectory, mapping.TargetFolderId);
+            var result = service.ApplySnapshot(snapshot, dataDirectory, target.Id, selectedFiles);
+
+            _settings.CharacterDataDirectoryPath = dataDirectory;
+            SaveSettings();
+            StatusTextBlock.Text = LocalizationService.Format(
+                "Automatic character sync completed: {0} file(s).",
+                _settings.Language,
+                result.FileCount);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            var message = LocalizationService.Format(
+                "Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}",
+                _settings.Language,
+                ex.Message);
+            StatusTextBlock.Text = LocalizationService.Translate("Automatic character sync failed; login was cancelled.", _settings.Language) + " " + ex.Message;
+            MessageBox.Show(this,
+                message,
+                LocalizationService.Translate("Character sync blocked", _settings.Language),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+    }
+
     private async Task LaunchAccountAsync(
         XivLauncherAccount account,
         LauncherCandidate candidate,
         LaunchMode launchMode)
     {
+        if (!TryApplyAutomaticCharacterSync(account))
+            return;
+
         string? otpSecret = null;
         if (account.UseOtp)
         {

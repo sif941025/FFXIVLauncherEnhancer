@@ -401,6 +401,12 @@
                         Background="{DynamicResource ThemeBrush_5140A5}" BorderBrush="{DynamicResource ThemeBrush_8069E8}"
                         Foreground="{DynamicResource AccentForegroundBrush}"
                         ToolTip="Start FFXIV with the official Dalamud local Fake Launch test arguments. This does not sign in to online services."/>
+                <Button x:Name="CharacterSyncButton"
+                        Content="Character Sync" Click="CharacterSyncButton_Click"
+                        Padding="13,10" Margin="0,0,8,8" Height="38"
+                        Background="{DynamicResource ThemeBrush_1D5962}" BorderBrush="{DynamicResource ThemeBrush_277A84}"
+                        Foreground="{DynamicResource AccentForegroundBrush}"
+                        ToolTip="Snapshot a character's HUD, hotbars and keybinds, then apply them to another character."/>
                 <ItemsControl x:Name="CustomQuickLinksItemsControl" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

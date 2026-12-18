@@ -79,6 +79,9 @@ failures += injectionDiagnosticsFailures;
 var fakeLaunchFailures = RunFakeLaunchCommandTests();
 failures += fakeLaunchFailures;
 
+var characterSyncFailures = CharacterSyncServiceTests.Run();
+failures += characterSyncFailures;
+
 var gamePathReaderFailures = RunXivLauncherGamePathReaderTests();
 failures += gamePathReaderFailures;
 

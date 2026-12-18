@@ -31,6 +31,24 @@ public sealed class AppSettings
     public Dictionary<string, string> AccountDalamudProfileIds { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // Local FFXIV character data folder used by Character Sync.
+    public string? CharacterDataDirectoryPath { get; set; }
+
+    // Friendly labels keyed by the FFXIV_CHR folder ID.
+    public Dictionary<string, string> CharacterFolderLabels { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    // Source character used for snapshots that can be applied before an account login.
+    public string? CharacterSyncSourceFolderId { get; set; }
+
+    // File-level sync selection. The conservative defaults transfer HUD, hotbars and keybinds only.
+    public List<string> CharacterSyncSelectedFiles { get; set; } =
+        ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
+
+    // Optional per-XIVLauncher-account target folder. Character name/world are stored as a guard
+    // so a changed XIVLauncher character selection cannot silently sync the wrong folder.
+    public List<CharacterSyncAccountMapping> CharacterSyncAccountMappings { get; set; } = [];
+
     // Startup update notifications can be disabled permanently by the user.
     public bool AutoCheckForUpdates { get; set; } = true;
 
