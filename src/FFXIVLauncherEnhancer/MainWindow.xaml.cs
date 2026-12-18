@@ -229,8 +229,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = F("Unable to open XIVLauncher: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to Add XIVLauncher Account", _settings.Language),
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, F("Unable to add XIVLauncher account: {0}", ex.Message),
+                L("Unable to Add XIVLauncher Account"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -283,10 +283,8 @@ public partial class MainWindow : Window
 
         var answer = MessageBox.Show(
             owner,
-            "XIVLauncher was not found on this computer, or the previously selected executable no longer exists.\n\n" +
-            "FFXIV Launcher Enhancer requires the official XIVLauncher.\n" +
-            "Would you like to download and install the latest stable release from the official goatcorp GitHub releases?",
-            "XIVLauncher Required",
+            L("XIVLauncher was not found on this computer, or the previously selected executable no longer exists.\n\nFFXIV Launcher Enhancer requires the official XIVLauncher.\nWould you like to download and install the latest stable release from the official goatcorp GitHub releases?"),
+            L("XIVLauncher Required"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 
@@ -305,12 +303,9 @@ public partial class MainWindow : Window
 
             var installAnswer = MessageBox.Show(
                 owner,
-                $"Official XIVLauncher found {release.Version}。\n\n" +
-                $"Installer: XIVLauncher-win-Setup.exe\n" +
-                $"Size: {XivLauncherInstallerService.FormatSize(release.InstallerSize)}\n" +
-                "Source: goatcorp/FFXIVQuickLauncher GitHub Releases\n\n" +
-                "Selecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.",
-                $"Install XIVLauncher {release.Version}",
+                F("Official XIVLauncher found {0}.\n\nInstaller: XIVLauncher-win-Setup.exe\nSize: {1}\nSource: goatcorp/FFXIVQuickLauncher GitHub Releases\n\nSelecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.",
+                    release.Version, XivLauncherInstallerService.FormatSize(release.InstallerSize)),
+                F("Install XIVLauncher {0}", release.Version),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Information);
 
@@ -349,9 +344,8 @@ public partial class MainWindow : Window
 
             MessageBox.Show(
                 owner,
-                "The official installer has closed, but Enhancer still cannot find XIVLauncher.exe.\n\n" +
-                "Make sure setup completed, or select XIVLauncher.exe manually in Settings.",
-                "XIVLauncher Not Detected",
+                L("The official installer has closed, but Enhancer still cannot find XIVLauncher.exe.\n\nMake sure setup completed, or select XIVLauncher.exe manually in Settings."),
+                L("XIVLauncher Not Detected"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
 
@@ -361,9 +355,8 @@ public partial class MainWindow : Window
         {
             var openRelease = MessageBox.Show(
                 owner,
-                $"Unable to download or install XIVLauncher automatically.\n\n{ex.Message}\n\n" +
-                "Would you like to open the official GitHub releases page and download it manually?",
-                "XIVLauncher Installation Failed",
+                F("Unable to download or install XIVLauncher automatically.\n\n{0}\n\nWould you like to open the official GitHub releases page and download it manually?", ex.Message),
+                L("XIVLauncher Installation Failed"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
@@ -503,14 +496,14 @@ public partial class MainWindow : Window
         if (HasRunningGameProcess())
         {
             MessageBox.Show(owner,
-                "Close FFXIV completely before creating a backup and installing Beta. Dalamud may be writing plugin data while the game is running.",
-                "Unable to Switch to Beta", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("Close FFXIV completely before creating a backup and installing Beta. Dalamud may be writing plugin data while the game is running."),
+                L("Unable to Switch to Beta"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var answer = MessageBox.Show(owner,
-            "Enhancer will back up the current Stable settings, isolated plugin profiles, and game session records before downloading and installing the latest Beta.\n\nBeta installs in a separate folder and will not overwrite Stable.\n\nContinue?",
-            "Enable Beta Channel", MessageBoxButton.YesNo, MessageBoxImage.Information);
+            L("Enhancer will back up the current Stable settings, isolated plugin profiles, and game session records before downloading and installing the latest Beta.\n\nBeta installs in a separate folder and will not overwrite Stable.\n\nContinue?"),
+            L("Enable Beta Channel"), MessageBoxButton.YesNo, MessageBoxImage.Information);
         if (answer != MessageBoxResult.Yes)
             return;
 
@@ -527,8 +520,8 @@ public partial class MainWindow : Window
             if (!update.HasUpdate)
             {
                 MessageBox.Show(owner,
-                    $"Current Stable version is v{update.CurrentVersion}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.",
-                    "No Newer Beta Available", MessageBoxButton.OK, MessageBoxImage.Information);
+                    F("Current Stable version is v{0}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.", update.CurrentVersion),
+                    L("No Newer Beta Available"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -537,8 +530,8 @@ public partial class MainWindow : Window
             var installerPath = await _updateService.DownloadAndVerifyBetaInstallerAsync(update, progress);
 
             var installAnswer = MessageBox.Show(owner,
-                $"Beta v{update.LatestVersion}  has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?",
-                "Beta Ready to Install", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                F("Beta v{0} has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?", update.LatestVersion),
+                L("Beta Ready to Install"), MessageBoxButton.YesNo, MessageBoxImage.Information);
             if (installAnswer == MessageBoxResult.Yes)
             {
                 StatusTextBlock.Text = L("Starting the Beta installer...");
@@ -553,8 +546,8 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = F("Beta installation failed: {0}", ex.Message);
             MessageBox.Show(owner,
-                $"Beta Installation Failed . Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{ex.Message}",
-                "Beta Installation Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                F("Beta Installation Failed. Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{0}", ex.Message),
+                L("Beta Installation Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -566,8 +559,8 @@ public partial class MainWindow : Window
         if (HasRunningGameProcess())
         {
             MessageBox.Show(owner,
-                "Close FFXIV completely before rolling back. Plugin profiles may continue changing while the game is running.",
-                "Unable to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("Close FFXIV completely before rolling back. Plugin profiles may continue changing while the game is running."),
+                L("Unable to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -575,8 +568,8 @@ public partial class MainWindow : Window
         if (backup is null)
         {
             MessageBox.Show(owner,
-                "No valid Stable backup was found or backup verification failed. Rollback was cancelled to prevent data loss.",
-                "Unable to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
+                L("No valid Stable backup was found or backup verification failed. Rollback was cancelled to prevent data loss."),
+                L("Unable to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -584,22 +577,23 @@ public partial class MainWindow : Window
         if (stableExecutable is null)
         {
             MessageBox.Show(owner,
-                "The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
-                "Stable installation not found", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest"),
+                L("Stable installation not found"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (StableInstallationLocator.IsRunning(stableExecutable))
         {
             MessageBox.Show(owner,
-                "A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use.",
-                "Stable is still running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use."),
+                L("Stable is still running"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var answer = MessageBox.Show(owner,
-            $"The following backup will be restored to Stable:\n{backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
-            "Confirm Return to Stable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            F("The following backup will be restored to Stable:\n{0}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
+                backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)),
+            L("Confirm Return to Stable"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
@@ -621,8 +615,8 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = F("Failed to Return to Stable: {0}", ex.Message);
             MessageBox.Show(owner,
-                $"Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{ex.Message}",
-                "Failed to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
+                F("Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{0}", ex.Message),
+                L("Failed to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1271,10 +1265,8 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 MessageBox.Show(this,
-                    "A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\n" +
-                    "Launch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n" +
-                    ex.Message,
-                    "Dalamud is not ready", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    F("A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\nLaunch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n{0}", ex.Message),
+                    L("Dalamud is not ready"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -1288,10 +1280,9 @@ public partial class MainWindow : Window
                 var details = string.Join("、", sameProfileSessions.Select(x =>
                     x.AccountName + " (PID " + x.GameProcessId + ")"));
                 var answer = MessageBox.Show(this,
-                    "Another game process is currently using \"" + profile!.Name + "\".\n\n" +
-                    details + "\n\n" +
-                    "Multiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
-                    "Profile In Use", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    F("Another game process is currently using \"{0}\".\n\n{1}\n\nMultiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
+                        profile!.Name, details),
+                    L("Profile In Use"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (answer != MessageBoxResult.Yes)
                     return;
             }
@@ -1300,19 +1291,15 @@ public partial class MainWindow : Window
         var manualPasswordRequired = !account.SavePassword;
         if (manualPasswordRequired)
         {
-            var manualMessage =
-                "XIVLauncher has not saved a password for this account.\n\n" +
-                "Enhancer does not store or read your password. Open this account anyway so you can enter your password manually?";
+            var manualMessage = L("XIVLauncher has not saved a password for this account.\n\nEnhancer does not store or read your password. Open this account anyway so you can enter your password manually?");
 
             if (usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud)
             {
-                manualMessage += "\n\nThis account uses the isolated profile \"" + profile!.Name + "\"." +
-                                 "In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; " +
-                                 "Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.";
+                manualMessage += "\n\n" + F("This account uses the isolated profile \"{0}\". In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.", profile!.Name);
             }
 
             var answer = MessageBox.Show(this, manualMessage,
-                "No Saved Password", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                L("No Saved Password"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
                 return;
         }
@@ -1353,17 +1340,15 @@ public partial class MainWindow : Window
                         _pendingLaunchProcesses.Remove(account.Id);
                         RefreshAccountSessionStatuses();
                         MessageBox.Show(this,
-                            "Enhancer could not safely select the \"" + launcherUiMode.ToDisplayName() + "\" mode in XIVLauncher.\n\n" +
-                            "To avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\n" +
-                            "Before clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.",
-                            "Unable to Prepare Launch Mode", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            F("Enhancer could not safely select the \"{0}\" mode in XIVLauncher.\n\nTo avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\nBefore clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.", L(launcherUiMode.ToDisplayName())),
+                            L("Unable to Prepare Launch Mode"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
 
                 StatusTextBlock.Text = usesIsolatedProfile
-                    ? "Opened " + account.UserName + " with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"" + profile!.Name + "\" after the game starts."
-                    : "Opened " + account.UserName + " and prepared \"" + launcherUiMode.ToDisplayName() + "\". Enter your password and log in through XIVLauncher."; 
+                    ? F("Opened {0} with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"{1}\" after the game starts.", account.UserName, profile!.Name)
+                    : F("Opened {0} and prepared \"{1}\". Enter your password and log in through XIVLauncher.", account.UserName, L(launcherUiMode.ToDisplayName())); 
 
                 StartGameSessionTracking(
                     account, launchMode, launcherProcessId, launcherStartUtc,
@@ -1372,8 +1357,8 @@ public partial class MainWindow : Window
             }
 
             StatusTextBlock.Text = usesIsolatedProfile
-                ? $"Launching {account.UserName}, preparing to apply isolated plugin profile \"{profile!.Name}\"..."
-                : $"Launching {account.UserName}, launch mode: {launchMode.ToDisplayName()}...";
+                ? F("Launching {0}, preparing to apply isolated plugin profile \"{1}\"...", account.UserName, profile!.Name)
+                : F("Launching {0}, launch mode: {1}...", account.UserName, L(launchMode.ToDisplayName()));
 
             var progress = new Progress<string>(message =>
             {
@@ -1411,7 +1396,7 @@ public partial class MainWindow : Window
             _pendingTrackingAccounts.Remove(account.Id);
             _pendingLaunchProcesses.Remove(account.Id);
             StatusTextBlock.Text = F("Launch failed: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, L("Unable to launch game"),
+            MessageBox.Show(this, F("Launch failed: {0}", ex.Message), L("Unable to launch game"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
