@@ -259,8 +259,8 @@ public partial class FontManagerWindow : Window
             _currentPlan = null;
             PlannedResourcesDataGrid.ItemsSource = null;
             PlanSummaryTextBlock.Text = LocalizationService.Translate("Plan preview failed.", _language);
-            StatusTextBlock.Text = ex.Message;
-            MessageBox.Show(this, ex.Message,
+            StatusTextBlock.Text = LocalizationService.Translate(ex.Message, _language);
+            MessageBox.Show(this, LocalizationService.Translate(ex.Message, _language),
                 LocalizationService.Translate("Unable to Preview Font Package", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -301,8 +301,8 @@ public partial class FontManagerWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = ex.Message;
-            MessageBox.Show(this, ex.Message,
+            StatusTextBlock.Text = LocalizationService.Translate(ex.Message, _language);
+            MessageBox.Show(this, LocalizationService.Translate(ex.Message, _language),
                 LocalizationService.Translate("Unable to Build Font Preview", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             UpdateActionButtons();
@@ -361,7 +361,7 @@ public partial class FontManagerWindow : Window
         {
             StatusTextBlock.Text = LocalizationService.Format(
                 "TexTools font operation failed: {0}", _language, ex.Message);
-            MessageBox.Show(this, ex.Message,
+            MessageBox.Show(this, LocalizationService.Translate(ex.Message, _language),
                 LocalizationService.Translate("TexTools Font Operation Failed", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -419,7 +419,7 @@ public partial class FontManagerWindow : Window
         {
             StatusTextBlock.Text = LocalizationService.Format(
                 "Unable to disable the font mod: {0}", _language, ex.Message);
-            MessageBox.Show(this, ex.Message,
+            MessageBox.Show(this, LocalizationService.Translate(ex.Message, _language),
                 LocalizationService.Translate("Disable Font Mod Failed", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -496,7 +496,7 @@ public partial class FontManagerWindow : Window
         {
             StatusTextBlock.Text = LocalizationService.Format(
                 "Unable to restore default fonts: {0}", _language, ex.Message);
-            MessageBox.Show(this, ex.Message,
+            MessageBox.Show(this, LocalizationService.Translate(ex.Message, _language),
                 LocalizationService.Translate("Restore Default Fonts Failed", _language),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -615,8 +615,8 @@ public partial class FontManagerWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = ex.Message;
-            MessageBox.Show(this, ex.Message,
+            StatusTextBlock.Text = LocalizationService.Translate(ex.Message, _language);
+            MessageBox.Show(this, LocalizationService.Translate(ex.Message, _language),
                 LocalizationService.Translate("Unable to Delete Font Package", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -640,7 +640,7 @@ public partial class FontManagerWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = ex.Message;
+            StatusTextBlock.Text = LocalizationService.Translate(ex.Message, _language);
         }
     }
 
@@ -683,8 +683,8 @@ public partial class FontManagerWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = ex.Message;
-            MessageBox.Show(this, ex.Message,
+            StatusTextBlock.Text = LocalizationService.Translate(ex.Message, _language);
+            MessageBox.Show(this, LocalizationService.Translate(ex.Message, _language),
                 LocalizationService.Translate("Font Generator Error", _language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
