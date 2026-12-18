@@ -21,8 +21,9 @@ public enum TexToolsModImportTarget
 }
 
 /// <summary>
-/// Loads mod packs with the native TexTools readers and applies them through
-/// xivModdingFramework's game-file or Penumbra-folder transaction target.
+/// Loads mod packs with native TexTools readers. Game-file installs use the
+/// framework transaction engine; Penumbra installs preserve or build complete
+/// native mod folders so their option metadata remains available in-game.
 /// </summary>
 public sealed class TexToolsModImportService
 {
