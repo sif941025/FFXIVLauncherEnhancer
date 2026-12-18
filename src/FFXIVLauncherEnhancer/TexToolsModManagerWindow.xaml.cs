@@ -371,7 +371,7 @@ public partial class TexToolsModManagerWindow : Window
             var pagePanel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             var pageGroup = new GroupBox
             {
-                Header = string.IsNullOrWhiteSpace(page.Name) ? $"Page {pageNumber}" : page.Name,
+                Header = string.IsNullOrWhiteSpace(page.Name) ? F("Page {0}", pageNumber) : page.Name,
                 Padding = new Thickness(8),
                 Margin = new Thickness(0, 0, 0, 6),
                 Foreground = (System.Windows.Media.Brush)FindResource("ThemeBrush_F3F4F6"),
@@ -388,7 +388,7 @@ public partial class TexToolsModManagerWindow : Window
                 var groupPanel = new StackPanel();
                 var groupBox = new GroupBox
                 {
-                    Header = $"{group.Name} · {(group.OptionType == EOptionType.Single ? "Choose one" : "Choose any")}",
+                    Header = $"{group.Name} · {(group.OptionType == EOptionType.Single ? L("Choose one") : L("Choose any"))}",
                     Padding = new Thickness(8),
                     Margin = new Thickness(0, 3, 0, 8),
                     Foreground = (System.Windows.Media.Brush)FindResource("ThemeBrush_F3F4F6"),
@@ -460,7 +460,7 @@ public partial class TexToolsModManagerWindow : Window
         {
             OptionsPanel.Children.Add(new TextBlock
             {
-                Text = "This package contains no configurable groups. TexTools will import its default data.",
+                Text = L("This package contains no configurable groups. TexTools will import its default data."),
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = (System.Windows.Media.Brush)FindResource("ThemeBrush_AAB4C4"),
                 Margin = new Thickness(4, 8, 4, 8)
@@ -468,9 +468,9 @@ public partial class TexToolsModManagerWindow : Window
         }
     }
 
-    private static string GetPackageTypeLabel(xivModdingFramework.Mods.FileTypes.TTMP.EModpackType type)
+    private string GetPackageTypeLabel(xivModdingFramework.Mods.FileTypes.TTMP.EModpackType type)
     {
-        return type switch
+        var key = type switch
         {
             xivModdingFramework.Mods.FileTypes.TTMP.EModpackType.Pmp => "Penumbra Mod Pack · PMP",
             xivModdingFramework.Mods.FileTypes.TTMP.EModpackType.TtmpWizard => "TexTools Wizard Mod Pack · TTMP2",
@@ -479,6 +479,7 @@ public partial class TexToolsModManagerWindow : Window
             xivModdingFramework.Mods.FileTypes.TTMP.EModpackType.TtmpBackup => "TexTools Backup Mod Pack · TTMP2",
             _ => "Unknown mod package"
         };
+        return L(key);
     }
 
     private async void ImportButton_Click(object sender, RoutedEventArgs e)
