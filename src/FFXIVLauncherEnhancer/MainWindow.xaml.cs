@@ -1341,7 +1341,7 @@ public partial class MainWindow : Window
                     var prepareProgress = new Progress<string>(message =>
                     {
                         if (_selectedAccount?.Id == account.Id)
-                            StatusTextBlock.Text = message;
+                            StatusTextBlock.Text = L(message);
                     });
 
                     var prepared = await _launcherUiAutomationService.SelectLaunchModeAsync(
@@ -1378,14 +1378,14 @@ public partial class MainWindow : Window
             var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
-                    StatusTextBlock.Text = message;
+                    StatusTextBlock.Text = L(message);
             });
 
             var result = await _launcherUiAutomationService.ClickLoginAndHandleOtpAsync(
                 launcherProcess, otpSecret, launcherUiMode, progress);
 
             if (_selectedAccount?.Id == account.Id)
-                StatusTextBlock.Text = result.Message;
+                StatusTextBlock.Text = L(result.Message);
 
             if (result.LoginFlowStarted)
             {
@@ -1447,7 +1447,7 @@ public partial class MainWindow : Window
             var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
-                    StatusTextBlock.Text = message;
+                    StatusTextBlock.Text = L(message);
             });
 
             var tracked = await _sessionTracker.WaitForAndTrackAsync(
