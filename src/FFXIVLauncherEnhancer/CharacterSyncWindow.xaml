@@ -187,7 +187,7 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock Text="Character Settings Sync" FontSize="24" FontWeight="Bold"
                        Foreground="{DynamicResource Brush.Text.Primary}"/>
-            <TextBlock Text="Copy a complete character folder to another character, including all files and subfolders, with a full backup for restore."
+            <TextBlock Text="Choose one master character as the source, then manage the character folders that receive its settings."
                        Margin="0,6,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap"/>
         </StackPanel>
@@ -222,7 +222,7 @@
                     <Border Grid.Column="0" Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                             BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,6,0">
                         <StackPanel>
-                            <TextBlock Text="Source character" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock Text="Master character (source)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <ComboBox x:Name="SourceCharacterComboBox"
                                       ItemTemplate="{StaticResource CharacterFolderChoiceDisplayTemplate}"
                                       SelectionChanged="SourceCharacterComboBox_SelectionChanged"/>
