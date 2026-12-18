@@ -1815,7 +1815,7 @@ public static class LocalizationService
         ("No package selected", "尚未選取套件"),
         ("PMP · TTMP · TTMP2 · Penumbra folder", "PMP · TTMP · TTMP2 · Penumbra 資料夾"),
         ("Native TexTools import. Mod options and file formats are handled by xivModdingFramework.", "使用 TexTools 原生匯入功能。模組選項與檔案格式由 xivModdingFramework 處理。"),
-        ("Import supported mod packs with TexTools native readers and transaction engine. Choose an import destination before writing.", "使用 TexTools 原生讀取器、選項模型與交易引擎匯入支援的模組套件。寫入前請先選擇匯入目標。"),
+        ("Import supported mod packs with TexTools native readers. Choose whether to write game files or create a complete Penumbra mod folder.", "使用 TexTools 原生讀取器匯入支援的模組套件。請選擇要寫入遊戲檔案，或建立完整的 Penumbra 模組資料夾。"),
         ("Installed in this FFXIV installation (TexTools DAT/INDEX)", "此 FFXIV 安裝中的模組（TexTools DAT／INDEX）"),
         ("TexTools reads the selected FFXIV installation as its data source. The destination selected below controls where imported files are written.", "TexTools 會讀取所選的 FFXIV 安裝作為遊戲資料來源；實際匯入檔案的寫入位置則由下方的匯入目標決定。"),
         ("This list shows TexTools DAT/INDEX mods. Penumbra-folder imports are managed in Penumbra instead.", "此清單只顯示透過 TexTools 寫入 DAT／INDEX 的模組。匯入至 Penumbra 資料夾的模組請在 Penumbra 中管理。"),
