@@ -7,19 +7,19 @@
         Background="{DynamicResource ThemeBrush_0B1019}"
         Foreground="{DynamicResource ThemeBrush_F3F4F6}">
     <Window.Resources>
-        <Style x:Key="ResourceGridHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+        <Style x:Key="ResourceGridHeaderStyle" TargetType="{x:Type DataGridColumnHeader}" BasedOn="{StaticResource BaseDataGridColumnHeaderStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
             <Setter Property="Padding" Value="8,7"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
-        <Style x:Key="ResourceGridCellStyle" TargetType="{x:Type DataGridCell}">
+        <Style x:Key="ResourceGridCellStyle" TargetType="{x:Type DataGridCell}" BasedOn="{StaticResource BaseDataGridCellStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
             <Setter Property="Padding" Value="7,4"/>
         </Style>
-        <Style x:Key="ResourceGridRowStyle" TargetType="{x:Type DataGridRow}">
+        <Style x:Key="ResourceGridRowStyle" TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource BaseDataGridRowStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
