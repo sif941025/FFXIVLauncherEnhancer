@@ -249,6 +249,15 @@ jobs:
 
           $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw
           if (-not $settingsCode.Contains("ThemeService.AvailableThemes")) { throw "Theme selection is not populated from ThemeService.AvailableThemes." }
+          if ($settingsCode.Contains("ThemeComboBox.DisplayMemberPath")) { throw "Theme selection must not rely on a generated DisplayMemberPath in the custom ComboBox template." }
+          $settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw
+          foreach ($required in @(
+            '<ComboBox.ItemTemplate>',
+            '<TextBlock Text="{Binding DisplayName}"',
+            'TextTrimming="CharacterEllipsis"'
+          )) {
+            if (-not $settingsXaml.Contains($required)) { throw "Theme ComboBox is missing explicit localized item rendering: $required" }
+          }
 
           $themeTests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/ThemeTokenValidationTests.cs" -Raw
           $tests = Get-Content "tests/FFXIVLauncherEnhancer.SessionTests/Program.cs" -Raw
