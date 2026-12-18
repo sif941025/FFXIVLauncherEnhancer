@@ -230,7 +230,8 @@ public partial class FontManagerWindow : Window
         try
         {
             var plan = BuildCurrentPlan(profile);
-            StatusTextBlock.Text = "Checking FDT glyph references against FFXIV texture-page limits...";
+            StatusTextBlock.Text = LocalizationService.Translate(
+                "Checking FDT glyph references against FFXIV texture-page limits...", _language);
 
             var compatibilityIssues = await _texToolsService.ValidateFontPackageCompatibilityAsync(
                 profile.Id,
