@@ -12,9 +12,7 @@ using xivModdingFramework.SqPack.FileTypes;
 namespace FFXIVLauncherEnhancer.Services;
 
 /// <summary>
-/// Loads and imports mod packs with the same native TexTools/xivModdingFramework
-/// readers and transaction engine used by TexTools. No custom DAT/INDEX writer
-/// or custom PMP/TTMP payload parser is used here.
+/// Supported write destinations for TexTools mod imports.
 /// </summary>
 public enum TexToolsModImportTarget
 {
@@ -22,6 +20,10 @@ public enum TexToolsModImportTarget
     PenumbraModFolder
 }
 
+/// <summary>
+/// Loads mod packs with the native TexTools readers and applies them through
+/// xivModdingFramework's game-file or Penumbra-folder transaction target.
+/// </summary>
 public sealed class TexToolsModImportService
 {
     private const string SourceApplication = "FFXIV Launcher Enhancer";
