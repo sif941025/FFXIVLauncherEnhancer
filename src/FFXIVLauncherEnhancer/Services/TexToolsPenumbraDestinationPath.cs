@@ -17,7 +17,7 @@ internal static class TexToolsPenumbraDestinationPath
 
         var root = Path.GetFullPath(penumbraModDirectory.Trim());
         var safeName = SanitizeFolderName(packageName);
-        directoryExists ??= Directory.Exists;
+        directoryExists ??= path => Directory.Exists(path) || File.Exists(path);
 
         for (var suffix = 1; suffix <= 10_000; suffix++)
         {
