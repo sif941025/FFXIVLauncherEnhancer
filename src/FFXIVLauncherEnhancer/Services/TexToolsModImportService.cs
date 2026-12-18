@@ -412,35 +412,9 @@ public sealed class TexToolsModImportService
 
     private static List<ModsJson> GetSelectedTtmpResources(WizardData wizard)
     {
-        var selected = new List<ModsJson>();
-        foreach (var page in wizard.DataPages)
-        {
-            foreach (var group in page.Groups)
-            {
-                if (group.ModOption is not ModGroupJson sourceGroup)
-                    continue;
-
-                var sourceOptions = sourceGroup.OptionList;
-                if (sourceOptions is null)
-                    continue;
-
-                var count = Math.Min(group.Options.Count, sourceOptions.Count);
-                for (var index = 0; index < count; index++)
-                {
-                    if (!group.Options[index].Selected)
-                        continue;
-
-                    var rawOption = sourceOptions[index];
-                    if (rawOption.ModsJsons is not null)
-                        selected.AddRange(rawOption.ModsJsons);
-                }
-            }
-        }
-
-        foreach (var mod in selected)
-            mod.ModPackEntry = wizard.ModPack;
-
-        return selected;
+        // Use the framework's own selection finalizer. It handles default options,
+        // TTMP selection semantics and ModPackEntry linkage exactly as TexTools does.
+        return wizard.FinalizeTttmpSelections();
     }
 
     private static async Task<List<FontTextureCompatibilityIssue>> ValidateSelectedFontResourcesAsync(
