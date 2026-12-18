@@ -117,13 +117,25 @@ if (-not $localization.Contains("LogicalTreeHelper.GetChildren(element)") -or
 
 $settingsCode = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml.cs" -Raw -Encoding UTF8
 foreach ($required in @(
-    "ThemeComboBox.DisplayMemberPath = nameof(ThemeOption.DisplayName);",
     "ThemeComboBox.SelectedValuePath = nameof(ThemeOption.Value);",
     "LocalizationService.Translate(value, SelectedLanguage)",
     "ThemeComboBox.SelectedValue = selectedTheme;"
 )) {
     if (-not $settingsCode.Contains($required)) {
         throw "Theme selector localization regression: missing $required"
+    }
+}
+if ($settingsCode.Contains("ThemeComboBox.DisplayMemberPath")) {
+    throw "Theme selector must use its explicit item template instead of relying on DisplayMemberPath."
+}
+$settingsXaml = Get-Content "src/FFXIVLauncherEnhancer/LauncherSettingsWindow.xaml" -Raw -Encoding UTF8
+foreach ($required in @(
+    '<ComboBox.ItemTemplate>',
+    '<TextBlock Text="{Binding DisplayName}"',
+    'TextTrimming="CharacterEllipsis"'
+)) {
+    if (-not $settingsXaml.Contains($required)) {
+        throw "Theme selector localization regression: explicit DisplayName item template is missing $required"
     }
 }
 
