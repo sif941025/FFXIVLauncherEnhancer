@@ -1143,10 +1143,12 @@ public partial class MainWindow : Window
         if (mapping is null)
             return true;
 
-        if (string.IsNullOrWhiteSpace(account.CharacterName) ||
-            string.IsNullOrWhiteSpace(account.CharacterWorld) ||
-            !string.Equals(account.CharacterName.Trim(), mapping.CharacterName.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(account.CharacterWorld.Trim(), mapping.CharacterWorld.Trim(), StringComparison.OrdinalIgnoreCase))
+        var identityStatus = CharacterSyncIdentityGuard.Compare(
+            account.CharacterName,
+            account.CharacterWorld,
+            mapping.CharacterName,
+            mapping.CharacterWorld);
+        if (identityStatus == CharacterSyncIdentityStatus.Mismatch)
         {
             var changedCharacterMessage =
                 "Automatic character sync was blocked because XIVLauncher now remembers a different character for this account. " +
@@ -1159,6 +1161,8 @@ public partial class MainWindow : Window
                 MessageBoxImage.Warning);
             return false;
         }
+
+        var identityCouldNotBeVerified = identityStatus == CharacterSyncIdentityStatus.Unavailable;
 
         // A running game can still write character data. Warn the user but allow
         // them to continue explicitly; cancelling skips only this automatic sync.
@@ -1204,10 +1208,15 @@ public partial class MainWindow : Window
 
             _settings.CharacterDataDirectoryPath = dataDirectory;
             SaveSettings();
-            StatusTextBlock.Text = LocalizationService.Format(
-                "Automatic character sync completed: {0} file(s).",
-                _settings.Language,
-                result.FileCount);
+            StatusTextBlock.Text = identityCouldNotBeVerified
+                ? LocalizationService.Format(
+                    "Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.",
+                    _settings.Language,
+                    result.FileCount)
+                : LocalizationService.Format(
+                    "Automatic character sync completed: {0} file(s).",
+                    _settings.Language,
+                    result.FileCount);
             return true;
         }
         catch (Exception ex)
