@@ -4,6 +4,7 @@ using xivModdingFramework.Cache;
 using xivModdingFramework.Helpers;
 using xivModdingFramework.Mods;
 using xivModdingFramework.Mods.DataContainers;
+using xivModdingFramework.Mods.Enums;
 using xivModdingFramework.Mods.FileTypes;
 using xivModdingFramework.Mods.FileTypes.PMP;
 using xivModdingFramework.SqPack.FileTypes;
@@ -209,37 +210,216 @@ public sealed class TexToolsModImportService
         }
     }
 
-    private static List<ModsJson> GetSelectedTtmpResources(WizardData wizard)
+    /// <summary>
+    /// Reads the installed packages directly from TexTools' native ModList (XivMods.json).
+    /// This is the source of truth for both the Fonts and Mods views.
+    /// </summary>
+    public async Task<IReadOnlyList<TexToolsInstalledModPack>> GetInstalledModPacksAsync(
+        string gameFolderPath,
+        CancellationToken cancellationToken = default)
     {
-        var selected = new List<ModsJson>();
-        foreach (var page in wizard.DataPages)
+        await TexToolsFontModService.OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            foreach (var group in page.Groups)
+            cancellationToken.ThrowIfCancellationRequested();
+            // Listing is read-only, so it remains available while FFXIV is running.
+            var sqPackDirectory = TexToolsFontModService.ResolveSqPackDirectory(gameFolderPath);
+            await TexToolsFontModService.EnsureFrameworkInitializedAsync(
+                sqPackDirectory, cancellationToken).ConfigureAwait(false);
+            return await ReadInstalledModPacksCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            TexToolsFontModService.OperationGate.Release();
+        }
+    }
+
+    public async Task SetModPackEnabledAsync(
+        string gameFolderPath,
+        string modPackName,
+        bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        await ExecuteModPackActionAsync(
+            gameFolderPath,
+            modPackName,
+            async () => await Modding.SetModpackState(
+                enabled ? EModState.Enabled : EModState.Disabled,
+                modPackName).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task UninstallModPackAsync(
+        string gameFolderPath,
+        string modPackName,
+        CancellationToken cancellationToken = default)
+    {
+        await ExecuteModPackActionAsync(
+            gameFolderPath,
+            modPackName,
+            async () => await Modding.DeleteModPack(modPackName).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Restores the font-only mod packs to their previous TexTools resource offsets.
+    /// Mixed packages are deliberately excluded so unrelated assets are not removed.
+    /// </summary>
+    public async Task<int> RestoreDefaultFontModsAsync(
+        string gameFolderPath,
+        CancellationToken cancellationToken = default)
+    {
+        await TexToolsFontModService.OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            TexToolsFontModService.EnsureNoGameClientProcesses();
+            var sqPackDirectory = TexToolsFontModService.ResolveSqPackDirectory(gameFolderPath);
+            await TexToolsFontModService.EnsureFrameworkInitializedAsync(
+                sqPackDirectory, cancellationToken).ConfigureAwait(false);
+
+            var installed = await ReadInstalledModPacksCoreAsync(cancellationToken).ConfigureAwait(false);
+            // Preserve font packs installed directly by TexTools or other tools.
+            // Restore Default Fonts only removes font-only packs imported by Enhancer.
+            var fontOnlyPacks = installed
+                .Where(x => x.IsFontOnly && x.IsEnhancerManaged)
+                .Select(x => x.Name)
+                .ToArray();
+            if (fontOnlyPacks.Length == 0)
+                return 0;
+
+            await WithGameWriteSettingsAsync(sqPackDirectory, async () =>
             {
-                if (group.ModOption is not ModGroupJson sourceGroup)
-                    continue;
-
-                var sourceOptions = sourceGroup.OptionList;
-                if (sourceOptions is null)
-                    continue;
-
-                var count = Math.Min(group.Options.Count, sourceOptions.Count);
-                for (var index = 0; index < count; index++)
+                foreach (var name in fontOnlyPacks)
                 {
-                    if (!group.Options[index].Selected)
-                        continue;
-
-                    var rawOption = sourceOptions[index];
-                    if (rawOption.ModsJsons is not null)
-                        selected.AddRange(rawOption.ModsJsons);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await Modding.DeleteModPack(name).ConfigureAwait(false);
                 }
+            }).ConfigureAwait(false);
+
+            return fontOnlyPacks.Length;
+        }
+        finally
+        {
+            TexToolsFontModService.OperationGate.Release();
+        }
+    }
+
+    private async Task ExecuteModPackActionAsync(
+        string gameFolderPath,
+        string modPackName,
+        Func<Task> action,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modPackName);
+        await TexToolsFontModService.OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            TexToolsFontModService.EnsureNoGameClientProcesses();
+            var sqPackDirectory = TexToolsFontModService.ResolveSqPackDirectory(gameFolderPath);
+            await TexToolsFontModService.EnsureFrameworkInitializedAsync(
+                sqPackDirectory, cancellationToken).ConfigureAwait(false);
+
+            await WithGameWriteSettingsAsync(sqPackDirectory, action).ConfigureAwait(false);
+        }
+        finally
+        {
+            TexToolsFontModService.OperationGate.Release();
+        }
+    }
+
+    private static async Task WithGameWriteSettingsAsync(
+        string sqPackDirectory,
+        Func<Task> action)
+    {
+        var oldWriteState = XivCache.GameWriteEnabled;
+        var previousSettings = ModTransaction.GetDefaultSettings();
+        if (previousSettings is null)
+            throw new InvalidOperationException("TexTools default transaction settings are unavailable.");
+
+        var gameSettings = new ModTransactionSettings
+        {
+            StorageType = EFileStorageType.CompressedIndividual,
+            Target = ETransactionTarget.GameFiles,
+            TargetPath = sqPackDirectory,
+            Unsafe = false
+        };
+
+        ModTransaction.SetDefaultTransactionSettings(gameSettings);
+        try
+        {
+            XivCache.GameWriteEnabled = true;
+            await action().ConfigureAwait(false);
+        }
+        finally
+        {
+            XivCache.GameWriteEnabled = oldWriteState;
+            ModTransaction.SetDefaultTransactionSettings(previousSettings.Value);
+        }
+    }
+
+    private static async Task<IReadOnlyList<TexToolsInstalledModPack>> ReadInstalledModPacksCoreAsync(
+        CancellationToken cancellationToken)
+    {
+        using var transaction = ModTransaction.BeginReadonlyTransaction();
+        var modList = await transaction.GetModList().ConfigureAwait(false);
+        var result = new List<TexToolsInstalledModPack>();
+
+        foreach (var pack in modList.GetModPacks().OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var mods = pack.GetMods(modList).Where(x => x.Valid).ToArray();
+            var states = new List<EModState>(mods.Length);
+
+            foreach (var mod in mods)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                states.Add(await mod.GetState(transaction).ConfigureAwait(false));
             }
+
+            var enabledCount = states.Count(x => x == EModState.Enabled);
+            var disabledCount = states.Count(x => x == EModState.Disabled);
+            var stateLabel = states.Count == 0
+                ? "No resources"
+                : enabledCount == states.Count
+                    ? "Enabled"
+                    : disabledCount == states.Count
+                        ? "Disabled"
+                        : "Mixed / invalid";
+
+            var fontCount = mods.Count(IsFontResource);
+            var sources = string.Join(
+                ", ",
+                mods.Select(x => x.SourceApplication)
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+
+            result.Add(new TexToolsInstalledModPack(
+                pack.Name,
+                pack.Author ?? string.Empty,
+                pack.Version ?? string.Empty,
+                mods.Length,
+                stateLabel,
+                fontCount > 0,
+                mods.Length > 0 && fontCount == mods.Length,
+                fontCount,
+                sources));
         }
 
-        foreach (var mod in selected)
-            mod.ModPackEntry = wizard.ModPack;
+        return result;
+    }
 
-        return selected;
+    private static bool IsFontResource(Mod mod) =>
+        mod.FilePath.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) ||
+        mod.FilePath.StartsWith("common\\font\\", StringComparison.OrdinalIgnoreCase);
+
+    private static List<ModsJson> GetSelectedTtmpResources(WizardData wizard)
+    {
+        // Use the framework's own selection finalizer. It handles default options,
+        // TTMP selection semantics and ModPackEntry linkage exactly as TexTools does.
+        return wizard.FinalizeTttmpSelections();
     }
 
     private static async Task<List<FontTextureCompatibilityIssue>> ValidateSelectedFontResourcesAsync(
@@ -383,8 +563,11 @@ public sealed class TexToolsModPackagePreview : IDisposable
     public string WorkingDirectory { get; }
     internal PMPJson? Pmp { get; }
 
-    public string PackageName => WizardData.MetaPage.Name;
-    public string Author => WizardData.MetaPage.Author;
+    // PMP.ImportPMP writes pmp.Meta.Name/Author into TexTools' native ModList.
+    // Use those exact values for post-import registration checks; the Wizard
+    // display metadata is presentation data and may be localized or transformed.
+    public string PackageName => Pmp?.Meta?.Name ?? WizardData.MetaPage.Name;
+    public string Author => Pmp?.Meta?.Author ?? WizardData.MetaPage.Author;
     public int PageCount => WizardData.DataPages.Count;
     public int GroupCount => WizardData.DataPages.Sum(x => x.Groups.Count);
     public int OptionCount => WizardData.DataPages.Sum(x => x.Groups.Sum(y => y.Options.Count));
@@ -410,3 +593,28 @@ public sealed record TexToolsModImportResult(
     float DurationSeconds,
     IReadOnlyList<string> ImportedPaths,
     IReadOnlyList<string> NotImportedPaths);
+
+public sealed record TexToolsInstalledModPack(
+    string Name,
+    string Author,
+    string Version,
+    int ResourceCount,
+    string State,
+    bool ContainsFontResources,
+    bool IsFontOnly,
+    int FontResourceCount,
+    string SourceApplication)
+{
+    public string CategoryLabel => IsFontOnly
+        ? "Font"
+        : ContainsFontResources
+            ? "Mixed"
+            : "Mod";
+
+    public bool IsEnhancerManaged =>
+        SourceApplication.Contains("FFXIV Launcher Enhancer", StringComparison.OrdinalIgnoreCase);
+
+    public string VersionLabel => string.IsNullOrWhiteSpace(Version) ? "—" : Version;
+    public string AuthorLabel => string.IsNullOrWhiteSpace(Author) ? "Unknown" : Author;
+    public string SourceLabel => string.IsNullOrWhiteSpace(SourceApplication) ? "—" : SourceApplication;
+}
