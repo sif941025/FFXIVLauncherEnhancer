@@ -1663,9 +1663,9 @@ public static class LocalizationService
         ("Character sync blocked", "角色同步已阻止"),
         ("Automatic character sync was blocked because XIVLauncher now remembers a different character for this account. Open Character Sync and update or remove the account mapping before logging in.", "XIVLauncher 目前記錄的角色與帳號連結不一致，已阻止自動同步。請開啟角色設定同步，更新或解除帳號連結後再登入。"),
         ("Automatic character sync failed; login was cancelled.", "自動角色同步失敗，已取消登入。"),
-        ("Automatic character sync completed: {0} file(s).", "自動角色同步完成：已套用 {0} 個檔案。")
+        ("Automatic character sync completed: {0} file(s).", "自動角色同步完成：已套用 {0} 個檔案。"),
         ("Snapshot saved {0} file(s), but these selected files were not found: {1}", "快照已儲存 {0} 個檔案，但找不到以下已勾選檔案：{1}"),
-        ("Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}", "自動角色同步失敗。為避免以錯誤角色設定啟動，已取消登入。\n\n{0}"),
+        ("Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}", "自動角色同步失敗。為避免以錯誤角色設定啟動，已取消登入。\n\n{0}")
 
     );
 
