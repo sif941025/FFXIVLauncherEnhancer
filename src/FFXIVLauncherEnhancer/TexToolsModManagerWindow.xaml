@@ -11,7 +11,7 @@
         PreviewDrop="Window_PreviewDrop"
         Closing="Window_Closing">
     <Window.Resources>
-        <Style TargetType="{x:Type Button}">
+        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
@@ -25,7 +25,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
         </Style>
-        <Style TargetType="{x:Type TextBox}">
+        <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource BaseTextBoxStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
