@@ -1160,13 +1160,25 @@ public partial class MainWindow : Window
             return false;
         }
 
-        // Never modify per-character files while any FFXIV process may still be
-        // running. However, a failed best-effort force-close must not block login.
+        // A running game can still write character data. Warn the user but allow
+        // them to continue explicitly; cancelling skips only this automatic sync.
         if (CharacterSyncService.IsFfxivRunning())
         {
-            StatusTextBlock.Text = LocalizationService.FormatCharacterSyncSkippedForRunningGame(
-                _settings.Language);
-            return true;
+            var continueSync = MessageBox.Show(
+                this,
+                LocalizationService.Translate(
+                    "A FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?",
+                    _settings.Language),
+                LocalizationService.Translate("FFXIV is running", _settings.Language),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (continueSync != MessageBoxResult.Yes)
+            {
+                StatusTextBlock.Text = LocalizationService.Translate(
+                    "Automatic character sync was skipped because an FFXIV client is running.",
+                    _settings.Language);
+                return true;
+            }
         }
 
         try
