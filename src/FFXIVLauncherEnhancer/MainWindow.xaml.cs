@@ -2210,11 +2210,11 @@ public partial class MainWindow : Window
             _dalamudProfileService.SetAssignedProfileId(_settings, _selectedAccount.Id, selectedId);
             SaveSettings();
             UpdateDalamudProfileHint();
-            StatusTextBlock.Text = "Assigned " + _selectedAccount.UserName + " to the Dalamud plugin profile.";
+            StatusTextBlock.Text = F("Assigned {0} to the Dalamud plugin profile.", _selectedAccount.UserName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to change plugin profile",
+            MessageBox.Show(this, ex.Message, L("Unable to change plugin profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
         }
@@ -2236,7 +2236,7 @@ public partial class MainWindow : Window
         _dalamudProfileService.NormalizeSettings(_settings);
         SaveSettings();
         RefreshDalamudProfileSelector();
-        StatusTextBlock.Text = "Dalamud profile updated. Account profile assignments have been preserved.";
+        StatusTextBlock.Text = L("Dalamud profile updated. Account profile assignments have been preserved.");
     }
 
     private void CopyOtpButton_Click(object sender, RoutedEventArgs e)
@@ -2251,11 +2251,11 @@ public partial class MainWindow : Window
                 return;
 
             Clipboard.SetText(TotpGenerator.Generate(secret));
-            StatusTextBlock.Text = $"Copied {_selectedAccount.UserName}'s OTP code.";
+            StatusTextBlock.Text = F("Copied {0}'s OTP code.", _selectedAccount.UserName);
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to copy OTP: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to copy OTP: {0}", ex.Message);
         }
     }
 
@@ -2272,15 +2272,15 @@ public partial class MainWindow : Window
         try
         {
             _otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret);
-            account.OtpStatus = "OTP secret saved";
+            account.OtpStatus = L("OTP secret saved");
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = true;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"Account info saved for {account.UserName}. OTP codes will be generated automatically.";
+            StatusTextBlock.Text = F("Account info saved for {0}. OTP codes will be generated automatically.", account.UserName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Save Account Info",
+            MessageBox.Show(this, ex.Message, L("Unable to Save Account Info"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2324,16 +2324,16 @@ public partial class MainWindow : Window
         {
             _otpSecretStore.DeleteSecret(accountId);
             account.OtpStatus = account.UseOtp
-                ? "OTP enabled (manual entry available)" : "OTP is not enabled in XIVLauncher";
+                ? L("OTP enabled (manual entry available)") : L("OTP is not enabled in XIVLauncher");
             AccountsListBox.Items.Refresh();
             if (_selectedAccount?.Id == accountId)
                 DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"Deleted the OTP secret for account {accountName}.";
+            StatusTextBlock.Text = F("Deleted the OTP secret for account {0}.", accountName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to delete OTP secret",
+            MessageBox.Show(this, ex.Message, L("Unable to delete OTP secret"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
