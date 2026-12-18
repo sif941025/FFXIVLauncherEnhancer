@@ -16,6 +16,12 @@ namespace FFXIVLauncherEnhancer.Services;
 /// readers and transaction engine used by TexTools. No custom DAT/INDEX writer
 /// or custom PMP/TTMP payload parser is used here.
 /// </summary>
+public enum TexToolsModImportTarget
+{
+    GameFiles,
+    PenumbraModFolder
+}
+
 public sealed class TexToolsModImportService
 {
     private const string SourceApplication = "FFXIV Launcher Enhancer";
@@ -84,14 +90,21 @@ public sealed class TexToolsModImportService
         TexToolsModPackagePreview preview,
         string gameFolderPath,
         IProgress<TexToolsModImportProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TexToolsModImportTarget target = TexToolsModImportTarget.GameFiles,
+        string? penumbraModDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(preview);
+        if (!Enum.IsDefined(target))
+            throw new ArgumentOutOfRangeException(nameof(target), target, "Unknown TexTools import destination.");
+
         await TexToolsFontModService.OperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            TexToolsFontModService.EnsureNoGameClientProcesses();
+            var writesGameFiles = target == TexToolsModImportTarget.GameFiles;
+            if (writesGameFiles)
+                TexToolsFontModService.EnsureNoGameClientProcesses();
 
             var sqPackDirectory = TexToolsFontModService.ResolveSqPackDirectory(gameFolderPath);
             await TexToolsFontModService.EnsureFrameworkInitializedAsync(
@@ -123,25 +136,77 @@ public sealed class TexToolsModImportService
             if (fontIssues.Count > 0)
                 throw new InvalidDataException(FdtTextureCompatibilityValidator.FormatIssues(fontIssues));
 
-            XivCache.GameWriteEnabled = true;
-            var transactionSettings = new ModTransactionSettings
-            {
-                StorageType = EFileStorageType.CompressedIndividual,
-                Target = ETransactionTarget.GameFiles,
-                TargetPath = sqPackDirectory,
-                Unsafe = false
-            };
             var previousTransactionSettings = ModTransaction.GetDefaultSettings()
                 ?? throw new InvalidOperationException("TexTools default transaction settings are unavailable.");
+            var previousGameWriteEnabled = XivCache.GameWriteEnabled;
+            var defaultSettingsChanged = false;
+            var destinationDirectoryCreated = false;
+            var transactionCommitted = false;
+            string? destinationPath = null;
 
-            ModTransaction.SetDefaultTransactionSettings(transactionSettings);
             try
             {
+                ModTransactionSettings transactionSettings;
+                if (writesGameFiles)
+                {
+                    // Re-check immediately before starting the write transaction. The game
+                    // may have been launched while the package preview was being prepared.
+                    TexToolsFontModService.EnsureNoGameClientProcesses();
+                    XivCache.GameWriteEnabled = true;
+
+                    transactionSettings = new ModTransactionSettings
+                    {
+                        StorageType = EFileStorageType.CompressedIndividual,
+                        Target = ETransactionTarget.GameFiles,
+                        TargetPath = sqPackDirectory,
+                        Unsafe = false
+                    };
+                }
+                else
+                {
+                    ArgumentException.ThrowIfNullOrWhiteSpace(penumbraModDirectory);
+                    var modDirectory = Path.GetFullPath(penumbraModDirectory.Trim());
+                    if (!Directory.Exists(modDirectory))
+                        throw new DirectoryNotFoundException(
+                            "The selected Penumbra Mod Directory does not exist. Choose the Mod Directory shown in Penumbra Settings.");
+
+                    destinationPath = TexToolsPenumbraDestinationPath.GetUniqueDirectoryPath(
+                        modDirectory, preview.PackageName);
+
+                    if (Directory.Exists(preview.SourcePath) &&
+                        IsPathWithinDirectory(preview.SourcePath, destinationPath))
+                    {
+                        throw new InvalidOperationException(
+                            "The selected source folder is the Penumbra Mod Directory itself. Choose an individual mod folder or a mod package file instead.");
+                    }
+
+                    // The framework writes a standalone Penumbra-style mod folder here,
+                    // rather than writing any FFXIV DAT/INDEX resources.
+                    Directory.CreateDirectory(destinationPath);
+                    destinationDirectoryCreated = true;
+
+                    transactionSettings = new ModTransactionSettings
+                    {
+                        StorageType = EFileStorageType.UncompressedIndividual,
+                        Target = ETransactionTarget.PenumbraModFolder,
+                        TargetPath = destinationPath,
+                        Unsafe = false
+                    };
+                }
+
+                ModTransaction.SetDefaultTransactionSettings(transactionSettings);
+                defaultSettingsChanged = true;
+
                 List<string> imported;
                 List<string> notImported;
                 float duration;
 
-                progress?.Report(new TexToolsModImportProgress(0, 0, "Starting TexTools transaction..."));
+                progress?.Report(new TexToolsModImportProgress(
+                    0, 0,
+                    writesGameFiles
+                        ? "Starting TexTools game-file transaction..."
+                        : "Starting TexTools Penumbra-folder transaction..."));
+
                 if (preview.PackageType == TTMP.EModpackType.Pmp)
                 {
                     var pmp = preview.Pmp
@@ -185,29 +250,65 @@ public sealed class TexToolsModImportService
                     throw new InvalidDataException(
                         "TexTools did not import any resources. No changes were committed.");
 
+                transactionCommitted = true;
                 progress?.Report(new TexToolsModImportProgress(
                     imported.Count,
                     imported.Count,
-                    "TexTools transaction committed."));
+                    writesGameFiles
+                        ? "TexTools game-file transaction committed."
+                        : "TexTools Penumbra-folder transaction committed."));
 
                 return new TexToolsModImportResult(
                     imported.Count,
                     notImported.Count,
                     duration,
                     imported,
-                    notImported);
+                    notImported,
+                    destinationPath);
             }
             finally
             {
-                // TxBoiler owns and commits its native transaction when tx is null.
-                // Restore TexTools' process-wide default immediately after it closes.
-                ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings);
+                if (defaultSettingsChanged)
+                    ModTransaction.SetDefaultTransactionSettings(previousTransactionSettings);
+
+                // GameWriteEnabled is process-wide framework state. Restore it even
+                // after failed imports so a Penumbra export cannot leave raw writes enabled.
+                XivCache.GameWriteEnabled = previousGameWriteEnabled;
+
+                if (destinationDirectoryCreated && !transactionCommitted &&
+                    !string.IsNullOrWhiteSpace(destinationPath) && Directory.Exists(destinationPath))
+                {
+                    try
+                    {
+                        // This folder was allocated by this operation and is safe to
+                        // remove if the transaction failed before completing.
+                        Directory.Delete(destinationPath, recursive: true);
+                    }
+                    catch
+                    {
+                        // Preserve the original import exception; a partial folder can
+                        // be inspected or removed manually if the filesystem is locked.
+                    }
+                }
             }
         }
         finally
         {
             TexToolsFontModService.OperationGate.Release();
         }
+    }
+
+    private static bool IsPathWithinDirectory(string directoryPath, string candidatePath)
+    {
+        var directory = Path.GetFullPath(directoryPath)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var candidate = Path.GetFullPath(candidatePath)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var directoryPrefix = directory + Path.DirectorySeparatorChar;
+
+        return candidate.Equals(directory, StringComparison.OrdinalIgnoreCase) ||
+               candidate.StartsWith(directoryPrefix, StringComparison.OrdinalIgnoreCase) ||
+               candidate.StartsWith(directory + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -592,7 +693,8 @@ public sealed record TexToolsModImportResult(
     int NotImportedCount,
     float DurationSeconds,
     IReadOnlyList<string> ImportedPaths,
-    IReadOnlyList<string> NotImportedPaths);
+    IReadOnlyList<string> NotImportedPaths,
+    string? DestinationPath = null);
 
 public sealed record TexToolsInstalledModPack(
     string Name,
