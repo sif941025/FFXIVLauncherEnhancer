@@ -82,6 +82,9 @@
                             <TextBlock Text="Installed in this FFXIV installation (TexTools DAT/INDEX)" FontSize="16" FontWeight="SemiBold"/>
                             <TextBlock x:Name="InstalledModsCountTextBlock" Text="No packages loaded"
                                        FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,3,0,0"/>
+                            <TextBlock Text="This list shows TexTools DAT/INDEX mods. Penumbra-folder imports are managed in Penumbra instead."
+                                       FontSize="9" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                         <Button x:Name="ValidateFontPackageButton" DockPanel.Dock="Right"
                                 Content="Validate Font Package" Click="ValidateFontPackageButton_Click"
