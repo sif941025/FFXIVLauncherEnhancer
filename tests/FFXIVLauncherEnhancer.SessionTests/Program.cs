@@ -140,6 +140,12 @@ failures += fakeLaunchFailures;
 var characterSyncFailures = CharacterSyncServiceTests.Run();
 failures += characterSyncFailures;
 
+var characterSyncBatchFailures = CharacterSyncBatchServiceTests.Run();
+failures += characterSyncBatchFailures;
+
+var characterSyncMigrationFailures = CharacterSyncSettingsMigrationTests.Run();
+failures += characterSyncMigrationFailures;
+
 var characterSyncIdentityFailures = CharacterSyncIdentityGuardTests.Run();
 failures += characterSyncIdentityFailures;
 
