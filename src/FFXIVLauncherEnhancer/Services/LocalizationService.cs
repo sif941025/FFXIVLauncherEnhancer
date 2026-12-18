@@ -2002,36 +2002,61 @@ public static class LocalizationService
 
     public static void Apply(DependencyObject root, string? language)
     {
+        ArgumentNullException.ThrowIfNull(root);
         var code = Normalize(language);
-        ApplyToElement(root, code);
-
-        if (root is ComboBox comboBox)
-        {
-            foreach (var item in comboBox.Items)
-                if (item is ComboBoxItem comboItem)
-                    ApplyToElement(comboItem, code);
-        }
-
-        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-            Apply(root, code, i);
+        var visited = new HashSet<DependencyObject>(ReferenceEqualityComparer.Instance);
+        ApplyRecursive(root, code, visited);
     }
 
-    private static void Apply(DependencyObject root, string language, int childIndex)
+    private static void ApplyRecursive(
+        DependencyObject element,
+        string language,
+        HashSet<DependencyObject> visited)
     {
-        var child = System.Windows.Media.VisualTreeHelper.GetChild(root, childIndex);
-        ApplyToElement(child, language);
+        if (!visited.Add(element))
+            return;
 
-        if (child is ComboBox comboBox)
+        ApplyToElement(element, language);
+
+        // WPF TabControl commonly creates the selected tab's visual subtree lazily.
+        // Walking only VisualTreeHelper therefore leaves every unselected settings
+        // page in English when the window first opens. Traverse logical children and
+        // item/content collections too, then use the visual tree for template-created
+        // controls. The visited set prevents duplicate processing where the trees meet.
+        if (element is ItemsControl itemsControl)
         {
-            foreach (var item in comboBox.Items)
-                if (item is ComboBoxItem comboItem)
-                    ApplyToElement(comboItem, language);
+            foreach (var item in itemsControl.Items)
+                if (item is DependencyObject itemElement)
+                    ApplyRecursive(itemElement, language, visited);
         }
 
-        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(child);
-        for (var i = 0; i < count; i++)
-            Apply(child, language, i);
+        if (element is ContentControl contentControl &&
+            contentControl.Content is DependencyObject contentElement)
+        {
+            ApplyRecursive(contentElement, language, visited);
+        }
+
+        try
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(element))
+                if (child is DependencyObject logicalChild)
+                    ApplyRecursive(logicalChild, language, visited);
+        }
+        catch (InvalidOperationException)
+        {
+            // Some framework-owned template objects expose no logical children.
+        }
+
+        if (element is System.Windows.Media.Visual ||
+            element.GetType().FullName == "System.Windows.Media.Media3D.Visual3D")
+        {
+            var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(element);
+            for (var i = 0; i < count; i++)
+                ApplyRecursive(
+                    System.Windows.Media.VisualTreeHelper.GetChild(element, i),
+                    language,
+                    visited);
+        }
     }
 
     private static void ApplyToElement(DependencyObject element, string language)
@@ -2043,8 +2068,10 @@ public static class LocalizationService
             ApplyText(element, Window.TitleProperty, language);
         if (element is FrameworkElement)
             ApplyText(element, FrameworkElement.ToolTipProperty, language);
-        if (element is TabItem)
+        if (element is HeaderedContentControl)
             ApplyText(element, HeaderedContentControl.HeaderProperty, language);
+        if (element is Label)
+            ApplyText(element, ContentControl.ContentProperty, language);
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
         if (element is Button)
@@ -2057,13 +2084,25 @@ public static class LocalizationService
 
     private static bool IsLanguageSelectorContent(DependencyObject element)
     {
-        for (DependencyObject? current = element; current is not null; current = System.Windows.Media.VisualTreeHelper.GetParent(current))
+        for (DependencyObject? current = element; current is not null;)
         {
             if (current is ComboBoxItem item && IsLanguageOption(item))
                 return true;
             if (current is ComboBox comboBox &&
                 string.Equals(comboBox.Name, "LanguageComboBox", StringComparison.Ordinal))
                 return true;
+
+            DependencyObject? parent = null;
+            try
+            {
+                parent = System.Windows.Media.VisualTreeHelper.GetParent(current);
+            }
+            catch (InvalidOperationException)
+            {
+                // Fall back to the logical parent for non-visual framework elements.
+            }
+
+            current = parent ?? LogicalTreeHelper.GetParent(current);
         }
 
         return false;
