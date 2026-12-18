@@ -1,0 +1,297 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+      Application-wide WPF control theme.
+      Keep these styles in one place so every window uses the same foreground,
+      surface, border, focus and selection rules in both Dark and Light themes.
+    -->
+
+    <Style x:Key="BaseWindowStyle" TargetType="{x:Type Window}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_0B1019}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <Style TargetType="{x:Type Window}" BasedOn="{StaticResource BaseWindowStyle}"/>
+
+    <Style x:Key="BaseTextBlockStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BaseTextBlockStyle}"/>
+
+    <Style TargetType="{x:Type Label}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}"/>
+
+    <Style x:Key="BaseTextBoxStyle" TargetType="{x:Type TextBox}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,7"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource ThemeBrush_FFFFFF}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource BaseTextBoxStyle}"/>
+
+    <Style x:Key="BasePasswordBoxStyle" TargetType="{x:Type PasswordBox}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,7"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <Style TargetType="{x:Type PasswordBox}" BasedOn="{StaticResource BasePasswordBoxStyle}"/>
+
+    <Style x:Key="BaseComboBoxItemStyle" TargetType="{x:Type ComboBoxItem}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Style.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
+                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_687386}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource BaseComboBoxItemStyle}"/>
+
+    <Style x:Key="BaseComboBoxStyle" TargetType="{x:Type ComboBox}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,7"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource BaseComboBoxItemStyle}"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <Style TargetType="{x:Type ComboBox}" BasedOn="{StaticResource BaseComboBoxStyle}"/>
+
+    <Style x:Key="BaseCheckBoxStyle" TargetType="{x:Type CheckBox}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_687386}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="2"/>
+    </Style>
+    <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource BaseCheckBoxStyle}"/>
+
+    <Style x:Key="BaseRadioButtonStyle" TargetType="{x:Type RadioButton}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_687386}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="2"/>
+    </Style>
+    <Style TargetType="{x:Type RadioButton}" BasedOn="{StaticResource BaseRadioButtonStyle}"/>
+
+    <Style x:Key="BaseListBoxItemStyle" TargetType="{x:Type ListBoxItem}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_687386}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource BaseListBoxItemStyle}"/>
+
+    <Style x:Key="BaseListBoxStyle" TargetType="{x:Type ListBox}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource BaseListBoxItemStyle}"/>
+    </Style>
+    <Style TargetType="{x:Type ListBox}" BasedOn="{StaticResource BaseListBoxStyle}"/>
+
+    <Style x:Key="BaseListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource BaseListBoxItemStyle}"/>
+    <Style TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource BaseListViewItemStyle}"/>
+
+    <Style x:Key="BaseListViewStyle" TargetType="{x:Type ListView}" BasedOn="{StaticResource BaseListBoxStyle}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+    </Style>
+    <Style TargetType="{x:Type ListView}" BasedOn="{StaticResource BaseListViewStyle}"/>
+
+    <Style x:Key="BaseDataGridColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        <Setter Property="Padding" Value="8,7"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style TargetType="{x:Type DataGridColumnHeader}" BasedOn="{StaticResource BaseDataGridColumnHeaderStyle}"/>
+
+    <Style x:Key="BaseDataGridCellStyle" TargetType="{x:Type DataGridCell}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Padding" Value="7,5"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
+                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="{x:Type DataGridCell}" BasedOn="{StaticResource BaseDataGridCellStyle}"/>
+
+    <Style x:Key="BaseDataGridRowStyle" TargetType="{x:Type DataGridRow}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_29334A}"/>
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
+                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource BaseDataGridRowStyle}"/>
+
+    <Style x:Key="BaseDataGridStyle" TargetType="{x:Type DataGrid}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="RowBackground" Value="{DynamicResource ThemeBrush_191F2B}"/>
+        <Setter Property="AlternatingRowBackground" Value="{DynamicResource ThemeBrush_202938}"/>
+        <Setter Property="HeadersVisibility" Value="Column"/>
+        <Setter Property="ColumnHeaderStyle" Value="{StaticResource BaseDataGridColumnHeaderStyle}"/>
+        <Setter Property="CellStyle" Value="{StaticResource BaseDataGridCellStyle}"/>
+        <Setter Property="RowStyle" Value="{StaticResource BaseDataGridRowStyle}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CanUserAddRows" Value="False"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <Style TargetType="{x:Type DataGrid}" BasedOn="{StaticResource BaseDataGridStyle}"/>
+
+    <Style x:Key="BaseTabControlStyle" TargetType="{x:Type TabControl}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_10131B}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_30394A}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+    </Style>
+    <Style TargetType="{x:Type TabControl}" BasedOn="{StaticResource BaseTabControlStyle}"/>
+
+    <Style x:Key="BaseTabItemStyle" TargetType="{x:Type TabItem}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_AAB4C4}"/>
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_30394A}"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="{x:Type TabItem}" BasedOn="{StaticResource BaseTabItemStyle}"/>
+
+    <Style TargetType="{x:Type GroupBox}">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+
+    <Style x:Key="BaseToolTipStyle" TargetType="{x:Type ToolTip}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_687386}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,7"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="MaxWidth" Value="420"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+    </Style>
+    <Style TargetType="{x:Type ToolTip}" BasedOn="{StaticResource BaseToolTipStyle}"/>
+
+    <Style TargetType="{x:Type Separator}">
+        <Setter Property="Background" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_2C3545}"/>
+        <Setter Property="Margin" Value="0,4"/>
+    </Style>
+</ResourceDictionary>
