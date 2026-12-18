@@ -244,7 +244,9 @@ public sealed class TexToolsModImportService
                     duration = result.Duration;
                 }
 
-                cancellationToken.ThrowIfCancellationRequested();
+                // The framework commits its transaction before returning. Do not
+                // observe cancellation after that point: doing so could make the
+                // failure cleanup delete a Penumbra folder that was already committed.
                 if (duration < 0)
                     throw new OperationCanceledException("TexTools cancelled the mod import.");
 
