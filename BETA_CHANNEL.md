@@ -24,7 +24,7 @@ XIVLauncher's own account data, passwords, and credential vault are not copied o
 
 ## Release versioning
 
-Stable currently uses `v1.0.4`. The next major development line uses Beta prereleases named `beta-1.1.0.<run-number>`. Each Beta build keeps the `1.1.0` feature version and uses the GitHub Actions run number as its fourth version component. The next stable promotion will use `v1.1.0`. Beta installs side-by-side with Stable.
+Stable is being promoted to `v1.2.0`. Beta prereleases use `beta-1.2.0.<run-number>`; each Beta build keeps the `1.2.0` feature version and uses the GitHub Actions run number as its fourth version component. Beta installs side-by-side with Stable.
 
 ## TexTools-backed Font Manager Beta test
 
