@@ -11,7 +11,7 @@
         PreviewDrop="Window_PreviewDrop"
         Closing="Window_Closing">
     <Window.Resources>
-        <Style TargetType="{x:Type Button}">
+        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
