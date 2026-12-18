@@ -52,6 +52,10 @@ public partial class MainWindow : Window
     private int _accountDetailsTransitionVersion;
     private bool _isAddingLauncherAccount;
 
+    private string L(string text) => LocalizationService.Translate(text, _settings.Language);
+    private string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, _settings.Language, args);
+
     public MainWindow()
     {
         InitializeComponent();
@@ -238,7 +242,7 @@ public partial class MainWindow : Window
 
     private async Task DetectLauncherAsync()
     {
-        StatusTextBlock.Text = "Searching for the XIVLauncher installation...";
+        StatusTextBlock.Text = L("Searching for the XIVLauncher installation...");
 
         try
         {
@@ -249,12 +253,12 @@ public partial class MainWindow : Window
             if (_selectedCandidate is null)
             {
                 LoginSelectedAccountButton.IsEnabled = false;
-                StatusTextBlock.Text = "XIVLauncher was not found. Asking whether to install the official version...";
+                StatusTextBlock.Text = L("XIVLauncher was not found. Asking whether to install the official version...");
                 _selectedCandidate = await OfferAndInstallXivLauncherAsync(this);
 
                 if (_selectedCandidate is null)
                 {
-                    StatusTextBlock.Text = "XIVLauncher is not installed or could not be found. You can detect it again in Settings later.";
+                    StatusTextBlock.Text = L("XIVLauncher is not installed or could not be found. You can detect it again in Settings later.");
                     return;
                 }
             }
@@ -262,13 +266,13 @@ public partial class MainWindow : Window
             _settings.LauncherExecutablePath = _selectedCandidate.ExecutablePath;
             SaveSettings();
             LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null;
-            StatusTextBlock.Text = $"XIVLauncher found: {_selectedCandidate.ExecutablePath}";
+            StatusTextBlock.Text = F("XIVLauncher found: {0}", _selectedCandidate.ExecutablePath);
         }
         catch (Exception ex)
         {
             _selectedCandidate = null;
             LoginSelectedAccountButton.IsEnabled = false;
-            StatusTextBlock.Text = $"Failed to detect XIVLauncher: {ex.Message}";
+            StatusTextBlock.Text = F("Failed to detect XIVLauncher: {0}", ex.Message);
         }
     }
 
@@ -279,10 +283,8 @@ public partial class MainWindow : Window
 
         var answer = MessageBox.Show(
             owner,
-            "XIVLauncher was not found on this computer, or the previously selected executable no longer exists.\n\n" +
-            "FFXIV Launcher Enhancer requires the official XIVLauncher.\n" +
-            "Would you like to download and install the latest stable release from the official goatcorp GitHub releases?",
-            "XIVLauncher Required",
+            L("XIVLauncher was not found on this computer, or the previously selected executable no longer exists.\n\nFFXIV Launcher Enhancer requires the official XIVLauncher.\nWould you like to download and install the latest stable release from the official goatcorp GitHub releases?"),
+            L("XIVLauncher Required"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 
@@ -295,39 +297,36 @@ public partial class MainWindow : Window
         string? releasePageUrl = null;
         try
         {
-            StatusTextBlock.Text = "Connecting to the official goatcorp GitHub to find the latest stable release...";
+            StatusTextBlock.Text = L("Connecting to the official goatcorp GitHub to find the latest stable release...");
             var release = await _xivLauncherInstallerService.GetLatestStableInstallerAsync();
             releasePageUrl = release.ReleasePageUrl;
 
             var installAnswer = MessageBox.Show(
                 owner,
-                $"Official XIVLauncher found {release.Version}。\n\n" +
-                $"Installer: XIVLauncher-win-Setup.exe\n" +
-                $"Size: {XivLauncherInstallerService.FormatSize(release.InstallerSize)}\n" +
-                "Source: goatcorp/FFXIVQuickLauncher GitHub Releases\n\n" +
-                "Selecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.",
-                $"Install XIVLauncher {release.Version}",
+                F("Official XIVLauncher found {0}.\n\nInstaller: XIVLauncher-win-Setup.exe\nSize: {1}\nSource: goatcorp/FFXIVQuickLauncher GitHub Releases\n\nSelecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.",
+                    release.Version, XivLauncherInstallerService.FormatSize(release.InstallerSize)),
+                F("Install XIVLauncher {0}", release.Version),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Information);
 
             if (installAnswer != MessageBoxResult.Yes)
             {
-                StatusTextBlock.Text = "XIVLauncher installation cancelled.";
+                StatusTextBlock.Text = L("XIVLauncher installation cancelled.");
                 return null;
             }
 
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading XIVLauncher {release.Version}... {value:P0}");
+                StatusTextBlock.Text = F("Downloading XIVLauncher {0}... {1:P0}", release.Version, value));
 
             var installerPath = await _xivLauncherInstallerService.DownloadAndVerifyAsync(release, progress);
-            StatusTextBlock.Text = "The XIVLauncher installer passed SHA-256 verification. Opening the official setup wizard...";
+            StatusTextBlock.Text = L("The XIVLauncher installer passed SHA-256 verification. Opening the official setup wizard...");
 
             using (var setupProcess = _xivLauncherInstallerService.StartVisibleInstaller(installerPath))
             {
                 await setupProcess.WaitForExitAsync();
             }
 
-            StatusTextBlock.Text = "The setup wizard has closed. Detecting XIVLauncher again...";
+            StatusTextBlock.Text = L("The setup wizard has closed. Detecting XIVLauncher again...");
             for (var attempt = 0; attempt < 20; attempt++)
             {
                 await Task.Delay(750);
@@ -338,16 +337,15 @@ public partial class MainWindow : Window
                 {
                     _settings.LauncherExecutablePath = detected.BestCandidate.ExecutablePath;
                     SaveSettings();
-                    StatusTextBlock.Text = $"XIVLauncher detected successfully: {detected.BestCandidate.ExecutablePath}";
+                    StatusTextBlock.Text = F("XIVLauncher detected successfully: {0}", detected.BestCandidate.ExecutablePath);
                     return detected.BestCandidate;
                 }
             }
 
             MessageBox.Show(
                 owner,
-                "The official installer has closed, but Enhancer still cannot find XIVLauncher.exe.\n\n" +
-                "Make sure setup completed, or select XIVLauncher.exe manually in Settings.",
-                "XIVLauncher Not Detected",
+                L("The official installer has closed, but Enhancer still cannot find XIVLauncher.exe.\n\nMake sure setup completed, or select XIVLauncher.exe manually in Settings."),
+                L("XIVLauncher Not Detected"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
 
@@ -357,9 +355,8 @@ public partial class MainWindow : Window
         {
             var openRelease = MessageBox.Show(
                 owner,
-                $"Unable to download or install XIVLauncher automatically.\n\n{ex.Message}\n\n" +
-                "Would you like to open the official GitHub releases page and download it manually?",
-                "XIVLauncher Installation Failed",
+                F("Unable to download or install XIVLauncher automatically.\n\n{0}\n\nWould you like to open the official GitHub releases page and download it manually?", ex.Message),
+                L("XIVLauncher Installation Failed"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
@@ -372,7 +369,7 @@ public partial class MainWindow : Window
                 });
             }
 
-            StatusTextBlock.Text = "XIVLauncher installation was not completed.";
+            StatusTextBlock.Text = L("XIVLauncher installation was not completed.");
             return null;
         }
         finally
@@ -478,7 +475,7 @@ public partial class MainWindow : Window
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
 
-        StatusTextBlock.Text = "Settings saved.";
+        StatusTextBlock.Text = L("Settings saved.");
 
         await DetectLauncherAsync();
         ApplyMainWindowLocalization();
@@ -491,22 +488,22 @@ public partial class MainWindow : Window
 
         if (!_settings.EnableBetaChannel)
         {
-            MessageBox.Show(owner, "Enable the Beta channel before installing Beta.",
-                "Beta channel is not enabled", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(owner, L("Enable the Beta channel before installing Beta."),
+                L("Beta channel is not enabled"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         if (HasRunningGameProcess())
         {
             MessageBox.Show(owner,
-                "Close FFXIV completely before creating a backup and installing Beta. Dalamud may be writing plugin data while the game is running.",
-                "Unable to Switch to Beta", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("Close FFXIV completely before creating a backup and installing Beta. Dalamud may be writing plugin data while the game is running."),
+                L("Unable to Switch to Beta"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var answer = MessageBox.Show(owner,
-            "Enhancer will back up the current Stable settings, isolated plugin profiles, and game session records before downloading and installing the latest Beta.\n\nBeta installs in a separate folder and will not overwrite Stable.\n\nContinue?",
-            "Enable Beta Channel", MessageBoxButton.YesNo, MessageBoxImage.Information);
+            L("Enhancer will back up the current Stable settings, isolated plugin profiles, and game session records before downloading and installing the latest Beta.\n\nBeta installs in a separate folder and will not overwrite Stable.\n\nContinue?"),
+            L("Enable Beta Channel"), MessageBoxButton.YesNo, MessageBoxImage.Information);
         if (answer != MessageBoxResult.Yes)
             return;
 
@@ -515,7 +512,7 @@ public partial class MainWindow : Window
             _settings.EnableBetaChannel = true;
             _settingsStore.Save(_settings);
 
-            StatusTextBlock.Text = "Backing up Stable settings and Enhancer-managed data...";
+            StatusTextBlock.Text = L("Backing up Stable settings and Enhancer-managed data...");
             var backup = _channelBackupService.CreateBackup(_updateService.CurrentVersion.ToString());
             StatusTextBlock.Text = $"Backup complete: {backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}";
 
@@ -523,34 +520,34 @@ public partial class MainWindow : Window
             if (!update.HasUpdate)
             {
                 MessageBox.Show(owner,
-                    $"Current Stable version is v{update.CurrentVersion}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.",
-                    "No Newer Beta Available", MessageBoxButton.OK, MessageBoxImage.Information);
+                    F("Current Stable version is v{0}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.", update.CurrentVersion),
+                    L("No Newer Beta Available"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading Beta v{update.LatestVersion}... {value:P0}");
+                StatusTextBlock.Text = F("Downloading Beta v{0}... {1:P0}", update.LatestVersion, value));
             var installerPath = await _updateService.DownloadAndVerifyBetaInstallerAsync(update, progress);
 
             var installAnswer = MessageBox.Show(owner,
-                $"Beta v{update.LatestVersion}  has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?",
-                "Beta Ready to Install", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                F("Beta v{0} has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?", update.LatestVersion),
+                L("Beta Ready to Install"), MessageBoxButton.YesNo, MessageBoxImage.Information);
             if (installAnswer == MessageBoxResult.Yes)
             {
-                StatusTextBlock.Text = "Starting the Beta installer...";
+                StatusTextBlock.Text = L("Starting the Beta installer...");
                 _updateService.StartBetaInstallerAndExit(installerPath);
             }
             else
             {
-                StatusTextBlock.Text = $"Beta v{update.LatestVersion}  downloaded. Your Stable backup has been preserved.";
+                StatusTextBlock.Text = F("Beta v{0} downloaded. Your Stable backup has been preserved.", update.LatestVersion);
             }
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Beta installation failed: {ex.Message}";
+            StatusTextBlock.Text = F("Beta installation failed: {0}", ex.Message);
             MessageBox.Show(owner,
-                $"Beta Installation Failed . Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{ex.Message}",
-                "Beta Installation Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                F("Beta Installation Failed. Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{0}", ex.Message),
+                L("Beta Installation Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -562,8 +559,8 @@ public partial class MainWindow : Window
         if (HasRunningGameProcess())
         {
             MessageBox.Show(owner,
-                "Close FFXIV completely before rolling back. Plugin profiles may continue changing while the game is running.",
-                "Unable to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("Close FFXIV completely before rolling back. Plugin profiles may continue changing while the game is running."),
+                L("Unable to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -571,8 +568,8 @@ public partial class MainWindow : Window
         if (backup is null)
         {
             MessageBox.Show(owner,
-                "No valid Stable backup was found or backup verification failed. Rollback was cancelled to prevent data loss.",
-                "Unable to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
+                L("No valid Stable backup was found or backup verification failed. Rollback was cancelled to prevent data loss."),
+                L("Unable to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -580,28 +577,29 @@ public partial class MainWindow : Window
         if (stableExecutable is null)
         {
             MessageBox.Show(owner,
-                "The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
-                "Stable installation not found", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest"),
+                L("Stable installation not found"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (StableInstallationLocator.IsRunning(stableExecutable))
         {
             MessageBox.Show(owner,
-                "A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use.",
-                "Stable is still running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use."),
+                L("Stable is still running"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var answer = MessageBox.Show(owner,
-            $"The following backup will be restored to Stable:\n{backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
-            "Confirm Return to Stable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            F("The following backup will be restored to Stable:\n{0}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
+                backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)),
+            L("Confirm Return to Stable"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
         try
         {
-            StatusTextBlock.Text = "Verifying and restoring the Stable backup...";
+            StatusTextBlock.Text = L("Verifying and restoring the Stable backup...");
             _channelBackupService.RestoreStableData();
 
             Process.Start(new ProcessStartInfo
@@ -610,15 +608,15 @@ public partial class MainWindow : Window
                 UseShellExecute = true
             });
 
-            StatusTextBlock.Text = "Stable data restored. Launching Stable...";
+            StatusTextBlock.Text = L("Stable data restored. Launching Stable...");
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Failed to Return to Stable：{ex.Message}";
+            StatusTextBlock.Text = F("Failed to Return to Stable: {0}", ex.Message);
             MessageBox.Show(owner,
-                $"Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{ex.Message}",
-                "Failed to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
+                F("Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{0}", ex.Message),
+                L("Failed to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
