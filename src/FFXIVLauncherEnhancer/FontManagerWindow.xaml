@@ -10,7 +10,7 @@
         PreviewDragOver="FontManager_PreviewDragOver"
         PreviewDrop="FontManager_PreviewDrop">
     <Window.Resources>
-        <Style TargetType="{x:Type Button}">
+        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
@@ -28,7 +28,7 @@
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_512D38}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_A34B5C}"/>
         </Style>
-        <Style x:Key="SqPackDataGridColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+        <Style x:Key="SqPackDataGridColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}" BasedOn="{StaticResource BaseDataGridColumnHeaderStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
@@ -39,7 +39,7 @@
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-        <Style x:Key="SqPackDataGridRowStyle" TargetType="{x:Type DataGridRow}">
+        <Style x:Key="SqPackDataGridRowStyle" TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource BaseDataGridRowStyle}">
             <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_2C3545}"/>
@@ -56,7 +56,7 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="SqPackDataGridCellStyle" TargetType="{x:Type DataGridCell}">
+        <Style x:Key="SqPackDataGridCellStyle" TargetType="{x:Type DataGridCell}" BasedOn="{StaticResource BaseDataGridCellStyle}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -70,19 +70,19 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="SqPackDataGridTextStyle" TargetType="{x:Type TextBlock}">
+        <Style x:Key="SqPackDataGridTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BaseTextBlockStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style x:Key="SqPackDataGridCheckBoxStyle" TargetType="{x:Type CheckBox}">
+        <Style x:Key="SqPackDataGridCheckBoxStyle" TargetType="{x:Type CheckBox}" BasedOn="{StaticResource BaseCheckBoxStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Focusable" Value="False"/>
         </Style>
 
-        <Style TargetType="{x:Type ListBoxItem}">
+        <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource BaseListBoxItemStyle}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Padding" Value="10,9"/>
