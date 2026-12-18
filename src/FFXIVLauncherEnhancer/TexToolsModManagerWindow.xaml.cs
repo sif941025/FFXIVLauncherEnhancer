@@ -369,9 +369,12 @@ public partial class TexToolsModManagerWindow : Window
                     continue;
 
                 var groupPanel = new StackPanel();
+                var selectionHint = group.OptionType == EOptionType.Single
+                    ? LocalizationService.Translate("Choose one", _language)
+                    : LocalizationService.Translate("Choose any", _language);
                 var groupBox = new GroupBox
                 {
-                    Header = $"{group.Name} · {(group.OptionType == EOptionType.Single ? "Choose one" : "Choose any")}",
+                    Header = $"{group.Name} · {selectionHint}",
                     Padding = new Thickness(8),
                     Margin = new Thickness(0, 3, 0, 8),
                     Foreground = (System.Windows.Media.Brush)FindResource("ThemeBrush_F3F4F6"),

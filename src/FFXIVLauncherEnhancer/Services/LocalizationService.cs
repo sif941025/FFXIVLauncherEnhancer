@@ -22,6 +22,8 @@ public static class LocalizationService
     }
 
     private static readonly ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, TextValueState>> TextValues = new();
+    private static readonly ConditionalWeakTable<DataGridColumn, TextValueState> DataGridColumnHeaders = new();
+    private static readonly ConditionalWeakTable<GridViewColumn, TextValueState> GridViewColumnHeaders = new();
 
     private static readonly Dictionary<string, string> JapaneseText = CreateMap(
         ("Settings", "設定"),
@@ -400,7 +402,58 @@ public static class LocalizationService
         ("SqPack Restore Failed", "SqPack の復元に失敗"),
         ("SqPack restore failed: {0}", "SqPack の復元に失敗しました: {0}"),
         ("SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.", "SqPack の適用プレビューを作成しました。適用前に対象パスを確認してください。3 つの対象ファイルは先にバックアップされます。"),
-        ("Unable to Build SqPack Plan", "SqPack 計画を作成できません")
+        ("Unable to Build SqPack Plan", "SqPack 計画を作成できません"),
+        ("Installed Mods", "インストール済み Mod"),
+        ("Import Mod", "Mod をインポート"),
+        ("All Mods", "すべての Mod"),
+        ("Font Mods", "フォント Mod"),
+        ("Other Mods", "その他の Mod"),
+        ("Mod package", "Mod パッケージ"),
+        ("Choose a file or drop it into this window.", "ファイルを選択するか、このウィンドウにドラッグ＆ドロップしてください。"),
+        ("Package options", "パッケージ オプション"),
+        ("TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes.", "TexTools の単一選択グループはラジオボタン、複数選択グループはチェックボックスで表示されます。"),
+        ("Refresh to read TexTools' installed mod list.", "更新すると TexTools のインストール済み Mod リストを読み込みます。"),
+        ("Choose Mod File", "Mod ファイルを選択"),
+        ("Choose Penumbra Folder", "Penumbra フォルダーを選択"),
+        ("Import with TexTools", "TexTools でインポート"),
+        ("Uninstall", "アンインストール"),
+        ("The package was read by the native TexTools framework. No game DAT or INDEX files have been changed.", "パッケージは TexTools 標準フレームワークで読み込まれました。ゲームの DAT／INDEX ファイルは変更されていません。"),
+        ("Close FFXIV before importing. All DAT/INDEX changes are handled by TexTools transactions.", "インポート前に FFXIV を終了してください。すべての DAT／INDEX 変更は TexTools のトランザクションで処理されます。"),
+        ("Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder", "ffxiv_dx11.exe または game/sqpack/ffxiv フォルダーを含む場所"),
+        ("Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved.", "Enhancer がインポートしたフォントのみの Mod パックだけを削除します。他の TexTools パッケージと混合パッケージは保持されます。"),
+        ("Select the FFXIV game folder first.", "先に FFXIV のゲームフォルダーを選択してください。"),
+        ("Package loaded. Review the selected options, then import.", "パッケージを読み込みました。選択したオプションを確認してからインポートしてください。"),
+        ("Reading package with TexTools...", "TexTools でパッケージを読み込んでいます..."),
+        ("Unable to load package", "パッケージを読み込めません"),
+        ("No package selected", "パッケージが選択されていません"),
+        ("No package loaded", "パッケージは読み込まれていません"),
+        ("Refresh", "更新"),
+        ("Ready.", "準備完了。"),
+        ("Choose a TexTools or Penumbra mod package", "TexTools または Penumbra の Mod パッケージを選択"),
+        ("Choose an unpacked Penumbra mod folder", "展開済み Penumbra Mod フォルダーを選択"),
+        ("Starting TexTools transaction...", "TexTools トランザクションを開始しています..."),
+        ("TexTools is importing the selected resources...", "TexTools が選択したリソースをインポートしています..."),
+        ("TexTools transaction committed.", "TexTools トランザクションを確定しました。"),
+        ("Mod Import Complete", "Mod のインポート完了"),
+        ("Mod Import Failed", "Mod のインポート失敗"),
+        ("Restart FFXIV to load the changes.", "変更を読み込むには FFXIV を再起動してください。"),
+        ("Choose one", "1 つ選択"),
+        ("Choose any", "複数選択可"),
+        ("Installed in this FFXIV installation", "この FFXIV インストールにインストール済み"),
+        ("No packages loaded", "パッケージが読み込まれていません"),
+        ("Loaded {0} package(s) directly from TexTools' Mod List. {1} font-only package(s), {2} mixed package(s).", "TexTools の Mod リストから {0} 個のパッケージを読み込みました。フォントのみ {1} 個、混合 {2} 個です。"),
+        ("{0} shown · {1} total in TexTools Mod List", "{0} 個を表示 · TexTools Mod リストに合計 {1} 個"),
+        ("Enable Mod Pack", "Mod パックを有効化"),
+        ("Disable Mod Pack", "Mod パックを無効化"),
+        ("Uninstall Mod Pack", "Mod パックをアンインストール"),
+        ("This package is registered in TexTools and is now visible in Installed Mods.", "このパッケージは TexTools に登録され、「インストール済み Mod」に表示されます。"),
+        ("The resource import returned successfully, but this package was not found in TexTools' Mod List after the transaction. Refresh Installed Mods and send the diagnostic log if it remains missing.", "リソースのインポートは成功しましたが、トランザクション後に TexTools の Mod リストでパッケージが見つかりませんでした。更新しても表示されない場合は診断ログを送信してください。"),
+        ("Mod pack", "Mod パック"),
+        ("Author", "作者"),
+        ("State", "状態"),
+        ("Game resource path", "ゲームリソースパス"),
+        ("TTMP DAT", "TTMP DAT"),
+        ("MPD offset", "MPD オフセット")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -780,7 +833,57 @@ public static class LocalizationService
         ("SqPack Restore Failed", "SqPack-Wiederherstellung fehlgeschlagen"),
         ("SqPack restore failed: {0}", "SqPack-Wiederherstellung fehlgeschlagen: {0}"),
         ("SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.", "SqPack-Planvorschau erstellt. Prüfe die Zielpfade vor dem Anwenden; alle drei Zieldateien werden zuerst gesichert."),
-        ("Unable to Build SqPack Plan", "SqPack-Plan konnte nicht erstellt werden")
+        ("Unable to Build SqPack Plan", "SqPack-Plan konnte nicht erstellt werden"),
+        ("Installed Mods", "Installierte Mods"),
+        ("Import Mod", "Mod importieren"),
+        ("All Mods", "Alle Mods"),
+        ("Font Mods", "Schrift-Mods"),
+        ("Other Mods", "Andere Mods"),
+        ("Mod package", "Mod-Paket"),
+        ("Choose a file or drop it into this window.", "Datei auswählen oder per Drag & Drop in dieses Fenster ziehen."),
+        ("Package options", "Paketoptionen"),
+        ("TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes.", "TexTools-Gruppen mit Einzelauswahl werden als Optionsfelder, Gruppen mit Mehrfachauswahl als Kontrollkästchen angezeigt."),
+        ("Refresh to read TexTools' installed mod list.", "Aktualisieren, um die installierte Mod-Liste von TexTools einzulesen."),
+        ("Choose Mod File", "Mod-Datei auswählen"),
+        ("Choose Penumbra Folder", "Penumbra-Ordner auswählen"),
+        ("Import with TexTools", "Mit TexTools importieren"),
+        ("Uninstall", "Deinstallieren"),
+        ("The package was read by the native TexTools framework. No game DAT or INDEX files have been changed.", "Das Paket wurde mit dem nativen TexTools-Framework gelesen. Es wurden keine DAT- oder INDEX-Dateien des Spiels geändert."),
+        ("Close FFXIV before importing. All DAT/INDEX changes are handled by TexTools transactions.", "Schließe FFXIV vor dem Import. Alle DAT-/INDEX-Änderungen werden über TexTools-Transaktionen ausgeführt."),
+        ("Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder", "Ordner mit ffxiv_dx11.exe oder dem Verzeichnis game/sqpack/ffxiv"),
+        ("Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved.", "Entfernt nur reine Schrift-Mod-Pakete, die von Enhancer importiert wurden. Andere TexTools-Pakete und gemischte Pakete bleiben erhalten."),
+        ("Select the FFXIV game folder first.", "Wähle zuerst den FFXIV-Spielordner aus."),
+        ("Package loaded. Review the selected options, then import.", "Paket geladen. Prüfe die ausgewählten Optionen und starte dann den Import."),
+        ("Reading package with TexTools...", "Paket wird mit TexTools gelesen..."),
+        ("Unable to load package", "Paket kann nicht geladen werden"),
+        ("No package selected", "Kein Paket ausgewählt"),
+        ("No package loaded", "Kein Paket geladen"),
+        ("Refresh", "Aktualisieren"),
+        ("Ready.", "Bereit."),
+        ("Choose a TexTools or Penumbra mod package", "TexTools- oder Penumbra-Mod-Paket auswählen"),
+        ("Choose an unpacked Penumbra mod folder", "Entpackten Penumbra-Mod-Ordner auswählen"),
+        ("Starting TexTools transaction...", "TexTools-Transaktion wird gestartet..."),
+        ("TexTools is importing the selected resources...", "TexTools importiert die ausgewählten Ressourcen..."),
+        ("TexTools transaction committed.", "TexTools-Transaktion abgeschlossen."),
+        ("Mod Import Complete", "Mod-Import abgeschlossen"),
+        ("Mod Import Failed", "Mod-Import fehlgeschlagen"),
+        ("Restart FFXIV to load the changes.", "Starte FFXIV neu, um die Änderungen zu laden."),
+        ("Choose one", "Eine Option wählen"),
+        ("Choose any", "Mehrere Optionen wählen"),
+        ("Installed in this FFXIV installation", "In dieser FFXIV-Installation installiert"),
+        ("Loaded {0} package(s) directly from TexTools' Mod List. {1} font-only package(s), {2} mixed package(s).", "{0} Paket(e) direkt aus der TexTools-Mod-Liste geladen. {1} reine Schriftpakete, {2} gemischte Pakete."),
+        ("{0} shown · {1} total in TexTools Mod List", "{0} angezeigt · insgesamt {1} in der TexTools-Mod-Liste"),
+        ("Enable Mod Pack", "Mod-Paket aktivieren"),
+        ("Disable Mod Pack", "Mod-Paket deaktivieren"),
+        ("Uninstall Mod Pack", "Mod-Paket deinstallieren"),
+        ("This package is registered in TexTools and is now visible in Installed Mods.", "Dieses Paket ist in TexTools registriert und erscheint nun unter Installierte Mods."),
+        ("The resource import returned successfully, but this package was not found in TexTools' Mod List after the transaction. Refresh Installed Mods and send the diagnostic log if it remains missing.", "Der Ressourcenimport wurde erfolgreich beendet, aber das Paket wurde danach nicht in der TexTools-Mod-Liste gefunden. Aktualisiere die Liste und sende das Diagnoseprotokoll, falls es weiterhin fehlt."),
+        ("Mod pack", "Mod-Paket"),
+        ("Author", "Autor"),
+        ("State", "Status"),
+        ("Game resource path", "Spielressourcenpfad"),
+        ("TTMP DAT", "TTMP-DAT"),
+        ("MPD offset", "MPD-Offset")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -1160,7 +1263,57 @@ public static class LocalizationService
         ("SqPack Restore Failed", "Échec de la restauration SqPack"),
         ("SqPack restore failed: {0}", "Échec de la restauration SqPack : {0}"),
         ("SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.", "Aperçu du plan SqPack créé. Vérifiez les chemins cibles avant l’application ; les trois fichiers cibles seront sauvegardés d’abord."),
-        ("Unable to Build SqPack Plan", "Impossible de créer le plan SqPack")
+        ("Unable to Build SqPack Plan", "Impossible de créer le plan SqPack"),
+        ("Installed Mods", "Mods installés"),
+        ("Import Mod", "Importer un mod"),
+        ("All Mods", "Tous les mods"),
+        ("Font Mods", "Mods de polices"),
+        ("Other Mods", "Autres mods"),
+        ("Mod package", "Pack de mod"),
+        ("Choose a file or drop it into this window.", "Choisissez un fichier ou glissez-déposez-le dans cette fenêtre."),
+        ("Package options", "Options du pack"),
+        ("TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes.", "Les groupes à sélection unique de TexTools sont affichés avec des boutons radio ; les groupes à sélection multiple utilisent des cases à cocher."),
+        ("Refresh to read TexTools' installed mod list.", "Actualisez pour lire la liste des mods installés de TexTools."),
+        ("Choose Mod File", "Choisir un fichier de mod"),
+        ("Choose Penumbra Folder", "Choisir le dossier Penumbra"),
+        ("Import with TexTools", "Importer avec TexTools"),
+        ("Uninstall", "Désinstaller"),
+        ("The package was read by the native TexTools framework. No game DAT or INDEX files have been changed.", "Le pack a été lu par le framework natif de TexTools. Aucun fichier DAT ou INDEX du jeu n’a été modifié."),
+        ("Close FFXIV before importing. All DAT/INDEX changes are handled by TexTools transactions.", "Fermez FFXIV avant l’importation. Toutes les modifications DAT/INDEX sont gérées par les transactions TexTools."),
+        ("Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder", "Dossier contenant ffxiv_dx11.exe ou le dossier game/sqpack/ffxiv"),
+        ("Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved.", "Supprime uniquement les packs de polices importés par Enhancer. Les autres packs TexTools et les packs mixtes sont conservés."),
+        ("Select the FFXIV game folder first.", "Sélectionnez d’abord le dossier du jeu FFXIV."),
+        ("Package loaded. Review the selected options, then import.", "Pack chargé. Vérifiez les options sélectionnées, puis lancez l’importation."),
+        ("Reading package with TexTools...", "Lecture du pack avec TexTools..."),
+        ("Unable to load package", "Impossible de charger le pack"),
+        ("No package selected", "Aucun pack sélectionné"),
+        ("No package loaded", "Aucun pack chargé"),
+        ("Refresh", "Actualiser"),
+        ("Ready.", "Prêt."),
+        ("Choose a TexTools or Penumbra mod package", "Choisir un pack de mod TexTools ou Penumbra"),
+        ("Choose an unpacked Penumbra mod folder", "Choisir un dossier de mod Penumbra décompressé"),
+        ("Starting TexTools transaction...", "Démarrage de la transaction TexTools..."),
+        ("TexTools is importing the selected resources...", "TexTools importe les ressources sélectionnées..."),
+        ("TexTools transaction committed.", "Transaction TexTools validée."),
+        ("Mod Import Complete", "Importation du mod terminée"),
+        ("Mod Import Failed", "Échec de l’importation du mod"),
+        ("Restart FFXIV to load the changes.", "Redémarrez FFXIV pour charger les modifications."),
+        ("Choose one", "Choisir une option"),
+        ("Choose any", "Choisir plusieurs options"),
+        ("Installed in this FFXIV installation", "Installés dans cette installation de FFXIV"),
+        ("Loaded {0} package(s) directly from TexTools' Mod List. {1} font-only package(s), {2} mixed package(s).", "{0} pack(s) chargé(s) depuis la liste des mods TexTools. {1} pack(s) de polices uniquement et {2} pack(s) mixtes."),
+        ("{0} shown · {1} total in TexTools Mod List", "{0} affiché(s) · {1} au total dans la liste TexTools"),
+        ("Enable Mod Pack", "Activer le pack de mod"),
+        ("Disable Mod Pack", "Désactiver le pack de mod"),
+        ("Uninstall Mod Pack", "Désinstaller le pack de mod"),
+        ("This package is registered in TexTools and is now visible in Installed Mods.", "Ce pack est enregistré dans TexTools et apparaît maintenant dans Mods installés."),
+        ("The resource import returned successfully, but this package was not found in TexTools' Mod List after the transaction. Refresh Installed Mods and send the diagnostic log if it remains missing.", "L’importation des ressources a réussi, mais le pack est introuvable dans la liste TexTools après la transaction. Actualisez la liste et envoyez le journal de diagnostic s’il reste absent."),
+        ("Mod pack", "Pack de mod"),
+        ("Author", "Auteur"),
+        ("State", "État"),
+        ("Game resource path", "Chemin de ressource du jeu"),
+        ("TTMP DAT", "DAT TTMP"),
+        ("MPD offset", "Décalage MPD")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1609,7 +1762,57 @@ public static class LocalizationService
         ("SqPack Restore Failed", "SqPack 還原失敗"),
         ("SqPack restore failed: {0}", "SqPack 還原失敗：{0}"),
         ("SqPack plan preview generated. Review the target paths before applying; all three target files will be backed up first.", "已產生 SqPack 套用計畫預覽。套用前請檢查目標路徑；三個目標檔案會先備份。"),
-        ("Unable to Build SqPack Plan", "無法建立 SqPack 套用計畫")
+        ("Unable to Build SqPack Plan", "無法建立 SqPack 套用計畫"),
+        ("Installed Mods", "已安裝 Mod"),
+        ("Import Mod", "匯入 Mod"),
+        ("All Mods", "全部 Mod"),
+        ("Font Mods", "字體 Mod"),
+        ("Other Mods", "其他 Mod"),
+        ("Mod package", "Mod 套件"),
+        ("Choose a file or drop it into this window.", "選擇檔案，或直接將檔案拖曳到此視窗。"),
+        ("Package options", "套件選項"),
+        ("TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes.", "TexTools 的單選群組會顯示為單選按鈕，多選群組則會顯示為核取方塊。"),
+        ("Refresh to read TexTools' installed mod list.", "按下「重新整理」讀取 TexTools 已安裝的 Mod 清單。"),
+        ("Choose Mod File", "選擇 Mod 檔案"),
+        ("Choose Penumbra Folder", "選擇 Penumbra 資料夾"),
+        ("Import with TexTools", "使用 TexTools 匯入"),
+        ("Uninstall", "解除安裝"),
+        ("The package was read by the native TexTools framework. No game DAT or INDEX files have been changed.", "套件已由 TexTools 原生框架讀取，尚未修改遊戲的 DAT 或 INDEX 檔案。"),
+        ("Close FFXIV before importing. All DAT/INDEX changes are handled by TexTools transactions.", "匯入前請先關閉 FFXIV。所有 DAT／INDEX 變更都會交由 TexTools 交易機制處理。"),
+        ("Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder", "包含 ffxiv_dx11.exe，或 game/sqpack/ffxiv 資料夾的路徑"),
+        ("Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved.", "只會移除由 Enhancer 匯入、且僅包含字體資源的 Mod 套件。其他 TexTools 套件及混合資源套件都會保留。"),
+        ("Select the FFXIV game folder first.", "請先選擇 FFXIV 遊戲資料夾。"),
+        ("Package loaded. Review the selected options, then import.", "套件已載入。請確認選項後再匯入。"),
+        ("Reading package with TexTools...", "正在使用 TexTools 讀取套件..."),
+        ("Unable to load package", "無法載入套件"),
+        ("No package selected", "尚未選擇套件"),
+        ("No package loaded", "尚未載入套件"),
+        ("Refresh", "重新整理"),
+        ("Ready.", "就緒。"),
+        ("Choose a TexTools or Penumbra mod package", "選擇 TexTools 或 Penumbra Mod 套件"),
+        ("Choose an unpacked Penumbra mod folder", "選擇已解壓縮的 Penumbra Mod 資料夾"),
+        ("Starting TexTools transaction...", "正在啟動 TexTools 交易..."),
+        ("TexTools is importing the selected resources...", "TexTools 正在匯入選取的資源..."),
+        ("TexTools transaction committed.", "TexTools 交易已完成提交。"),
+        ("Mod Import Complete", "Mod 匯入完成"),
+        ("Mod Import Failed", "Mod 匯入失敗"),
+        ("Restart FFXIV to load the changes.", "請重新啟動 FFXIV 以載入變更。"),
+        ("Choose one", "選擇一項"),
+        ("Choose any", "可複選"),
+        ("Installed in this FFXIV installation", "此 FFXIV 安裝位置中的已安裝 Mod"),
+        ("Loaded {0} package(s) directly from TexTools' Mod List. {1} font-only package(s), {2} mixed package(s).", "已直接從 TexTools Mod 清單載入 {0} 個套件，其中 {1} 個為純字體套件、{2} 個為混合資源套件。"),
+        ("{0} shown · {1} total in TexTools Mod List", "顯示 {0} 個 · TexTools Mod 清單共 {1} 個"),
+        ("Enable Mod Pack", "啟用 Mod 套件"),
+        ("Disable Mod Pack", "停用 Mod 套件"),
+        ("Uninstall Mod Pack", "解除安裝 Mod 套件"),
+        ("This package is registered in TexTools and is now visible in Installed Mods.", "此套件已登記至 TexTools，現在會顯示於「已安裝 Mod」。"),
+        ("The resource import returned successfully, but this package was not found in TexTools' Mod List after the transaction. Refresh Installed Mods and send the diagnostic log if it remains missing.", "資源匯入程序已回報成功，但交易完成後仍未在 TexTools Mod 清單中找到此套件。請重新整理已安裝 Mod；若仍未出現，請提供診斷記錄。"),
+        ("Mod pack", "Mod 套件"),
+        ("Author", "作者"),
+        ("State", "狀態"),
+        ("Game resource path", "遊戲資源路徑"),
+        ("TTMP DAT", "TTMP DAT"),
+        ("MPD offset", "MPD 位移")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
@@ -1825,23 +2028,52 @@ public static class LocalizationService
 
     private static void ApplyToElement(DependencyObject element, string language)
     {
-        if (element is TextBlock or Button or CheckBox or ComboBoxItem && IsLanguageSelectorContent(element))
+        // Do not translate the labels of the language picker itself.
+        if ((element is TextBlock or ContentControl) && IsLanguageSelectorContent(element))
             return;
 
         if (element is Window)
             ApplyText(element, Window.TitleProperty, language);
-        if (element is FrameworkElement)
+
+        if (element is FrameworkElement frameworkElement)
+        {
             ApplyText(element, FrameworkElement.ToolTipProperty, language);
-        if (element is TabItem)
+
+            // A ToolTip may be supplied as a ToolTip control rather than a string.
+            if (frameworkElement.ToolTip is ToolTip toolTip)
+                Apply(toolTip, language);
+        }
+
+        // Covers GroupBox, TabItem and other headered WPF controls.
+        if (element is HeaderedContentControl)
             ApplyText(element, HeaderedContentControl.HeaderProperty, language);
+
+        // Covers Label, Button, CheckBox, RadioButton, ComboBoxItem and ToolTip.
+        if (element is ContentControl)
+            ApplyText(element, ContentControl.ContentProperty, language);
+
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
-        if (element is Button)
-            ApplyText(element, Button.ContentProperty, language);
-        if (element is CheckBox)
-            ApplyText(element, CheckBox.ContentProperty, language);
-        if (element is ComboBoxItem)
-            ApplyText(element, ComboBoxItem.ContentProperty, language);
+
+        // DataGrid columns and GridView columns are not visual-tree children.
+        // Translate their literal string headers explicitly.
+        if (element is DataGrid dataGrid)
+        {
+            foreach (var column in dataGrid.Columns)
+            {
+                ApplyObjectText(DataGridColumnHeaders, column, column.Header,
+                    translated => column.Header = translated, language);
+            }
+        }
+
+        if (element is ListView listView && listView.View is GridView gridView)
+        {
+            foreach (var column in gridView.Columns)
+            {
+                ApplyObjectText(GridViewColumnHeaders, column, column.Header,
+                    translated => column.Header = translated, language);
+            }
+        }
     }
 
     private static bool IsLanguageSelectorContent(DependencyObject element)
@@ -1861,6 +2093,29 @@ public static class LocalizationService
     private static bool IsLanguageOption(ComboBoxItem item) =>
         ItemsControl.ItemsControlFromItemContainer(item) is ComboBox comboBox &&
         string.Equals(comboBox.Name, "LanguageComboBox", StringComparison.Ordinal);
+
+    private static void ApplyObjectText<TKey>(
+        ConditionalWeakTable<TKey, TextValueState> states,
+        TKey key,
+        object? value,
+        Action<string> setValue,
+        string language)
+        where TKey : class
+    {
+        if (value is not string current)
+            return;
+
+        var state = states.GetValue(key, _ => new TextValueState(current));
+        if (!string.Equals(current, state.LastApplied, StringComparison.Ordinal) &&
+            !string.Equals(current, state.Source, StringComparison.Ordinal))
+        {
+            state.Source = current;
+        }
+
+        var translated = Translate(state.Source, language);
+        state.LastApplied = translated;
+        setValue(translated);
+    }
 
     private static void ApplyText(DependencyObject element, DependencyProperty property, string language)
     {

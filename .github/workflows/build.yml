@@ -200,6 +200,11 @@ jobs:
             }
           }
 
+      - name: Verify WPF localization and theme resources
+        shell: pwsh
+        run: |
+          ./scripts/Verify-WpfUi.ps1
+
       - name: Verify light-theme contrast and XIVLauncher shortcut
         shell: pwsh
         run: |
