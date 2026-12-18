@@ -46,7 +46,7 @@ public partial class TexToolsModManagerWindow : Window
 
             var detectedPenumbraDirectory = PenumbraAPI.GetPenumbraDirectory();
             if (!string.IsNullOrWhiteSpace(detectedPenumbraDirectory))
-                PenumbraDirectoryTextBox.Text = detectedPenumbraDirectory;
+                PenumbraDirectoryTextBox.Text = detectedPenumbraDirectory.Trim();
 
             ModFilterComboBox.SelectedIndex = _initialFontsOnly ? 1 : 0;
             UpdateImportTargetUi();
@@ -725,6 +725,12 @@ public partial class TexToolsModManagerWindow : Window
     {
         _isBusy = busy;
         UpdateImportButton();
+    }
+
+    private void GameFolderTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded)
+            UpdateImportButton();
     }
 
     private void BrowseGameFolderButton_Click(object sender, RoutedEventArgs e)
