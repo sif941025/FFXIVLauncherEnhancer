@@ -191,7 +191,6 @@ public static class LocalizationService
         ("Confirm OTP Secret Deletion", "OTPシークレットの削除を確認"),
         ("Continue?", "続行しますか？"),
         ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "5分以内に新しいアカウントを検出できませんでした。既存のアカウントは変更されていません。\n\nXIVLauncherでサインインを完了してアカウントを保存し、もう一度同期してください。")
-,
         ("Yes", "はい"),
         ("No", "いいえ"),
         ("Enabled", "有効"),
@@ -218,13 +217,10 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "分離環境：{0}。ログイン時にXIVLauncherへ共有Dalamudを読み込まないよう指示し、Enhancerがこのプロファイルをアカウントのゲームプロセスに読み込みます。インストール済みプラグイン、標準devPlugins、プラグイン設定、UI、VFSはすべてこの分離データを使用します。"),
         ("Sync XIVLauncher Accounts", "XIVLauncherアカウントを同期"),
         ("Local program path", "ローカルプログラムのパス")
-,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "アカウント {0} をXIVLauncherに追加し、Enhancerと同期しました。")
-,
         ("FFLogs", "FFLogs（戦闘ログ解析）"),
         ("https://... or local program path", "https://... またはローカルプログラムのパス"),
         ("Shortcut URL or local program path", "ショートカットURLまたはローカルプログラムのパス")
-,
         ("Checking for the latest Beta...", "最新のベータ版を確認しています..."),
         ("Beta is up to date ({0}).", "ベータ版は最新です（{0}）。"),
         ("Current Beta {0} is up to date.", "現在のベータ版 {0} は最新です。"),
@@ -232,14 +228,11 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "ベータ版の更新に失敗しました。現在のバージョンは変更されていません。\n\n{0}"),
         ("Beta Update", "ベータ版の更新"),
         ("Beta Update Failed", "ベータ版の更新に失敗")
-,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "新しいアカウントが追加される前にXIVLauncherが終了しました。アカウント追加ボタンを再び使用できます。")
-,
         ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "XIVLauncherの設定やアカウントを管理するため、自動ログインせずに公式XIVLauncherを開きます。"),
         ("Opened XIVLauncher without logging in.", "XIVLauncherをログインせずに開きました。"),
         ("Unable to open XIVLauncher", "XIVLauncherを開けません"),
         ("Unable to open XIVLauncher: {0}", "XIVLauncherを開けません：{0}")
-,
         ("Google Authenticator Import", "Google Authenticatorからインポート"),
         ("Import an exported Google Authenticator QR code or paste its migration link. Images and secrets are processed locally.", "エクスポートしたGoogle AuthenticatorのQRコードを読み込むか、移行リンクを貼り付けてください。画像と秘密鍵はこのPC内で処理されます。"),
         ("Migration Link", "移行リンク"),
@@ -572,7 +565,6 @@ public static class LocalizationService
         ("Confirm OTP Secret Deletion", "Löschen des OTP-Schlüssels bestätigen"),
         ("Continue?", "Fortfahren?"),
         ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer hat innerhalb von fünf Minuten kein neues Konto erkannt. Deine vorhandenen Konten wurden nicht geändert.\n\nSchließe die Anmeldung in XIVLauncher ab, speichere das Konto und versuche erneut zu synchronisieren.")
-,
         ("Yes", "Ja"),
         ("No", "Nein"),
         ("Enabled", "Aktiviert"),
@@ -599,13 +591,10 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "Isolierte Umgebung: {0}. Bei der Anmeldung wird XIVLauncher angewiesen, das gemeinsame Dalamud nicht zu laden. Enhancer lädt dieses Profil anschließend in den Spielprozess des Kontos. Installierte Plugins, standardmäßige devPlugins, Plugin-Einstellungen, UI und VFS verwenden diese isolierten Daten."),
         ("Sync XIVLauncher Accounts", "XIVLauncher-Konten synchronisieren"),
         ("Local program path", "Pfad zum lokalen Programm")
-,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Konto {0} wurde zu XIVLauncher hinzugefügt und mit Enhancer synchronisiert.")
-,
         ("FFLogs", "FFLogs (Kampflog-Analyse)"),
         ("https://... or local program path", "https://... oder Pfad zum lokalen Programm"),
         ("Shortcut URL or local program path", "Shortcut-URL oder Pfad zum lokalen Programm")
-,
         ("Checking for the latest Beta...", "Suche nach der neuesten Beta-Version..."),
         ("Beta is up to date ({0}).", "Die Beta-Version ist aktuell ({0})."),
         ("Current Beta {0} is up to date.", "Die aktuelle Beta-Version {0} ist auf dem neuesten Stand."),
@@ -613,14 +602,11 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "Das Beta-Update ist fehlgeschlagen. Deine aktuelle Version wurde nicht geändert.\n\n{0}"),
         ("Beta Update", "Beta-Update"),
         ("Beta Update Failed", "Beta-Update fehlgeschlagen")
-,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher wurde geschlossen, bevor ein neues Konto hinzugefügt wurde. Die Schaltfläche zum Hinzufügen ist wieder verfügbar.")
-,
         ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "Öffnet den offiziellen XIVLauncher ohne automatische Anmeldung, um Einstellungen und Konten zu verwalten."),
         ("Opened XIVLauncher without logging in.", "XIVLauncher wurde ohne Anmeldung geöffnet."),
         ("Unable to open XIVLauncher", "XIVLauncher konnte nicht geöffnet werden"),
         ("Unable to open XIVLauncher: {0}", "XIVLauncher konnte nicht geöffnet werden: {0}")
-,
         ("Google Authenticator Import", "Google-Authenticator-Import"),
         ("Import an exported Google Authenticator QR code or paste its migration link. Images and secrets are processed locally.", "Importiere einen exportierten Google-Authenticator-QR-Code oder füge den Migrationslink ein. Bilder und Geheimnisse werden lokal verarbeitet."),
         ("Migration Link", "Migrationslink"),
@@ -953,7 +939,6 @@ public static class LocalizationService
         ("Confirm OTP Secret Deletion", "Confirmer la suppression du secret OTP"),
         ("Continue?", "Continuer ?"),
         ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer n’a détecté aucun nouveau compte en cinq minutes. Vos comptes existants n’ont pas été modifiés.\n\nTerminez la connexion dans XIVLauncher, enregistrez le compte et réessayez la synchronisation.")
-,
         ("Yes", "Oui"),
         ("No", "Non"),
         ("Enabled", "Activé"),
@@ -980,13 +965,10 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "Environnement isolé : {0}. Lors de la connexion, XIVLauncher ne chargera pas le Dalamud partagé. Enhancer chargera ensuite ce profil dans le processus de jeu du compte. Les plugins installés, devPlugins standard, paramètres des plugins, interface et VFS utiliseront ces données isolées."),
         ("Sync XIVLauncher Accounts", "Synchroniser les comptes XIVLauncher"),
         ("Local program path", "Chemin du programme local")
-,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "Le compte {0} a été ajouté à XIVLauncher et synchronisé avec Enhancer.")
-,
         ("FFLogs", "FFLogs (analyse des journaux de combat)"),
         ("https://... or local program path", "https://... ou chemin du programme local"),
         ("Shortcut URL or local program path", "URL du raccourci ou chemin du programme local")
-,
         ("Checking for the latest Beta...", "Recherche de la dernière version bêta..."),
         ("Beta is up to date ({0}).", "La version bêta est à jour ({0})."),
         ("Current Beta {0} is up to date.", "La version bêta actuelle {0} est à jour."),
@@ -994,14 +976,11 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "Échec de la mise à jour bêta. Votre version actuelle n’a pas été modifiée.\n\n{0}"),
         ("Beta Update", "Mise à jour bêta"),
         ("Beta Update Failed", "Échec de la mise à jour bêta")
-,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher a été fermé avant l’ajout d’un nouveau compte. Le bouton d’ajout est de nouveau disponible.")
-,
         ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "Ouvre le XIVLauncher officiel sans connexion automatique pour gérer ses paramètres et ses comptes."),
         ("Opened XIVLauncher without logging in.", "XIVLauncher a été ouvert sans connexion."),
         ("Unable to open XIVLauncher", "Impossible d’ouvrir XIVLauncher"),
         ("Unable to open XIVLauncher: {0}", "Impossible d’ouvrir XIVLauncher : {0}")
-,
         ("Google Authenticator Import", "Importer Google Authenticator"),
         ("Import an exported Google Authenticator QR code or paste its migration link. Images and secrets are processed locally.", "Importez un QR code Google Authenticator exporté ou collez son lien de migration. Les images et secrets sont traités localement."),
         ("Migration Link", "Lien de migration"),
@@ -1334,7 +1313,6 @@ public static class LocalizationService
         ("Confirm OTP Secret Deletion", "確認刪除 OTP 密鑰"),
         ("Continue?", "是否繼續？"),
         ("Enhancer did not detect a new account within five minutes. Your existing accounts were not modified.\n\nFinish signing in and save the account in XIVLauncher, then try syncing again.", "Enhancer 在五分鐘內沒有偵測到新帳號，現有帳號並未受到任何修改。\n\n請在 XIVLauncher 完成登入並儲存帳號，再重新同步。")
-,
         ("Yes", "是"),
         ("No", "否"),
         ("Enabled", "已啟用"),
@@ -1361,13 +1339,10 @@ public static class LocalizationService
         ("Isolated environment: {0}. During login, XIVLauncher will be instructed not to load shared Dalamud. Enhancer will then load this profile into the account's game process. Installed plugins, standard devPlugins, plugin settings, UI, and VFS will all use this isolated data.", "隔離環境：{0}。登入時會要求 XIVLauncher 不載入共用 Dalamud，再由 Enhancer 將此設定檔載入該帳號的遊戲程序。已安裝插件、標準 devPlugins、插件設定、介面與 VFS 都會使用這份隔離資料。"),
         ("Sync XIVLauncher Accounts", "同步 XIVLauncher 帳號"),
         ("Local program path", "本機程式路徑")
-,
         ("Account {0} was added to XIVLauncher and synced with Enhancer.", "已將帳號 {0} 新增至 XIVLauncher，並與 Enhancer 同步。")
-,
         ("FFLogs", "FFLogs（戰鬥紀錄分析）"),
         ("https://... or local program path", "https://... 或本機程式路徑"),
         ("Shortcut URL or local program path", "捷徑網址或本機程式路徑")
-,
         ("Checking for the latest Beta...", "正在檢查最新測試版..."),
         ("Beta is up to date ({0}).", "測試版已是最新版本（{0}）。"),
         ("Current Beta {0} is up to date.", "目前 Beta 版本 {0} 已是最新版本。"),
@@ -1375,14 +1350,11 @@ public static class LocalizationService
         ("Beta update failed. Your current version has not been changed.\n\n{0}", "測試版更新失敗，目前安裝的版本未受到變更。\n\n{0}"),
         ("Beta Update", "測試版更新"),
         ("Beta Update Failed", "測試版更新失敗")
-,
         ("XIVLauncher was closed before a new account was added. The Add Account button is ready again.", "XIVLauncher 已關閉，尚未新增帳號。新增帳號按鈕已恢復，可以再次使用。")
-,
         ("Open the official XIVLauncher without auto-login to manage its settings and accounts.", "開啟官方 XIVLauncher（不自動登入），方便管理啟動器與帳號設定。"),
         ("Opened XIVLauncher without logging in.", "已開啟 XIVLauncher（未自動登入）。"),
         ("Unable to open XIVLauncher", "無法開啟 XIVLauncher"),
         ("Unable to open XIVLauncher: {0}", "無法開啟 XIVLauncher：{0}")
-,
         ("Google Authenticator Import", "Google Authenticator 匯入"),
         ("Import an exported Google Authenticator QR code or paste its migration link. Images and secrets are processed locally.", "匯入 Google Authenticator 匯出的 QR Code，或貼上遷移連結。圖片與密鑰都會在本機處理。"),
         ("Migration Link", "遷移連結"),
@@ -1692,9 +1664,7 @@ public static class LocalizationService
         ("Automatic character sync was blocked because XIVLauncher now remembers a different character for this account. Open Character Sync and update or remove the account mapping before logging in.", "XIVLauncher 目前記錄的角色與帳號連結不一致，已阻止自動同步。請開啟角色設定同步，更新或解除帳號連結後再登入。"),
         ("Automatic character sync failed; login was cancelled.", "自動角色同步失敗，已取消登入。"),
         ("Automatic character sync completed: {0} file(s).", "自動角色同步完成：已套用 {0} 個檔案。")
-,
         ("Snapshot saved {0} file(s), but these selected files were not found: {1}", "快照已儲存 {0} 個檔案，但找不到以下已勾選檔案：{1}"),
-,
         ("Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}", "自動角色同步失敗。為避免以錯誤角色設定啟動，已取消登入。\n\n{0}"),
 
     );
