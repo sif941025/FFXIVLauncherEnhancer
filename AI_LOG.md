@@ -137,3 +137,6 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - Owner explicitly requested that this work be merged to `beta` and published as a Beta build after the final Windows CI run passes. This is authorization for this Beta update only; do not publish a Stable release.
 - Before merge/release: wait for the latest PR workflow to finish; verify the localization-completeness step, session tests, WPF build/publish, Beta installer, Portable artifact, and release assets all pass. If any failure occurs, fix it and rerun CI. Do not use an older successful run to justify merging a newer commit.
 - Manual Windows validation remains recommended for all Settings tabs in Traditional Chinese, particularly Interface, Updates & Beta, and Shortcuts; also verify login/OTP progress and TexTools Mod Manager state labels.
+
+
+- Follow-up inspection found ThemeComboBox used a plain string collection (Dark / Light), which is not traversed by the WPF localization walker. It now uses a ThemeOption display/value model: Chinese shows「深色／淺色」while retaining the canonical Dark / Light values for settings storage and theme switching. The CI localization guard asserts this binding remains localized.
