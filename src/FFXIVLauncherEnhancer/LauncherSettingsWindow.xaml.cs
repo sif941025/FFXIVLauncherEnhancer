@@ -88,7 +88,9 @@ public partial class LauncherSettingsWindow : Window
         BetaRollbackPanel.Visibility = isBetaBuild ? Visibility.Visible : Visibility.Collapsed;
         InstallBetaButton.IsEnabled = enableBetaChannel;
         RollbackBackupStatusTextBlock.Text = rollbackBackupStatus ??
-            "No valid Stable backup was found. Enable Beta from Stable Settings and complete the backup first.";
+            LocalizationService.Translate(
+                "No valid Stable backup was found. Enable Beta from Stable Settings and complete the backup first.",
+                SelectedLanguage);
         RollbackToStableButton.IsEnabled = hasRollbackBackup;
         _installLauncherAsync = installLauncherAsync;
         _checkForUpdatesAsync = checkForUpdatesAsync;
@@ -203,7 +205,9 @@ public partial class LauncherSettingsWindow : Window
     {
         if (EnableBetaChannelCheckBox.IsChecked != true)
         {
-            MessageBox.Show(this, "Enable the Beta channel first.", "Beta Channel",
+            MessageBox.Show(this,
+                LocalizationService.Translate("Enable the Beta channel first.", SelectedLanguage),
+                LocalizationService.Translate("Beta Channel", SelectedLanguage),
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -252,13 +256,18 @@ public partial class LauncherSettingsWindow : Window
                         LauncherPathTextBox.Text = installed.ExecutablePath;
                     else
                         MessageBox.Show(this,
-                            "XIVLauncher was not found. Try again later or select the executable manually.",
-                            "Auto Detect", MessageBoxButton.OK, MessageBoxImage.Information);
+                            LocalizationService.Translate(
+                                "XIVLauncher was not found. Try again later or select the executable manually.",
+                                SelectedLanguage),
+                            LocalizationService.Translate("Auto Detect", SelectedLanguage),
+                            MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 else
                 {
-                    MessageBox.Show(this, "XIVLauncher.exe was not found. Use Browse to select it.",
-                        "Auto Detect", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(this,
+                        LocalizationService.Translate("XIVLauncher.exe was not found. Use Browse to select it.", SelectedLanguage),
+                        LocalizationService.Translate("Auto Detect", SelectedLanguage),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
                 }
 
                 return;
@@ -268,8 +277,10 @@ public partial class LauncherSettingsWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Detection failed: {ex.Message}",
-                "Auto Detect", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this,
+                LocalizationService.Format("Detection failed: {0}", SelectedLanguage, ex.Message),
+                LocalizationService.Translate("Auto Detect", SelectedLanguage),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -277,7 +288,7 @@ public partial class LauncherSettingsWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Select XIVLauncher.exe",
+            Title = LocalizationService.Translate("Select XIVLauncher.exe", SelectedLanguage),
             Filter = "XIVLauncher (XIVLauncher.exe)|XIVLauncher.exe|Executable (*.exe)|*.exe",
             CheckFileExists = true,
             Multiselect = false,
@@ -294,7 +305,9 @@ public partial class LauncherSettingsWindow : Window
         var directory = File.Exists(path) ? Path.GetDirectoryName(path) : null;
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {
-            MessageBox.Show(this, "The specified location does not exist.", "Open Folder",
+            MessageBox.Show(this,
+                LocalizationService.Translate("The specified location does not exist.", SelectedLanguage),
+                LocalizationService.Translate("Open Folder", SelectedLanguage),
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -313,7 +326,7 @@ public partial class LauncherSettingsWindow : Window
             return;
 
         _syncAccounts.Invoke();
-        SyncAccountsNowButton.Content = "Sync XIVLauncher Accounts";
+        SyncAccountsNowButton.Content = LocalizationService.Translate("Sync XIVLauncher Accounts", SelectedLanguage);
     }
 
     private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
@@ -414,7 +427,9 @@ public partial class LauncherSettingsWindow : Window
             StringComparison.Ordinal);
         BrowseProgramButton.Visibility = isProgram ? Visibility.Visible : Visibility.Collapsed;
         if (NewQuickLinkUrlTextBox is not null)
-            NewQuickLinkUrlTextBox.ToolTip = isProgram ? "Local program path" : "Custom Shortcut URL (https://...)";
+            NewQuickLinkUrlTextBox.ToolTip = LocalizationService.Translate(
+                isProgram ? "Local program path" : "Custom Shortcut URL (https://...)",
+                SelectedLanguage);
     }
 
     private void AddQuickLinkButton_Click(object sender, RoutedEventArgs e)
@@ -467,7 +482,9 @@ public partial class LauncherSettingsWindow : Window
 
             if (_customLinks.Any(x => string.Equals(x.Url, recommendation.Item2, StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "This recommended shortcut has already been added.", "Unable to Add Shortcut",
+                MessageBox.Show(this,
+                    LocalizationService.Translate("This recommended shortcut has already been added.", SelectedLanguage),
+                    LocalizationService.Translate("Unable to Add Shortcut", SelectedLanguage),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -585,8 +602,12 @@ public partial class LauncherSettingsWindow : Window
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) ||
             !string.Equals(Path.GetFileName(path), "XIVLauncher.exe", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show(this, "Select a valid XIVLauncher.exe. If it is not installed yet, use Auto Detect / Install.",
-                "Unable to Save", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this,
+                LocalizationService.Translate(
+                    "Select a valid XIVLauncher.exe. If it is not installed yet, use Auto Detect / Install.",
+                    SelectedLanguage),
+                LocalizationService.Translate("Unable to Save", SelectedLanguage),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -598,8 +619,12 @@ public partial class LauncherSettingsWindow : Window
             if (!new[] { "Default", "Custom", "Disabled" }.Contains(link.UrlMode) ||
                 (link.Id == "xivlauncher" && link.UrlMode == "Custom"))
             {
-                MessageBox.Show(this, "Choose a valid mode for the built-in shortcut. The XIVLauncher entry does not support a custom URL.",
-                    "Invalid Built-in Shortcut Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this,
+                    LocalizationService.Translate(
+                        "Choose a valid mode for the built-in shortcut. The XIVLauncher entry does not support a custom URL.",
+                        SelectedLanguage),
+                    LocalizationService.Translate("Invalid Built-in Shortcut Settings", SelectedLanguage),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -608,8 +633,12 @@ public partial class LauncherSettingsWindow : Window
                 if (string.IsNullOrWhiteSpace(link.Name) || link.Name.Trim().Length > 36 ||
                     !TryNormalizeWebUrl(link.Url, out var normalizedUrl))
                 {
-                    MessageBox.Show(this, "Custom mode requires a valid shortcut name (up to 36 characters) and an http:// or https:// URL.",
-                        "Invalid Built-in Shortcut Data", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this,
+                        LocalizationService.Translate(
+                            "Custom mode requires a valid shortcut name (up to 36 characters) and an http:// or https:// URL.",
+                            SelectedLanguage),
+                        LocalizationService.Translate("Invalid Built-in Shortcut Data", SelectedLanguage),
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 link.Name = link.Name.Trim();
