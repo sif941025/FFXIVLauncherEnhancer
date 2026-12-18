@@ -385,7 +385,9 @@ public partial class MainWindow : Window
 
     private void FontsButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new FontManagerWindow(_settings.Language)
+        // Fonts are mod packs too. Reuse the same native TexTools manager and
+        // open it with the Font filter rather than maintaining a separate importer.
+        var window = new TexToolsModManagerWindow(_settings.Language, showOnlyFontMods: true)
         {
             Owner = this
         };
