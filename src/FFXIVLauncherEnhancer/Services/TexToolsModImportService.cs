@@ -222,7 +222,7 @@ public sealed class TexToolsModImportService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            TexToolsFontModService.EnsureNoGameClientProcesses();
+            // Listing is read-only, so it remains available while FFXIV is running.
             var sqPackDirectory = TexToolsFontModService.ResolveSqPackDirectory(gameFolderPath);
             await TexToolsFontModService.EnsureFrameworkInitializedAsync(
                 sqPackDirectory, cancellationToken).ConfigureAwait(false);
