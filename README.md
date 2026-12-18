@@ -69,7 +69,7 @@ Custom development-plugin paths outside the standard profile folder remain exter
 
 Force-closing a game can lose unsaved progress. Processes that Enhancer cannot positively identify are not targeted.
 
-### 5. Character Sync (preview feature)
+### 5. Character Sync (early-stage feature)
 
 Character Sync uses one explicitly selected master character folder as the source and an explicit list of target `FFXIV_CHR...` folders.
 
@@ -82,7 +82,7 @@ Character Sync uses one explicitly selected master character folder as the sourc
 
 **Important:** Character Sync works on selected character folders, not on the XIVLauncher account-to-character association. It copies nested files, including local chat history. Review the target list carefully, and close/log out of the affected character when possible. Automatic pre-launch synchronization is off by default for new installations.
 
-See [Character Sync documentation](docs/CHARACTER_SYNC.md) for its scope, backup behavior, and safety details.
+Character Sync is an operational feature rather than a static preview, but it is still early-stage and may encounter edge cases. Review every target folder and retain backups. See [Character Sync documentation](docs/CHARACTER_SYNC.md) for its scope, backup behavior, and safety details.
 
 ### 6. TexTools Mod Manager — TTMP / TTMP2 / PMP and Penumbra
 
@@ -100,7 +100,7 @@ The Mod Manager uses the pinned TexTools `xivModdingFramework` readers and trans
 
 For DAT/INDEX operations, the game must be closed. Penumbra-folder imports do not write to DAT/INDEX and do not require closing the game.
 
-### 7. TexTools Font Manager (advanced / preview feature)
+### 7. TexTools Font Manager (advanced / early-stage feature)
 
 - Import and retain TTMP2 font packages locally, verify their SHA-256, and inspect package resources and Wizard options before installation.
 - Preview the selected font resources and validate package contents.
@@ -109,7 +109,7 @@ For DAT/INDEX operations, the game must be closed. Penumbra-folder imports do no
 - Restore the font mods installed by Enhancer for the selected FFXIV installation without removing unrelated TexTools or Penumbra mods.
 - Install the official Font Generator on demand to create replacement font packages.
 
-The Font Manager targets the Windows FFXIV International client. Close every FFXIV game client before font transactions. TexTools restores the resource offsets recorded in its mod list; this is not a byte-for-byte restoration of the entire DAT container. Read [SQPACK Font Manager notes](docs/SQPACK_FONT_MANAGER.md) before using it on a live installation.
+The Font Manager targets the Windows FFXIV International client. Close every FFXIV game client before each font installation, disable, uninstall or restore operation. This is an operational feature, but it remains early-stage and may encounter edge cases; keep a backup of your game installation. TexTools restores the resource offsets recorded in its mod list; this is not a byte-for-byte restoration of the entire DAT container. Read [SQPACK Font Manager notes](docs/SQPACK_FONT_MANAGER.md) before using it on a live installation.
 
 ### 8. Fake Launch diagnostics
 
@@ -223,9 +223,9 @@ XIVLauncher, Dalamud, TexTools, Penumbra, and FFXIV are separate projects. FFXIV
 - **選用 OTP：** 每個帳號可獨立保存 OTP Secret、自動產生六位數 TOTP、倒數與一鍵複製；也能手動輸入。支援匯入相容的 Google Authenticator 遷移 QR 圖片。密鑰存放於 Windows Credential Manager。
 - **獨立 Dalamud 設定檔：** 每個帳號可使用共用環境或獨立設定檔；可建立空白設定檔，或複製現有插件、設定、devPlugins 與 UI 狀態。
 - **安全遊戲程序管理：** 依帳號追蹤由 Enhancer 啟動的 FFXIV 程序；關閉前會比對 PID、啟動時間及完整執行檔路徑，不會猜測或關閉其他帳號的程序。
-- **Character Sync（預覽功能）：** 指定一個主角色資料夾與明確的同步目標，提供手動／啟動前同步、完整備份、驗證與還原。同步內容包含巢狀資料及本機聊天紀錄，使用前請仔細確認目標。
+- **Character Sync（早期功能）：** 指定一個主角色資料夾與明確的同步目標，提供手動／啟動前同步、完整備份、驗證與還原。同步內容包含巢狀資料及本機聊天紀錄，使用前請仔細確認目標。
 - **TexTools Mod Manager：** 支援讀取 TTMP、TTMP2、PMP 與 Penumbra 模組資料夾；可選擇 TexTools DAT/INDEX 或 Penumbra Mod Directory 作為匯入目標。支援的單選／多選群組及各選項資源會盡可能保留；目前無法轉換的 TTMP Combining 群組會明確拒絕，而不會偷偷壓平成固定版本。
-- **TexTools Font Manager（進階／預覽功能）：** 檢查 TTMP2 字型套件、選擇 Wizard 選項，只將 `common/font/*.fdt` 與 `.tex` 字型資源交由 TexTools 安裝、停用、解除安裝及還原 Enhancer 管理的字型。這不是整個 DAT 的逐位元還原，使用前請閱讀字型管理說明。
+- **TexTools Font Manager（進階／早期功能）：** 檢查 TTMP2 字型套件、選擇 Wizard 選項，只將 `common/font/*.fdt` 與 `.tex` 字型資源交由 TexTools 安裝、停用、解除安裝及還原 Enhancer 管理的字型。這不是整個 DAT 的逐位元還原，使用前請閱讀字型管理說明。
 - **Fake Launch 測試模式：** 使用 Dalamud 官方本機測試模式，不使用 XIVLauncher 帳密，也不會登入線上服務。
 - **主題與捷徑：** 深色／淺色主題、多語系介面、自訂網站和本機程式捷徑及顏色。
 - **Stable／Beta：** Beta 使用獨立安裝與資料目錄；切換前會備份並驗證 Stable 資料，並提供安全回退。
@@ -240,7 +240,7 @@ XIVLauncher, Dalamud, TexTools, Penumbra, and FFXIV are separate projects. FFXIV
 - 一般帳號啟動功能需要原版 XIVLauncher。
 - TexTools／Penumbra 的遊戲檔案功能主要針對 FFXIV Windows 國際服。
 - 寫入 DAT／INDEX 或安裝／還原字型前，必須完全關閉 FFXIV。
-- Character Sync 與 Font Manager 仍屬進階預覽功能，請先閱讀各自的安全說明。
+- Character Sync 與 Font Manager 仍屬進階早期功能，請先閱讀各自的安全說明。
 - 不支援 32 位元 Windows 或 Linux；原生 Windows ARM64 尚未驗證。
 
 Enhancer 不會保存 XIVLauncher 密碼。OTP Secret 存放於 Windows Credential Manager。請在使用角色同步前確認目標資料夾，因為其中可能包含本機聊天紀錄。
