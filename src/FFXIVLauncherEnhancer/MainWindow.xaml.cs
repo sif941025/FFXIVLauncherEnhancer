@@ -228,7 +228,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to open XIVLauncher: {0}", ex.Message);
             MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to Add XIVLauncher Account", _settings.Language),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -321,7 +321,7 @@ public partial class MainWindow : Window
             }
 
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading XIVLauncher {release.Version}... {value:P0}");
+                StatusTextBlock.Text = F("Downloading XIVLauncher {0}... {1:P0}", release.Version, value));
 
             var installerPath = await _xivLauncherInstallerService.DownloadAndVerifyAsync(release, progress);
             StatusTextBlock.Text = L("The XIVLauncher installer passed SHA-256 verification. Opening the official setup wizard...");
@@ -342,7 +342,7 @@ public partial class MainWindow : Window
                 {
                     _settings.LauncherExecutablePath = detected.BestCandidate.ExecutablePath;
                     SaveSettings();
-                    StatusTextBlock.Text = $"XIVLauncher detected successfully: {detected.BestCandidate.ExecutablePath}";
+                    StatusTextBlock.Text = F("XIVLauncher detected successfully: {0}", detected.BestCandidate.ExecutablePath);
                     return detected.BestCandidate;
                 }
             }
@@ -495,8 +495,8 @@ public partial class MainWindow : Window
 
         if (!_settings.EnableBetaChannel)
         {
-            MessageBox.Show(owner, "Enable the Beta channel before installing Beta.",
-                "Beta channel is not enabled", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(owner, L("Enable the Beta channel before installing Beta."),
+                L("Beta channel is not enabled"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -521,7 +521,7 @@ public partial class MainWindow : Window
 
             StatusTextBlock.Text = L("Backing up Stable settings and Enhancer-managed data...");
             var backup = _channelBackupService.CreateBackup(_updateService.CurrentVersion.ToString());
-            StatusTextBlock.Text = $"Backup complete: {backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}";
+            StatusTextBlock.Text = F("Backup complete: {0}", backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese));
 
             var update = await _updateService.CheckForLatestBetaReleaseAsync();
             if (!update.HasUpdate)
@@ -533,7 +533,7 @@ public partial class MainWindow : Window
             }
 
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading Beta v{update.LatestVersion}... {value:P0}");
+                StatusTextBlock.Text = F("Downloading Beta v{0}... {1:P0}", update.LatestVersion, value));
             var installerPath = await _updateService.DownloadAndVerifyBetaInstallerAsync(update, progress);
 
             var installAnswer = MessageBox.Show(owner,
@@ -546,12 +546,12 @@ public partial class MainWindow : Window
             }
             else
             {
-                StatusTextBlock.Text = $"Beta v{update.LatestVersion}  downloaded. Your Stable backup has been preserved.";
+                StatusTextBlock.Text = F("Beta v{0} downloaded. Your Stable backup has been preserved.", update.LatestVersion);
             }
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Beta installation failed: {ex.Message}";
+            StatusTextBlock.Text = F("Beta installation failed: {0}", ex.Message);
             MessageBox.Show(owner,
                 $"Beta Installation Failed . Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{ex.Message}",
                 "Beta Installation Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -619,7 +619,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Failed to Return to Stable：{ex.Message}";
+            StatusTextBlock.Text = F("Failed to Return to Stable: {0}", ex.Message);
             MessageBox.Show(owner,
                 $"Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{ex.Message}",
                 "Failed to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -1127,7 +1127,7 @@ public partial class MainWindow : Window
                 // leave this account locked in a phantom "login in progress" state.
                 _pendingTrackingAccounts.Remove(account.Id);
                 _pendingLaunchProcesses.Remove(account.Id);
-                StatusTextBlock.Text = "The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...";
+                StatusTextBlock.Text = L("The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...");
                 RefreshAccountSessionStatuses();
             }
             else
@@ -1254,8 +1254,8 @@ public partial class MainWindow : Window
 
         if (usesIsolatedProfile && profile is null)
         {
-            MessageBox.Show(this, "The selected Dalamud profile was not found. Select a profile again.",
-                "Profile Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, L("The selected Dalamud profile was not found. Select a profile again."),
+                L("Profile Not Found"), MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
             return;
         }
@@ -1402,7 +1402,7 @@ public partial class MainWindow : Window
 
             if (!result.LoginFlowStarted || result.RequiresManualAction)
             {
-                MessageBox.Show(this, result.Message, "Login confirmation required",
+                MessageBox.Show(this, L(result.Message), L("Login confirmation required"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -1411,7 +1411,7 @@ public partial class MainWindow : Window
             _pendingTrackingAccounts.Remove(account.Id);
             _pendingLaunchProcesses.Remove(account.Id);
             StatusTextBlock.Text = F("Launch failed: {0}", ex.Message);
-            MessageBox.Show(this, ex.Message, "Unable to launch game",
+            MessageBox.Show(this, ex.Message, L("Unable to launch game"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -2496,7 +2496,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Update failed: {ex.Message}";
+            StatusTextBlock.Text = F("Update failed: {0}", ex.Message);
             MessageBox.Show(owner, F("Update failed. Your current installation has not been changed.\n\n{0}", ex.Message),
                 L("Update Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
