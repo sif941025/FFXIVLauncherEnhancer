@@ -1167,7 +1167,7 @@ public partial class MainWindow : Window
             var continueSync = MessageBox.Show(
                 this,
                 LocalizationService.Translate(
-                    "A FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?",
+                    "An FFXIV game client is currently running. Character files may still be in use, and the game can write over copied data when it saves or exits. For the safest results, log out to the title screen first; closing the client is safest. You may continue without closing the game, but there is a risk of inconsistent or overwritten data. Continue anyway?",
                     _settings.Language),
                 LocalizationService.Translate("FFXIV is running", _settings.Language),
                 MessageBoxButton.YesNo,
