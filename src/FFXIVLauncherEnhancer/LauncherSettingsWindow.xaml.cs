@@ -13,6 +13,7 @@ namespace FFXIVLauncherEnhancer;
 
 public partial class LauncherSettingsWindow : Window
 {
+    private sealed record ThemeOption(string Value, string DisplayName);
     public static readonly DependencyProperty ShortcutDeleteUnlockedProperty =
         DependencyProperty.Register(nameof(ShortcutDeleteUnlocked), typeof(bool), typeof(LauncherSettingsWindow), new PropertyMetadata(false));
 
@@ -69,8 +70,9 @@ public partial class LauncherSettingsWindow : Window
         LanguageComboBox.SelectedValue = SelectedLanguage;
         SelectedTheme = ThemeService.Normalize(theme);
         _initialTheme = SelectedTheme;
-        ThemeComboBox.ItemsSource = ThemeService.AvailableThemes;
-        ThemeComboBox.SelectedItem = SelectedTheme;
+        ThemeComboBox.DisplayMemberPath = nameof(ThemeOption.DisplayName);
+        ThemeComboBox.SelectedValuePath = nameof(ThemeOption.Value);
+        RefreshThemeOptions();
         Closed += (_, _) =>
         {
             if (!_themeCommitted)
@@ -144,6 +146,21 @@ public partial class LauncherSettingsWindow : Window
 
         SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
         LocalizationService.Apply(this, SelectedLanguage);
+        RefreshThemeOptions();
+    }
+
+    private void RefreshThemeOptions()
+    {
+        var selectedTheme = ThemeService.Normalize(
+            ThemeComboBox.SelectedValue?.ToString() ?? SelectedTheme);
+
+        ThemeComboBox.ItemsSource = ThemeService.AvailableThemes
+            .Select(value => new ThemeOption(
+                value,
+                LocalizationService.Translate(value, SelectedLanguage)))
+            .ToArray();
+
+        ThemeComboBox.SelectedValue = selectedTheme;
     }
 
     private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -151,7 +168,7 @@ public partial class LauncherSettingsWindow : Window
         if (!IsLoaded)
             return;
 
-        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedItem?.ToString());
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
         ThemeService.Apply(SelectedTheme);
     }
 
@@ -704,7 +721,7 @@ public partial class LauncherSettingsWindow : Window
         AutoCheckForUpdates = AutoCheckForUpdatesCheckBox.IsChecked == true;
         EnableBetaChannel = EnableBetaChannelCheckBox.IsChecked == true;
         SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
-        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedItem?.ToString());
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
         ThemeService.Apply(SelectedTheme);
         _themeCommitted = true;
         BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();
