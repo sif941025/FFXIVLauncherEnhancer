@@ -605,16 +605,19 @@ public sealed record TexToolsInstalledModPack(
     int FontResourceCount,
     string SourceApplication)
 {
-    public string CategoryLabel => IsFontOnly
-        ? "Font"
-        : ContainsFontResources
-            ? "Mixed"
-            : "Mod";
+    public string CategoryLabel => LocalizationService.Translate(
+        IsFontOnly ? "Font" : ContainsFontResources ? "Mixed" : "Mod",
+        LocalizationService.CurrentLanguage);
+
+    public string StateLabel =>
+        LocalizationService.Translate(State, LocalizationService.CurrentLanguage);
 
     public bool IsEnhancerManaged =>
         SourceApplication.Contains("FFXIV Launcher Enhancer", StringComparison.OrdinalIgnoreCase);
 
     public string VersionLabel => string.IsNullOrWhiteSpace(Version) ? "—" : Version;
-    public string AuthorLabel => string.IsNullOrWhiteSpace(Author) ? "Unknown" : Author;
+    public string AuthorLabel => string.IsNullOrWhiteSpace(Author)
+        ? LocalizationService.Translate("Unknown", LocalizationService.CurrentLanguage)
+        : Author;
     public string SourceLabel => string.IsNullOrWhiteSpace(SourceApplication) ? "—" : SourceApplication;
 }

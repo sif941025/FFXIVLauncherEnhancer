@@ -15,6 +15,12 @@ public sealed class LauncherUiAutomationService
     private const int LoginWindowTimeoutSeconds = 300;
     private const int OtpDialogTimeoutSeconds = 45;
 
+    private static string L(string text) =>
+        LocalizationService.Translate(text, LocalizationService.CurrentLanguage);
+
+    private static string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
+
     public async Task<LoginAutomationResult> ClickLoginAndHandleOtpAsync(
         Process launchedProcess,
         string? otpSecret,
@@ -23,7 +29,7 @@ public sealed class LauncherUiAutomationService
         CancellationToken cancellationToken = default)
     {
         var processId = launchedProcess.Id;
-        status?.Report("Waiting for the XIVLauncher window launched by this session...");
+        status?.Report(L("Waiting for the XIVLauncher window launched by this session..."));
 
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
@@ -31,7 +37,7 @@ public sealed class LauncherUiAutomationService
         if (mainWindow == IntPtr.Zero)
         {
             return new LoginAutomationResult(false, false, true,
-                "XIVLauncher did not finish its update check and display an interactive login form within 5 minutes. Check for update errors or confirmation dialogs. Enhancer did not click any unidentified buttons.");
+                L("XIVLauncher did not finish its update check and display an interactive login form within 5 minutes. Check for update errors or confirmation dialogs. Enhancer did not click any unidentified buttons."));
         }
 
         // --autologin can start the native login flow immediately. Check for an
@@ -41,7 +47,7 @@ public sealed class LauncherUiAutomationService
             var preOpenedOtp = FindOtpWindow(processId);
             if (preOpenedOtp != IntPtr.Zero)
             {
-                status?.Report("XIVLauncher is requesting OTP verification. Filling in the code...");
+                status?.Report(L("XIVLauncher is requesting OTP verification. Filling in the code..."));
                 return await FillOtpAsync(preOpenedOtp, otpSecret, cancellationToken);
             }
         }
@@ -54,22 +60,22 @@ public sealed class LauncherUiAutomationService
         catch (Exception ex)
         {
             return new LoginAutomationResult(false, false, true,
-                $"Unable to read XIVLauncher window controls: {ex.Message}");
+                F("Unable to read XIVLauncher window controls: {0}", ex.Message));
         }
 
-        status?.Report("Locating the XIVLauncher Login button...");
+        status?.Report(L("Locating the XIVLauncher Login button..."));
         var loginButton = FindLoginButton(root);
 
         if (loginButton is null)
         {
             var diagnostic = GetButtonDiagnostics(root);
             return new LoginAutomationResult(false, false, true,
-                $"No Login button could be safely identified, so Enhancer did not click anything. Buttons detected by UI Automation: {diagnostic}");
+                F("No Login button could be safely identified, so Enhancer did not click anything. Buttons detected by UI Automation: {0}", diagnostic));
         }
 
         status?.Report(launchMode == LaunchMode.Normal
-            ? "Login button located. Submitting login in Normal mode..."
-            : "Opening the native XIVLauncher launch-mode menu...");
+            ? L("Login button located. Submitting login in Normal mode...")
+            : L("Opening the native XIVLauncher launch-mode menu..."));
 
         var clicked = false;
         if (launchMode == LaunchMode.Normal)
@@ -82,10 +88,10 @@ public sealed class LauncherUiAutomationService
             if (optionsButton is null || !ActivateControl(optionsButton, mainWindow, VirtualKeySpace))
             {
                 return new LoginAutomationResult(false, false, true,
-                    "The Login button was found, but the native launch-mode menu could not be opened. Enhancer did not fall back to Normal mode, to avoid loading Dalamud unexpectedly.");
+                    L("The Login button was found, but the native launch-mode menu could not be opened. Enhancer did not fall back to Normal mode, to avoid loading Dalamud unexpectedly."));
             }
 
-            status?.Report($"Selecting \"{launchMode.ToDisplayName()}\"...");
+            status?.Report(F("Selecting \"{0}\"...", L(launchMode.ToDisplayName())));
             var menuItem = await WaitForLaunchModeMenuItemAsync(
                 processId, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
@@ -93,7 +99,7 @@ public sealed class LauncherUiAutomationService
             {
                 var menuDiagnostics = GetLaunchModeMenuDiagnostics(processId, root);
                 return new LoginAutomationResult(false, false, true,
-                    $"XIVLauncher opened the launch-mode menu, but the option \"{launchMode.ToDisplayName()}\" was not found. Login was stopped to avoid launching in the wrong mode. Accessible menu entries: {menuDiagnostics}");
+                    F("XIVLauncher opened the launch-mode menu, but the option \"{0}\" was not found. Login was stopped to avoid launching in the wrong mode. Accessible menu entries: {1}", L(launchMode.ToDisplayName()), menuDiagnostics));
             }
 
             clicked = ActivateControl(menuItem, mainWindow, VirtualKeyEnter);
@@ -102,26 +108,26 @@ public sealed class LauncherUiAutomationService
         if (!clicked)
         {
             return new LoginAutomationResult(false, false, true,
-                "The launch control was located, but Windows could not activate it. Make sure Enhancer and XIVLauncher are running at the same privilege level, then try again.");
+                L("The launch control was located, but Windows could not activate it. Make sure Enhancer and XIVLauncher are running at the same privilege level, then try again."));
         }
 
         if (string.IsNullOrWhiteSpace(otpSecret))
         {
             return new LoginAutomationResult(true, false, false,
-                "Login was submitted automatically. If OTP is enabled for this account, enter the current code manually when the verification prompt appears in XIVLauncher.");
+                L("Login was submitted automatically. If OTP is enabled for this account, enter the current code manually when the verification prompt appears in XIVLauncher."));
         }
 
-        status?.Report("Login submitted. Waiting for this account's OTP dialog...");
+        status?.Report(L("Login submitted. Waiting for this account's OTP dialog..."));
         var otpWindow = await WaitForOtpWindowAsync(
             processId, TimeSpan.FromSeconds(OtpDialogTimeoutSeconds), cancellationToken);
 
         if (otpWindow == IntPtr.Zero)
         {
             return new LoginAutomationResult(true, false, true,
-                "Login was submitted automatically, but no OTP dialog appeared. UID Cache may have skipped verification, or XIVLauncher may still be processing the login. Check the launcher window.");
+                L("Login was submitted automatically, but no OTP dialog appeared. UID Cache may have skipped verification, or XIVLauncher may still be processing the login. Check the launcher window."));
         }
 
-        status?.Report("OTP dialog found. Entering the verification code...");
+        status?.Report(L("OTP dialog found. Entering the verification code..."));
         return await FillOtpAsync(otpWindow, otpSecret, cancellationToken);
     }
 
@@ -138,7 +144,7 @@ public sealed class LauncherUiAutomationService
         if (launchMode == LaunchMode.Normal)
             return true;
 
-        status?.Report("Preparing the manual login launch mode in XIVLauncher...");
+        status?.Report(L("Preparing the manual login launch mode in XIVLauncher..."));
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
 
@@ -163,14 +169,14 @@ public sealed class LauncherUiAutomationService
         if (optionsButton is null || !ActivateControl(optionsButton, mainWindow, VirtualKeySpace))
             return false;
 
-        status?.Report($"Setting the launch mode to \"{launchMode.ToDisplayName()}\"...");
+        status?.Report(F("Setting the launch mode to \"{0}\"...", L(launchMode.ToDisplayName())));
         var menuItem = await WaitForLaunchModeMenuItemAsync(
             launchedProcess.Id, root, launchMode, TimeSpan.FromSeconds(12), cancellationToken);
 
         if (menuItem is null || !ActivateControl(menuItem, mainWindow, VirtualKeyEnter))
             return false;
 
-        status?.Report($"Selected \"{launchMode.ToDisplayName()}\". Enter your password, then click Login.");
+        status?.Report(F("Selected \"{0}\". Enter your password, then click Login.", L(launchMode.ToDisplayName())));
         return true;
     }
 
@@ -714,7 +720,7 @@ public sealed class LauncherUiAutomationService
             var otpTextBox = FindOtpTextBox(otpRoot);
             if (otpTextBox is null)
                 return new LoginAutomationResult(true, false, true,
-                    "The OTP window was found, but its input field could not be identified. Enter the code shown in Enhancer manually.");
+                    L("The OTP window was found, but its input field could not be identified. Enter the code shown in Enhancer manually."));
 
             var valuePattern = (ValuePattern)otpTextBox.GetCurrentPattern(ValuePattern.Pattern);
             var code = TotpGenerator.Generate(secret);
@@ -732,19 +738,19 @@ public sealed class LauncherUiAutomationService
             if (okButton is not null && ActivateControl(okButton, otpWindow, VirtualKeyEnter))
             {
                 return new LoginAutomationResult(true, true, false,
-                    "OTP was entered and submitted automatically. XIVLauncher is logging in to the game.");
+                    L("OTP was entered and submitted automatically. XIVLauncher is logging in to the game."));
             }
 
             SetForegroundWindow(otpWindow);
             otpTextBox.SetFocus();
             SendKeyPress(VirtualKeyEnter);
             return new LoginAutomationResult(true, true, false,
-                "OTP was entered automatically and the confirmation key was sent. XIVLauncher is logging in to the game.");
+                L("OTP was entered automatically and the confirmation key was sent. XIVLauncher is logging in to the game."));
         }
         catch (Exception ex)
         {
             return new LoginAutomationResult(true, false, true,
-                $"Login was submitted, but automatic OTP entry failed: {ex.Message}");
+                F("Login was submitted, but automatic OTP entry failed: {0}", ex.Message));
         }
     }
 
@@ -881,10 +887,10 @@ public sealed class LauncherUiAutomationService
                 }
 
                 var nextStatus = updateCheckVisible
-                    ? "XIVLauncher is checking for or installing updates. Login will continue automatically when it is done..."
+                    ? L("XIVLauncher is checking for or installing updates. Login will continue automatically when it is done...")
                     : mainWindowSeen
-                        ? "The XIVLauncher main window is visible. Waiting for the account field and Login button to load..."
-                        : "Waiting for XIVLauncher to finish starting and checking for updates...";
+                        ? L("The XIVLauncher main window is visible. Waiting for the account field and Login button to load...")
+                        : L("Waiting for XIVLauncher to finish starting and checking for updates...");
 
                 if (!string.Equals(lastStatus, nextStatus, StringComparison.Ordinal))
                 {

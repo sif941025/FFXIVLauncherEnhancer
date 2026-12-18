@@ -406,7 +406,15 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV が起動中です"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "FFXIV クライアントが起動中のため、自動キャラクター同期をスキップしました。"),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "FFXIV クライアントを開いたままでも操作できます。Enhancer は続行前に警告を表示します。先にタイトル画面までログアウトすることを推奨します。クライアントを完全に閉じる方法が最も安全です。"),
-        ("The snapshot includes every file and subfolder, including chat logs.", "スナップショットにはチャットログを含むすべてのファイルとサブフォルダーが含まれます。")
+        ("The snapshot includes every file and subfolder, including chat logs.", "スナップショットにはチャットログを含むすべてのファイルとサブフォルダーが含まれます。"),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher はこのアカウントの記憶済みキャラクター名とワールドを提供していません。選択した対象キャラクターフォルダーに手動でリンクできます。自動同期ではそのフォルダーを使用するため、このアカウントで目的のキャラクターを起動することを確認してください。続行しますか？"),
+        ("Confirm manual character mapping", "キャラクターの手動マッピングを確認"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "{0} にリンクされています。XIVLauncher はこのアカウントのキャラクター名またはワールドを確認できる形で提供していません。選択したフォルダーを使用します。このアカウントでこのキャラクターを起動することを確認してください。"),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "記憶されているキャラクターが、このマッピングに保存された情報と異なります。対象フォルダーを確認したうえで再リンクしてください。"),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "{0} への自動同期リンクを手動で保存しました。XIVLauncher からキャラクター情報が提供されなかったため、選択した対象フォルダーを使用します。"),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "自動キャラクター同期が完了しました：{0} ファイル。XIVLauncher からキャラクター情報が提供されなかったため、手動で選択した対象フォルダーを使用しました。"),
+        ("Link an XIVLauncher account to the character folder you have identified. When you click Launch Game, Enhancer copies the latest full source snapshot into that target before opening XIVLauncher. If XIVLauncher provides a remembered character name and world, Enhancer checks them; if not, the manually selected folder is used.", "XIVLauncher アカウントを、確認済みのキャラクターフォルダーにリンクします。「ゲーム起動」をクリックすると、XIVLauncher を開く前に最新の完全なソーススナップショットを対象フォルダーへコピーします。XIVLauncher が記憶済みのキャラクター名とワールドを提供する場合は照合し、提供しない場合は手動で選択したフォルダーを使用します。"),
+        ("Automatic sync copies all files and subfolders, including local chat history. If XIVLauncher reports a different remembered character, sync is blocked. If it provides no character identity, Enhancer uses the target folder you manually selected when linking. If a client is already running, Enhancer asks before syncing; you can continue or cancel.", "自動同期ではチャット履歴を含むすべてのファイルとサブフォルダーがコピーされます。XIVLauncher が異なるキャラクターを記憶している場合、同期はブロックされます。キャラクター情報が提供されない場合は、リンク時に手動選択した対象フォルダーを使用します。ゲームクライアントが起動中の場合は、続行前に確認します。")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -792,7 +800,15 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV läuft"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "Die automatische Charaktersynchronisierung wurde übersprungen, weil ein FFXIV-Client läuft."),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "Der FFXIV-Client kann geöffnet bleiben; Enhancer warnt vor dem Fortfahren. Es wird empfohlen, sich zuerst bis zum Titelbildschirm abzumelden. Den Client vollständig zu schließen ist am sichersten."),
-        ("The snapshot includes every file and subfolder, including chat logs.", "Der Snapshot enthält alle Dateien und Unterordner einschließlich der Chatprotokolle.")
+        ("The snapshot includes every file and subfolder, including chat logs.", "Der Snapshot enthält alle Dateien und Unterordner einschließlich der Chatprotokolle."),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher hat für dieses Konto keinen gespeicherten Charakternamen und keine Welt bereitgestellt. Enhancer kann das Konto trotzdem mit dem von dir ausgewählten Charakterordner verknüpfen. Die automatische Synchronisierung verwendet diesen Ordner. Stelle sicher, dass dieses Konto den gewünschten Charakter startet. Fortfahren?"),
+        ("Confirm manual character mapping", "Manuelle Charakterzuordnung bestätigen"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "Mit {0} verknüpft. XIVLauncher stellt für dieses Konto keinen überprüfbaren Charakternamen und keine Welt bereit. Enhancer verwendet den manuell ausgewählten Ordner. Stelle sicher, dass dieses Konto diesen Charakter startet."),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "Der gemerkte Charakter unterscheidet sich von der für diese Zuordnung gespeicherten Identität. Verknüpfe das Konto erst nach Prüfung des Zielordners erneut."),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "Manuelle automatische Synchronisierung mit {0} gespeichert. XIVLauncher hat keine Charakteridentität bereitgestellt; der ausgewählte Zielordner wird verwendet."),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "Automatische Charaktersynchronisierung abgeschlossen: {0} Datei(en). XIVLauncher hat keine Charakteridentität bereitgestellt; der manuell ausgewählte Zielordner wurde verwendet."),
+        ("Link an XIVLauncher account to the character folder you have identified. When you click Launch Game, Enhancer copies the latest full source snapshot into that target before opening XIVLauncher. If XIVLauncher provides a remembered character name and world, Enhancer checks them; if not, the manually selected folder is used.", "Verknüpfe ein XIVLauncher-Konto mit dem von dir identifizierten Charakterordner. Wenn du auf „Spiel starten“ klickst, kopiert Enhancer den neuesten vollständigen Quell-Snapshot in diesen Zielordner, bevor XIVLauncher geöffnet wird. Wenn XIVLauncher einen gemerkten Charakternamen und eine Welt bereitstellt, werden diese geprüft; andernfalls wird der manuell ausgewählte Ordner verwendet."),
+        ("Automatic sync copies all files and subfolders, including local chat history. If XIVLauncher reports a different remembered character, sync is blocked. If it provides no character identity, Enhancer uses the target folder you manually selected when linking. If a client is already running, Enhancer asks before syncing; you can continue or cancel.", "Die automatische Synchronisierung kopiert alle Dateien und Unterordner einschließlich des lokalen Chatverlaufs. Wenn XIVLauncher einen anderen gemerkten Charakter meldet, wird die Synchronisierung blockiert. Wenn keine Charakteridentität bereitgestellt wird, verwendet Enhancer den beim Verknüpfen manuell ausgewählten Zielordner. Läuft ein Spielclient bereits, fragt Enhancer vor dem Fortfahren nach.")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -1178,7 +1194,15 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV est en cours d'exécution"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "La synchronisation automatique du personnage a été ignorée car un client FFXIV est ouvert."),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "Le client FFXIV peut rester ouvert ; Enhancer affiche un avertissement avant de continuer. Il est recommandé de revenir d'abord à l'écran titre. Fermer complètement le client reste l'option la plus sûre."),
-        ("The snapshot includes every file and subfolder, including chat logs.", "L’instantané inclut tous les fichiers et sous-dossiers, y compris les journaux de discussion.")
+        ("The snapshot includes every file and subfolder, including chat logs.", "L’instantané inclut tous les fichiers et sous-dossiers, y compris les journaux de discussion."),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher n’a pas fourni de nom de personnage ni de monde mémorisé pour ce compte. Enhancer peut tout de même le lier au dossier de personnage que vous avez sélectionné. La synchronisation automatique utilisera ce dossier ; vérifiez que ce compte lance bien le personnage souhaité. Continuer ?"),
+        ("Confirm manual character mapping", "Confirmer l’association manuelle du personnage"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "Lié à {0}. XIVLauncher ne fournit pas de nom de personnage ni de monde vérifiable pour ce compte. Enhancer utilisera le dossier sélectionné manuellement ; vérifiez que ce compte lance bien ce personnage."),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "Le personnage mémorisé diffère de l’identité enregistrée pour cette association. Ne réassociez le compte qu’après avoir vérifié le dossier cible."),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "Association de synchronisation automatique enregistrée manuellement pour {0}. XIVLauncher n’a pas fourni l’identité du personnage ; le dossier cible sélectionné sera utilisé."),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "Synchronisation automatique du personnage terminée : {0} fichier(s). XIVLauncher n’a pas fourni l’identité du personnage ; le dossier cible sélectionné manuellement a été utilisé."),
+        ("Link an XIVLauncher account to the character folder you have identified. When you click Launch Game, Enhancer copies the latest full source snapshot into that target before opening XIVLauncher. If XIVLauncher provides a remembered character name and world, Enhancer checks them; if not, the manually selected folder is used.", "Associez un compte XIVLauncher au dossier de personnage que vous avez identifié. Lorsque vous cliquez sur « Lancer le jeu », Enhancer copie le dernier instantané complet de la source dans ce dossier cible avant d’ouvrir XIVLauncher. Si XIVLauncher fournit un nom de personnage et un monde mémorisés, Enhancer les vérifie ; sinon, le dossier sélectionné manuellement est utilisé."),
+        ("Automatic sync copies all files and subfolders, including local chat history. If XIVLauncher reports a different remembered character, sync is blocked. If it provides no character identity, Enhancer uses the target folder you manually selected when linking. If a client is already running, Enhancer asks before syncing; you can continue or cancel.", "La synchronisation automatique copie tous les fichiers et sous-dossiers, y compris l’historique de discussion local. Si XIVLauncher indique un autre personnage mémorisé, la synchronisation est bloquée. Si aucune identité de personnage n’est fournie, Enhancer utilise le dossier cible sélectionné manuellement lors de l’association. Si un client est déjà ouvert, Enhancer demande confirmation avant de continuer.")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1745,7 +1769,360 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV 仍在執行"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "由於 FFXIV 遊戲用戶端仍在執行，已略過本次自動角色同步。"),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "你可以讓 FFXIV 用戶端保持開啟；Enhancer 會在繼續前顯示警告。建議先登出角色並回到標題畫面；完全關閉用戶端是最保險的做法。"),
-        ("The snapshot includes every file and subfolder, including chat logs.", "快照會包含所有檔案與子資料夾，包括聊天紀錄。")
+        ("The snapshot includes every file and subfolder, including chat logs.", "快照會包含所有檔案與子資料夾，包括聊天紀錄。"),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher 沒有提供此帳號記錄的角色名稱與伺服器。Enhancer 仍可將此帳號綁定到你已選取的目標角色資料夾。之後自動同步會使用這個資料夾，請確認此帳號實際登入的就是你指定的角色。要繼續建立綁定嗎？"),
+        ("Confirm manual character mapping", "確認手動角色綁定"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "已連結至 {0}。XIVLauncher 沒有提供可供核對的角色名稱或伺服器，Enhancer 將使用你手動選定的資料夾；請確認此帳號登入的是這個角色。"),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "XIVLauncher 記錄的角色與此綁定儲存的身分不同。請先確認目標資料夾，再重新建立綁定。"),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "已手動建立自動同步連結：{0}。XIVLauncher 沒有提供角色身分，因此會使用你選定的目標資料夾。"),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "自動角色同步完成：{0} 個檔案。XIVLauncher 沒有提供角色身分，這次使用你手動選定的目標資料夾。"),
+        ("Link an XIVLauncher account to the character folder you have identified. When you click Launch Game, Enhancer copies the latest full source snapshot into that target before opening XIVLauncher. If XIVLauncher provides a remembered character name and world, Enhancer checks them; if not, the manually selected folder is used.", "將 XIVLauncher 帳號綁定到你已確認的角色資料夾。按下「啟動遊戲」時，Enhancer 會在開啟 XIVLauncher 前，先把最新的完整來源快照複製到該目標資料夾。若 XIVLauncher 有提供記錄的角色名稱與伺服器，Enhancer 會進行核對；若沒有，則使用你手動選定的資料夾。"),
+        ("Automatic sync copies all files and subfolders, including local chat history. If XIVLauncher reports a different remembered character, sync is blocked. If it provides no character identity, Enhancer uses the target folder you manually selected when linking. If a client is already running, Enhancer asks before syncing; you can continue or cancel.", "自動同步會複製所有檔案與子資料夾，包括本機聊天紀錄。若 XIVLauncher 回報的記錄角色與綁定身分不同，會阻止同步；若啟動器沒有提供角色身分，則使用你建立連結時手動選定的目標資料夾。若遊戲仍在執行，Enhancer 會先詢問是否繼續。"),
+        ("Mods", "模組管理"),
+        ("TexTools Font Manager", "TexTools 字型管理器"),
+        ("Manage TTMP2 font profiles using TexTools’ mod installation and transaction engine.", "使用 TexTools 的模組安裝與交易引擎管理 TTMP2 字型設定檔。"),
+        ("0 packages", "0 個套件"),
+        ("Preview Font Package", "預覽字型套件"),
+        ("Folder containing ffxiv_dx11.exe or its parent installation folder", "包含 ffxiv_dx11.exe 的資料夾，或其上一層遊戲安裝資料夾"),
+        ("Planned font resources", "預計套用的字型資源"),
+        ("Game resource path", "遊戲資源路徑"),
+        ("TTMP DAT", "TTMP DAT"),
+        ("MPD offset", "MPD 位移"),
+        ("Font installation is delegated to TexTools xivModdingFramework. Only common/font FDT/TEX entries are passed to it. Close FFXIV before each transaction. This is a Beta integration and must be tested on a separate game installation first.", "字型安裝交由 TexTools xivModdingFramework 處理，只會將 common/font 類別的 FDT/TEX 項目交給框架。每次交易前請關閉 FFXIV。此功能仍屬 Beta 整合，請先在獨立的遊戲安裝位置測試。"),
+        ("Install Font Mod", "安裝字型模組"),
+        ("Disable Font Mod", "停用字型模組"),
+        ("Remove only font mod packs installed by Enhancer for this FFXIV installation. Imported TTMP2 packages are kept.", "只會移除 Enhancer 為此 FFXIV 安裝位置安裝的純字型模組套件。已匯入的 TTMP2 套件會保留。"),
+        ("Path to a .ttmp2 file", ".ttmp2 檔案路徑"),
+        ("TexTools Mod Manager", "TexTools 模組管理器"),
+        ("Import supported mod packs with the native TexTools readers, option model and game-file transaction engine.", "使用 TexTools 原生讀取器、選項模型與遊戲檔案交易引擎匯入支援的模組套件。"),
+        ("Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder", "包含 ffxiv_dx11.exe 的資料夾，或 game/sqpack/ffxiv 資料夾"),
+        ("Installed Mods", "已安裝模組"),
+        ("Installed in this FFXIV installation", "安裝於此 FFXIV 遊戲版本"),
+        ("No packages loaded", "尚未載入套件"),
+        ("All Mods", "所有模組"),
+        ("Font Mods", "字型模組"),
+        ("Other Mods", "其他模組"),
+        ("Refresh", "重新整理"),
+        ("Mod pack", "模組套件"),
+        ("Author", "作者"),
+        ("State", "狀態"),
+        ("Refresh to read TexTools' installed mod list.", "重新整理以讀取 TexTools 已安裝的模組清單。"),
+        ("Uninstall", "解除安裝"),
+        ("Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved.", "只會移除由 Enhancer 匯入的純字型模組套件。其他 TexTools 套件與混合內容套件都會保留。"),
+        ("Import Mod", "匯入模組"),
+        ("Mod package", "模組套件"),
+        ("Choose a file or drop it into this window.", "選擇檔案，或將檔案拖放至此視窗。"),
+        ("No package selected", "尚未選取套件"),
+        ("PMP · TTMP · TTMP2 · Penumbra folder", "PMP · TTMP · TTMP2 · Penumbra 資料夾"),
+        ("Native TexTools import. Mod options and file formats are handled by xivModdingFramework.", "使用 TexTools 原生匯入功能。模組選項與檔案格式由 xivModdingFramework 處理。"),
+        ("Choose Mod File", "選擇模組檔案"),
+        ("Choose Penumbra Folder", "選擇 Penumbra 資料夾"),
+        ("Package options", "套件選項"),
+        ("TexTools single-select groups are shown as radio options; multi-select groups are shown as checkboxes.", "TexTools 的單選群組會以單選按鈕顯示；多選群組則會以核取方塊顯示。"),
+        ("Import with TexTools", "使用 TexTools 匯入"),
+        ("Close FFXIV before importing. All DAT/INDEX changes are handled by TexTools transactions.", "匯入前請關閉 FFXIV。所有 DAT／INDEX 檔案變更都會透過 TexTools 交易流程處理。"),
+        ("XIVLauncher Account", "XIVLauncher 帳號"),
+        ("The secret is stored in Windows Credential Manager and scoped to this XIVLauncher account ID. It is not written to regular settings or used to modify your XIVLauncher password.", "密鑰會儲存在 Windows Credential Manager，並限定於此 XIVLauncher 帳號 ID。密鑰不會寫入一般設定，也不會用來修改你的 XIVLauncher 密碼。"),
+        ("No automatic account mapping selected.", "尚未選取自動帳號綁定。"),
+        ("Unable to inspect font package: {0}", "無法檢查字型套件：{0}"),
+        ("Import TTMP2 Font Package", "匯入 TTMP2 字型套件"),
+        ("Preview validated. TexTools will handle the game-file transaction when you install this profile.", "預覽驗證完成。安裝此設定檔時，遊戲檔案交易將交由 TexTools 處理。"),
+        ("Unable to Preview Font Package", "無法預覽字型套件"),
+        ("Unable to Build Font Preview", "無法建立字型預覽"),
+        ("TexTools will {0} {1} font resource(s) from '{2}' using its own mod transaction system. FFXIV must be fully closed. Only common/font FDT/TEX resources are passed to the framework. Continue?", "TexTools 將使用自己的模組交易系統，從「{2}」{0} {1} 個字型資源。必須完全關閉 FFXIV，且只會將 common/font 類別的 FDT/TEX 資源交給框架處理。要繼續嗎？"),
+        ("Install Font Mod with TexTools", "使用 TexTools 安裝字型模組"),
+        ("{0:P0} · {1}", "{0:P0} · {1}"),
+        ("The font mod is managed by TexTools' mod list and transaction engine. Disable or uninstall it here to restore the previous resource offsets.", "此字型模組由 TexTools 的模組清單與交易引擎管理。你可以在此停用或解除安裝，以還原先前的資源位移。"),
+        ("TexTools Font Operation Complete", "TexTools 字型操作完成"),
+        ("TexTools font operation failed: {0}", "TexTools 字型操作失敗：{0}"),
+        ("TexTools Font Operation Failed", "TexTools 字型操作失敗"),
+        ("TexTools will disable this font mod and return the affected resource references to their previously recorded state. Other installed mods are not intentionally removed. Continue?", "TexTools 將停用此字型模組，並將受影響的資源參照還原至先前記錄的狀態。其他已安裝的模組不會被刻意移除。要繼續嗎？"),
+        ("The font mod is disabled through TexTools. Restart FFXIV to load the previous font resources.", "已透過 TexTools 停用字型模組。請重新啟動 FFXIV，以載入先前的字型資源。"),
+        ("Unable to disable the font mod: {0}", "無法停用字型模組：{0}"),
+        ("Disable Font Mod Failed", "停用字型模組失敗"),
+        ("Not installed in TexTools", "未安裝於 TexTools"),
+        ("Enable Font Mod", "啟用字型模組"),
+        ("Uninstall & Delete", "解除安裝並刪除"),
+        ("Delete Package", "刪除套件"),
+        ("Uninstall '{0}' from the selected FFXIV installation and delete its stored TTMP2 package?", "要從選定的 FFXIV 安裝位置解除安裝「{0}」，並刪除儲存的 TTMP2 套件嗎？"),
+        ("Delete the stored TTMP2 package '{0}'?", "要刪除已儲存的 TTMP2 套件「{0}」嗎？"),
+        ("Unable to Delete Font Package", "無法刪除字型套件"),
+        ("This entry has an unspecified OTP type. Enhancer currently supports TOTP only.", "此項目未指定 OTP 類型。Enhancer 目前只支援 TOTP。"),
+        ("This entry uses 8-digit codes. Enhancer currently supports 6-digit codes only.", "此項目使用 8 位數驗證碼。Enhancer 目前只支援 6 位數驗證碼。"),
+        ("This entry does not specify a supported digit count. Enhancer currently supports 6-digit codes only.", "此項目未指定支援的驗證碼位數。Enhancer 目前只支援 6 位數驗證碼。"),
+        ("Enter an OTP secret key.", "請輸入 OTP 密鑰。"),
+        ("The secret key format is invalid. Enter a valid Base32 OTP secret key (at least 16 characters).", "密鑰格式無效。請輸入有效的 Base32 OTP 密鑰（至少 16 個字元）。"),
+        ("Unable to decode this Base32 secret. Check that the entire key was copied.", "無法解碼此 Base32 密鑰。請確認已完整複製整組密鑰。"),
+        ("Enable the Beta channel first.", "請先啟用 Beta 測試版頻道。"),
+        ("XIVLauncher was not found. Try again later or select the executable manually.", "找不到 XIVLauncher。請稍後再試，或手動選取執行檔。"),
+        ("XIVLauncher.exe was not found. Use Browse to select it.", "找不到 XIVLauncher.exe。請使用「瀏覽」選取檔案。"),
+        ("Auto Detect", "自動偵測"),
+        ("Detection failed: {0}", "偵測失敗：{0}"),
+        ("Select XIVLauncher.exe", "選取 XIVLauncher.exe"),
+        ("The specified location does not exist.", "指定的位置不存在。"),
+        ("Select a valid XIVLauncher.exe. If it is not installed yet, use Auto Detect / Install.", "請選取有效的 XIVLauncher.exe。如果尚未安裝，請使用「自動偵測／安裝」。"),
+        ("Unable to Save", "無法儲存"),
+        ("Choose a valid mode for the built-in shortcut. The XIVLauncher entry does not support a custom URL.", "請為內建捷徑選擇有效模式。XIVLauncher 項目不支援自訂網址。"),
+        ("Invalid Built-in Shortcut Settings", "內建捷徑設定無效"),
+        ("Custom mode requires a valid shortcut name (up to 36 characters) and an http:// or https:// URL.", "自訂模式需要有效的捷徑名稱（最多 36 個字元）及 http:// 或 https:// 網址。"),
+        ("Invalid Built-in Shortcut Data", "內建捷徑資料無效"),
+        ("This recommended shortcut has already been added.", "此推薦捷徑已經新增。"),
+        ("Select an existing local program and enter a shortcut name.", "請選擇現有的本機程式，並輸入捷徑名稱。"),
+        ("Searching for the XIVLauncher installation...", "正在搜尋 XIVLauncher 安裝位置..."),
+        ("XIVLauncher was not found. Asking whether to install the official version...", "找不到 XIVLauncher，正在詢問是否安裝官方版本..."),
+        ("XIVLauncher is not installed or could not be found. You can detect it again in Settings later.", "尚未安裝或找不到 XIVLauncher。你稍後可以在設定中重新偵測。"),
+        ("XIVLauncher found: {0}", "已找到 XIVLauncher：{0}"),
+        ("Failed to detect XIVLauncher: {0}", "偵測 XIVLauncher 失敗：{0}"),
+        ("XIVLauncher was not found on this computer, or the previously selected executable no longer exists.\n\nFFXIV Launcher Enhancer requires the official XIVLauncher.\nWould you like to download and install the latest stable release from the official goatcorp GitHub releases?", "這台電腦找不到 XIVLauncher，或先前選取的執行檔已不存在。\n\nFFXIV Launcher Enhancer 必須搭配官方 XIVLauncher 使用。\n要前往 goatcorp 官方 GitHub Releases 下載並安裝最新穩定版本嗎？"),
+        ("XIVLauncher Required", "需要 XIVLauncher"),
+        ("Connecting to the official goatcorp GitHub to find the latest stable release...", "正在連線至 goatcorp 官方 GitHub，查詢最新穩定版本..."),
+        ("Official XIVLauncher found {0}.\n\nInstaller: XIVLauncher-win-Setup.exe\nSize: {1}\nSource: goatcorp/FFXIVQuickLauncher GitHub Releases\n\nSelecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.", "找到官方 XIVLauncher {0}。\n\n安裝程式：XIVLauncher-win-Setup.exe\n大小：{1}\n來源：goatcorp/FFXIVQuickLauncher GitHub Releases\n\n選擇「是」後會下載安裝程式，並依 GitHub 公布的 SHA-256 值驗證檔案。接著會開啟官方安裝精靈；安裝過程不會在背景靜默執行。"),
+        ("Install XIVLauncher {0}", "安裝 XIVLauncher {0}"),
+        ("XIVLauncher installation cancelled.", "已取消安裝 XIVLauncher。"),
+        ("Downloading XIVLauncher {0}... {1:P0}", "正在下載 XIVLauncher {0}... {1:P0}"),
+        ("The XIVLauncher installer passed SHA-256 verification. Opening the official setup wizard...", "XIVLauncher 安裝程式已通過 SHA-256 驗證，正在開啟官方安裝精靈..."),
+        ("The setup wizard has closed. Detecting XIVLauncher again...", "安裝精靈已關閉，正在重新偵測 XIVLauncher..."),
+        ("XIVLauncher detected successfully: {0}", "已成功偵測到 XIVLauncher：{0}"),
+        ("The official installer has closed, but Enhancer still cannot find XIVLauncher.exe.\n\nMake sure setup completed, or select XIVLauncher.exe manually in Settings.", "官方安裝程式已關閉，但 Enhancer 仍找不到 XIVLauncher.exe。\n\n請確認安裝已完成，或在設定中手動選取 XIVLauncher.exe。"),
+        ("XIVLauncher Not Detected", "未偵測到 XIVLauncher"),
+        ("Unable to download or install XIVLauncher automatically.\n\n{0}\n\nWould you like to open the official GitHub releases page and download it manually?", "無法自動下載或安裝 XIVLauncher。\n\n{0}\n\n要開啟官方 GitHub Releases 頁面並手動下載嗎？"),
+        ("XIVLauncher Installation Failed", "XIVLauncher 安裝失敗"),
+        ("XIVLauncher installation was not completed.", "XIVLauncher 安裝尚未完成。"),
+        ("Enable the Beta channel before installing Beta.", "安裝 Beta 前，請先啟用 Beta 測試版頻道。"),
+        ("Beta channel is not enabled", "尚未啟用 Beta 測試版頻道"),
+        ("Close FFXIV completely before creating a backup and installing Beta. Dalamud may be writing plugin data while the game is running.", "建立備份並安裝 Beta 前，請完全關閉 FFXIV。遊戲執行時，Dalamud 可能仍在寫入外掛資料。"),
+        ("Unable to Switch to Beta", "無法切換至 Beta"),
+        ("Enhancer will back up the current Stable settings, isolated plugin profiles, and game session records before downloading and installing the latest Beta.\n\nBeta installs in a separate folder and will not overwrite Stable.\n\nContinue?", "Enhancer 會先備份目前的 Stable 設定、隔離的外掛設定檔與遊戲工作階段紀錄，再下載並安裝最新 Beta。\n\nBeta 會安裝在獨立資料夾，不會覆蓋 Stable。\n\n要繼續嗎？"),
+        ("Enable Beta Channel", "啟用 Beta 測試版頻道"),
+        ("Backing up Stable settings and Enhancer-managed data...", "正在備份 Stable 設定與 Enhancer 管理的資料..."),
+        ("Current Stable version is v{0}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.", "目前 Stable 版本為 v{0}。GitHub 尚未發布更新的 Beta 版本。\n\nStable 資料已完成備份，你可以稍後再試。"),
+        ("No Newer Beta Available", "目前沒有更新的 Beta 版本"),
+        ("Downloading Beta v{0}... {1:P0}", "正在下載 Beta v{0}... {1:P0}"),
+        ("Beta v{0} has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?", "Beta v{0} 已下載完成，且 SHA-256 雜湊驗證成功。\n\nStable 備份已保存。Beta 將安裝在獨立資料夾，不會取代 Stable。\n\n要立即啟動安裝程式嗎？"),
+        ("Beta Ready to Install", "Beta 已準備好安裝"),
+        ("Starting the Beta installer...", "正在啟動 Beta 安裝程式..."),
+        ("Beta v{0} downloaded. Your Stable backup has been preserved.", "Beta v{0} 已下載。Stable 備份已妥善保留。"),
+        ("Beta installation failed: {0}", "Beta 安裝失敗：{0}"),
+        ("Beta Installation Failed. Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{0}", "Beta 安裝失敗，Stable 未受到影響。\n\n如果備份已完成，你可以稍後再試。\n\n{0}"),
+        ("Close FFXIV completely before rolling back. Plugin profiles may continue changing while the game is running.", "還原前請完全關閉 FFXIV。遊戲執行時，外掛設定檔可能仍會持續變更。"),
+        ("Unable to Return to Stable", "無法返回 Stable"),
+        ("No valid Stable backup was found or backup verification failed. Rollback was cancelled to prevent data loss.", "找不到有效的 Stable 備份，或備份驗證失敗。為避免資料遺失，已取消還原。"),
+        ("The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest", "找不到已安裝的 Stable 版本。使用還原功能前，請先重新安裝 Stable。\n\nStable 下載頁面：https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest"),
+        ("Stable installation not found", "找不到 Stable 安裝位置"),
+        ("A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use.", "Enhancer 的 Stable 版本仍在執行。請先將它關閉，以免覆寫正在使用的檔案。"),
+        ("Stable is still running", "Stable 仍在執行"),
+        ("The following backup will be restored to Stable:\n{0}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?", "以下備份將還原至 Stable：\n{0}\n\n使用 Beta 期間新增的設定不會合併至 Stable。Beta 專屬資料仍會保留在獨立資料夾。\n\n要還原備份並啟動 Stable 嗎？"),
+        ("Confirm Return to Stable", "確認返回 Stable"),
+        ("Verifying and restoring the Stable backup...", "正在驗證並還原 Stable 備份..."),
+        ("Stable data restored. Launching Stable...", "Stable 資料已還原，正在啟動 Stable..."),
+        ("Failed to Return to Stable：{0}", "返回 Stable 失敗：{0}"),
+        ("Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{0}", "還原失敗。你仍可繼續使用 Beta。備份已保留，你可以稍後再試。\n\n{0}"),
+        ("Select the FFXIV game folder first.", "請先選擇 FFXIV 遊戲資料夾。"),
+        ("Reading TexTools Mod List...", "正在讀取 TexTools 模組清單..."),
+        ("Loaded {0} package(s) directly from TexTools' Mod List. {1} font-only package(s), {2} mixed package(s).", "已直接從 TexTools 模組清單載入 {0} 個套件，其中 {1} 個為純字型套件、{2} 個為混合內容套件。"),
+        ("TexTools Mod Operation Failed", "TexTools 模組操作失敗"),
+        ("TexTools Uninstall Failed", "TexTools 解除安裝失敗"),
+        ("Reading package with TexTools...", "正在使用 TexTools 讀取套件..."),
+        ("Package loaded. Review the selected options, then import.", "套件已載入。請檢查所選選項後再匯入。"),
+        ("Unable to load package", "無法載入套件"),
+        ("TexTools Package Error", "TexTools 套件錯誤"),
+        ("Mod operation failed: {0}", "模組操作失敗：{0}"),
+        ("Select the FFXIV game folder.", "請選擇 FFXIV 遊戲資料夾。"),
+        ("Select a mod package first.", "請先選擇模組套件。"),
+        ("No package loaded", "尚未載入套件"),
+        ("{0} selected option(s) · native TexTools importer", "已選取 {0} 個選項 · TexTools 原生匯入器"),
+        ("TexTools Mod Import Failed", "TexTools 模組匯入失敗"),
+        ("No accounts are using this profile.", "目前沒有帳號使用此設定檔。"),
+        ("{0} account(s) are using this profile.", "目前有 {0} 個帳號使用此設定檔。"),
+        ("Select a blank profile or a source profile to copy.", "請選擇空白設定檔，或選取要複製的來源設定檔。"),
+        ("Unable to Create Profile", "無法建立設定檔"),
+        ("Close all FFXIV game processes before copying a profile. This ensures the plugin list and profile files are complete.", "複製設定檔前，請關閉所有 FFXIV 遊戲程序，以確保外掛清單與設定檔案完整。"),
+        ("A game is currently running", "遊戲目前仍在執行"),
+        ("The profile name and description have been updated.", "設定檔名稱與描述已更新。"),
+        ("Saved", "已儲存"),
+        ("Unable to Save Profile", "無法儲存設定檔"),
+        ("Unable to Open Profile Folder", "無法開啟設定檔資料夾"),
+        ("To prevent changes while the game is reading or writing plugin data, close all FFXIV game processes before deleting the profile.", "為避免遊戲讀取或寫入外掛資料時發生變更，刪除設定檔前請關閉所有 FFXIV 遊戲程序。"),
+        ("Are you sure you want to delete \"{0}\"?\n\n{1} account(s) are using this profile. They will automatically be switched back to \"{2}\" after deletion.\n\nThe folder will be moved to Enhancer's .trash folder and will not be permanently deleted immediately.", "確定要刪除「{0}」嗎？\n\n目前有 {1} 個帳號正在使用此設定檔。刪除後，這些帳號會自動切回「{2}」。\n\n資料夾會移至 Enhancer 的 .trash 資料夾，不會立即永久刪除。"),
+        ("Delete Dalamud Profile", "刪除 Dalamud 設定檔"),
+        ("FFXIV game processes are still running. Close all game processes before completing deletion.", "FFXIV 遊戲程序仍在執行。完成刪除前請先關閉所有遊戲程序。"),
+        ("Unable to Complete Profile Management", "無法完成設定檔管理"),
+        ("Automatic update notifications at startup have been disabled. You can still check for updates manually in Settings.", "已停用啟動時的自動更新通知。你仍可隨時在設定中手動檢查更新。"),
+        ("Checking for Enhancer updates...", "正在檢查 Enhancer 更新..."),
+        ("Version v{0} is up to date.", "目前已是最新版本 v{0}。"),
+        ("Update failed. Your current installation has not been changed.\n\n{0}", "更新失敗。目前安裝版本未受到變更。\n\n{0}"),
+        ("Downloading update...", "正在下載更新..."),
+        ("Download complete and SHA-256 verified. Applying the update and restarting...", "下載完成且 SHA-256 驗證成功。正在套用更新並重新啟動..."),
+        ("Download complete and SHA-256 verified. Starting the installer...", "下載完成且 SHA-256 驗證成功。正在啟動安裝程式..."),
+        ("Assigned {0} to the Dalamud plugin profile.", "已將 {0} 指派至 Dalamud 外掛設定檔。"),
+        ("Dalamud profile updated. Account profile assignments have been preserved.", "Dalamud 設定檔已更新，帳號的設定檔指派維持不變。"),
+        ("Select an account first and make sure a valid XIVLauncher.exe is configured in Settings.", "請先選擇帳號，並確認已在設定中指定有效的 XIVLauncher.exe。"),
+        ("The selected Dalamud profile was not found. Select a profile again.", "找不到所選的 Dalamud 設定檔。請重新選擇設定檔。"),
+        ("Select an account first.", "請先選擇帳號。"),
+        ("The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...", "先前的 XIVLauncher 執行個體已關閉。等待狀態已清除，準備重新啟動..."),
+        ("Launch failed: {0}", "啟動失敗：{0}"),
+        ("Unable to Save Account Info", "無法儲存帳號資訊"),
+        ("Unable to delete OTP secret", "無法刪除 OTP 密鑰"),
+        ("Failed to track FFXIV process: {0}", "無法追蹤 FFXIV 程序：{0}"),
+        ("Failed to load isolated Dalamud profile: {0}", "無法載入隔離的 Dalamud 設定檔：{0}"),
+        ("The local program could not be opened: {0}", "無法開啟本機程式：{0}"),
+        ("Unable to open program: {0}", "無法開啟程式：{0}"),
+        ("Unable to open website: {0}", "無法開啟網站：{0}"),
+        ("Windows Unable to Launch XIVLauncher.", "Windows 無法啟動 XIVLauncher。"),
+        ("TexTools will {0} '{1}'. Close FFXIV before changing mod states. Continue?", "TexTools 將{0}「{1}」。變更模組狀態前請關閉 FFXIV。要繼續嗎？"),
+        ("Enable Mod Pack", "啟用模組套件"),
+        ("Disable Mod Pack", "停用模組套件"),
+        ("enable", "啟用"),
+        ("disable", "停用"),
+        ("'{0}' was {1} through TexTools. Restart FFXIV to load the change.", "已透過 TexTools{1}「{0}」。請重新啟動 FFXIV 以套用變更。"),
+        ("Uninstall '{0}'? TexTools will restore the previous resource offsets for this mod pack. Other mod packs will be kept. Close FFXIV before continuing.", "要解除安裝「{0}」嗎？TexTools 會還原此模組套件先前的資源位移，其他模組套件會保留。繼續前請關閉 FFXIV。"),
+        ("Uninstall Mod Pack", "解除安裝模組套件"),
+        ("'{0}' was removed through TexTools. Restart FFXIV to load the restored resources.", "已透過 TexTools 移除「{0}」。請重新啟動 FFXIV 以載入還原後的資源。"),
+        ("Remove {0} font-only mod pack(s) and restore their previous resource offsets through TexTools? Mixed packages that also contain non-font resources will be left untouched. Close FFXIV before continuing.", "要移除 {0} 個純字型模組套件，並透過 TexTools 還原先前的資源位移嗎？同時包含非字型資源的混合套件不會變更。繼續前請關閉 FFXIV。"),
+        ("Restored the previous resources for {0} Enhancer-managed font-only mod pack(s). Other TexTools packages and mixed packages were left untouched. Restart FFXIV to load the restored fonts.", "已還原 {0} 個由 Enhancer 管理的純字型模組套件之先前資源。其他 TexTools 套件與混合套件均未變更。請重新啟動 FFXIV 以載入還原後的字型。"),
+        ("Choose a TexTools or Penumbra mod package", "選擇 TexTools 或 Penumbra 模組套件"),
+        ("Choose an unpacked Penumbra mod folder", "選擇已解壓縮的 Penumbra 模組資料夾"),
+        ("The package was read by the native TexTools framework. No game DAT or INDEX files have been changed.", "已使用 TexTools 原生框架讀取套件。尚未變更任何遊戲 DAT 或 INDEX 檔案。"),
+        ("TexTools will import the selected options into the chosen FFXIV installation. Close every FFXIV game client first. Continue?", "TexTools 將把所選選項匯入指定的 FFXIV 安裝位置。請先關閉所有 FFXIV 遊戲用戶端。要繼續嗎？"),
+        ("Import Mod with TexTools", "使用 TexTools 匯入模組"),
+        ("TexTools is importing the selected resources...", "TexTools 正在匯入所選資源..."),
+        ("Imported {0} resource(s) in {1:F1}s. {2} resource(s) were not imported.", "已在 {1:F1} 秒內匯入 {0} 個資源；另有 {2} 個資源未匯入。"),
+        ("Not imported:", "未匯入項目："),
+        ("The package is registered in TexTools and is now visible in Installed Mods.", "套件已登錄至 TexTools，現在會顯示於「已安裝模組」清單。"),
+        ("The resource import returned successfully, but this package was not found in TexTools' Mod List after the transaction. Refresh Installed Mods and send the diagnostic log if it remains missing.", "資源匯入程序已回報成功，但交易完成後仍未在 TexTools 模組清單中找到此套件。請重新整理「已安裝模組」；若仍未顯示，請提供診斷記錄。"),
+        ("Restart FFXIV to load the changes.", "請重新啟動 FFXIV 以載入變更。"),
+        ("TexTools imported {0} resource(s).{1}{2}\n\nRestart FFXIV to load the changes.", "TexTools 已匯入 {0} 個資源。{1}{2}\n\n請重新啟動 FFXIV 以載入變更。"),
+        ("Mod Import Complete", "模組匯入完成"),
+        ("Mod Imported — Registration Check Needed", "模組已匯入 — 需要確認登錄狀態"),
+        ("{0} shown · {1} total in TexTools Mod List", "顯示 {0} 個 · TexTools 模組清單共 {1} 個"),
+        ("A file with the same name already exists in the destination.", "目的地已存在同名檔案。"),
+        ("The selected mod package or Penumbra folder does not exist.", "選取的模組套件或 Penumbra 資料夾不存在。"),
+        ("TexTools does not recognize this package. Supported inputs are .PMP, .TTMP, .TTMP2, Penumbra mod folders and their meta.json files.", "TexTools 無法辨識此套件。支援的格式包括 .PMP、.TTMP、.TTMP2、Penumbra 模組資料夾及其 meta.json 檔案。"),
+        ("Another TexTools transaction is already active. Close the other mod operation and try again.", "另一項 TexTools 交易仍在執行。請先關閉其他模組操作，再重試。"),
+        ("No mod resources are selected. Select at least one option before importing.", "尚未選取任何模組資源。匯入前請至少選擇一個選項。"),
+        ("Starting TexTools transaction...", "正在啟動 TexTools 交易..."),
+        ("TexTools transaction committed.", "TexTools 交易已完成並提交。"),
+        ("TexTools cancelled the mod import.", "TexTools 已取消模組匯入。"),
+        ("TexTools did not import any resources. No changes were committed.", "TexTools 沒有匯入任何資源，未提交任何變更。"),
+        ("Enable selected mod", "啟用所選模組"),
+        ("Disable selected mod", "停用所選模組"),
+        ("Loaded {0} package(s)", "已載入 {0} 個套件"),
+        ("{0} shown · {1} total", "顯示 {0} 個 · 共 {1} 個"),
+        ("The package is not registered in TexTools Mod List.", "此套件尚未登錄至 TexTools 模組清單。"),
+        ("No installed mods were found.", "找不到已安裝的模組。"),
+        ("Unable to read the TexTools Mod List: {0}", "無法讀取 TexTools 模組清單：{0}"),
+        ("Completely blank (do not copy any plugins or settings)", "完全空白（不複製任何外掛或設定）"),
+        ("Profile Not Found", "找不到設定檔"),
+        ("A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\nLaunch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n{0}", "找不到完整的官方 Dalamud 安裝，因此無法啟用隔離設定檔。\n\n請先透過 XIVLauncher 使用「一般」模式成功啟動一次遊戲，讓它完成 Dalamud、執行階段與資源更新。\n\n{0}"),
+        ("Dalamud is not ready", "Dalamud 尚未就緒"),
+        ("Another game process is currently using \"{0}\".\n\n{1}\n\nMultiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.", "另一個遊戲程序目前正在使用「{0}」。\n\n{1}\n\n多個遊戲程序將共用此設定檔的外掛設定與 VFS，可能發生同時寫入或設定衝突。\n\n仍要繼續使用此設定檔嗎？若要完全隔離環境，請先複製此設定檔。"),
+        ("Profile In Use", "設定檔正在使用中"),
+        ("XIVLauncher has not saved a password for this account.\n\nEnhancer does not store or read your password. Open this account anyway so you can enter your password manually?", "XIVLauncher 尚未儲存此帳號的密碼。\n\nEnhancer 不會儲存或讀取你的密碼。仍要開啟此帳號，讓你手動輸入密碼嗎？"),
+        ("This account uses the isolated profile \"{0}\". In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.", "此帳號使用隔離設定檔「{0}」。請在 XIVLauncher 登入前，從 Login 按鈕旁的選單選擇「停用 Dalamud」；遊戲程序啟動後，Enhancer 會載入此隔離設定檔，避免先載入共用設定檔。"),
+        ("No Saved Password", "沒有已儲存的密碼"),
+        ("Enhancer could not safely select the \"{0}\" mode in XIVLauncher.\n\nTo avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\nBefore clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.", "Enhancer 無法在 XIVLauncher 中安全地選取「{0}」模式。\n\n為避免在注入隔離設定檔前載入共用 Dalamud 設定檔，因此不會開始追蹤與注入。\n\n請先在 XIVLauncher 的 Login 按鈕旁選單手動選取正確模式，再按下 Login。"),
+        ("Unable to Prepare Launch Mode", "無法準備啟動模式"),
+        ("Opened {0} with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"{1}\" after the game starts.", "已開啟帳號 {0}，並預先選取「停用 Dalamud」。請輸入密碼並登入；遊戲啟動後，Enhancer 會載入隔離設定檔「{1}」。"),
+        ("Opened {0} and prepared \"{1}\". Enter your password and log in through XIVLauncher.", "已開啟帳號 {0}，並準備好「{1}」模式。請輸入密碼並透過 XIVLauncher 登入。"),
+        ("Launching {0}, preparing to apply isolated plugin profile \"{1}\"...", "正在啟動 {0}，準備套用隔離外掛設定檔「{1}」..."),
+        ("Launching {0}, launch mode: {1}...", "正在啟動 {0}，啟動模式：{1}..."),
+        ("Login confirmation required", "需要確認登入"),
+        ("Unable to launch game", "無法啟動遊戲"),
+        ("The game started, but the isolated Dalamud profile \"{0}\" failed to load.\n\n{1}\n\nThe game will not be closed automatically. Make sure the shared Dalamud profile is not loaded in-game, then check this profile's logs folder.", "遊戲已啟動，但無法載入隔離的 Dalamud 設定檔「{0}」。\n\n{1}\n\n遊戲不會自動關閉。請確認遊戲內未載入共用 Dalamud 設定檔，再檢查此設定檔的 logs 資料夾。"),
+        ("Failed to load isolated plugin profile", "無法載入隔離外掛設定檔"),
+        ("Account: {0}  Profile: {1}  Game PID: {2}", "帳號：{0}  設定檔：{1}  遊戲 PID：{2}"),
+        ("Shared settings", "共用設定"),
+        ("Isolated profile", "隔離設定檔"),
+        ("Tracked {0}'s FFXIV game process (PIDs: {1}; Plugin profile: {2}; Mode: {3}).", "已追蹤 {0} 的 FFXIV 遊戲程序（PID：{1}；外掛設定檔：{2}；模式：{3}）。"),
+        ("Dalamud injection failed for PID(s): {0}. The game remains open; see the error details and profile logs folder.", "以下 PID 的 Dalamud 注入失敗：{0}。遊戲仍會保持開啟；請查看錯誤詳情與設定檔 logs 資料夾。"),
+        ("Started {0}'s XIVLauncher, but could not identify FFXIV.exe in its process tree within 15 minutes. No process record was created to avoid associating the game with the wrong account.", "已啟動 {0} 的 XIVLauncher，但在 15 分鐘內無法從程序樹中辨識 FFXIV.exe。為避免將遊戲錯誤關聯至其他帳號，沒有建立程序紀錄。"),
+        ("Unable to change plugin profile", "無法變更外掛設定檔"),
+        ("Copied {0}'s OTP code.", "已複製 {0} 的 OTP 驗證碼。"),
+        ("Unable to copy OTP: {0}", "無法複製 OTP：{0}"),
+        ("OTP secret saved", "OTP 密鑰已儲存"),
+        ("Account info saved for {0}. OTP codes will be generated automatically.", "已儲存帳號 {0} 的資訊。之後會自動產生 OTP 驗證碼。"),
+        ("Deleted the OTP secret for account {0}.", "已刪除帳號 {0} 的 OTP 密鑰。"),
+        ("You are up to date (v{0}).", "目前已是最新版本（v{0}）。"),
+        ("Check for updates", "檢查更新"),
+        ("Update Failed", "更新失敗"),
+        ("Skipped v{0}; you will be notified again when a newer version is available.", "已略過 v{0}；有更新版本時會再次通知你。"),
+        ("Keeping the current version v{0}.", "保留目前版本 v{0}。"),
+        ("Downloading update... {0:P0}", "正在下載更新... {0:P0}"),
+        ("Update failed: {0}", "更新失敗：{0}"),
+        ("Unable to save settings: {0}", "無法儲存設定：{0}"),
+        ("No valid Stable backup was found. Enable Beta from Stable Settings and complete the backup first.", "找不到有效的 Stable 備份。請先從 Stable 的設定啟用 Beta，並完成備份。"),
+        ("Beta Installation Failed", "Beta 安裝失敗"),
+        ("Failed to Return to Stable: {0}", "返回 Stable 失敗：{0}"),
+        ("Failed to Return to Stable", "返回 Stable 失敗"),
+        ("Account {0}'s login process is still in progress. Waiting for the game process to start.", "帳號 {0} 的登入程序仍在執行，正在等待遊戲程序啟動。"),
+        ("Failed to read the XIVLauncher account list: {0}", "讀取 XIVLauncher 帳號清單失敗：{0}"),
+        ("Error", "錯誤"),
+        ("Checking FDT glyph references against FFXIV texture-page limits...", "正在檢查 FDT 字形參照是否超出 FFXIV 紋理頁面限制..."),
+        ("Copy the entire character folder from {0} to {1}? All matching files will be overwritten. Files that exist only in the target will be kept. A complete backup of the target folder will be created first. The copy includes subfolders and chat logs.", "要將 {0} 的整個角色資料夾複製到 {1} 嗎？相同路徑的檔案會被覆蓋，僅存在於目標端的檔案會保留。操作前會完整備份目標資料夾。複製內容包含子資料夾與聊天紀錄。"),
+        ("Character sync failed", "角色同步失敗"),
+        ("Backup complete: {0}", "備份完成：{0}"),
+        ("Game launch mode updated: {0}.", "遊戲啟動模式已更新：{0}。"),
+        ("Unable to Launch", "無法啟動"),
+        ("Closing {0}'s previously launched FFXIV processes...", "正在關閉 {0} 先前啟動的 FFXIV 遊戲程序..."),
+        ("Manage TTMP2 font profiles with TexTools' mod installation and transaction engine.", "使用 TexTools 的模組安裝與交易引擎管理 TTMP2 字型設定檔。"),
+        ("Choose one", "選擇一項"),
+        ("Choose any", "可選擇多項"),
+        ("Page {0}", "第 {0} 頁"),
+        ("This package contains no configurable groups. TexTools will import its default data.", "此套件沒有可調整的選項群組。TexTools 將匯入套件的預設內容。"),
+        ("Penumbra Mod Pack · PMP", "Penumbra 模組套件 · PMP"),
+        ("TexTools Wizard Mod Pack · TTMP2", "TexTools 精靈模組套件 · TTMP2"),
+        ("TexTools Simple Mod Pack · TTMP2", "TexTools 簡易模組套件 · TTMP2"),
+        ("Legacy TexTools Mod Pack · TTMP", "舊版 TexTools 模組套件 · TTMP"),
+        ("TexTools Backup Mod Pack · TTMP2", "TexTools 備份模組套件 · TTMP2"),
+        ("Unknown mod package", "未知模組套件"),
+        ("No resources", "沒有資源"),
+        ("Mixed / invalid", "混合／無效"),
+        ("Font", "字型"),
+        ("Mixed", "混合"),
+        ("Mod", "模組"),
+        ("Unknown", "未知"),
+        ("The loaded Penumbra package data is missing.", "載入的 Penumbra 套件資料遺失。"),
+        ("Waiting for the XIVLauncher window launched by this session...", "正在等待此工作階段啟動的 XIVLauncher 視窗..."),
+        ("XIVLauncher did not finish its update check and display an interactive login form within 5 minutes. Check for update errors or confirmation dialogs. Enhancer did not click any unidentified buttons.", "XIVLauncher 在 5 分鐘內未完成更新檢查或顯示可互動的登入表單。請檢查更新錯誤或確認視窗。Enhancer 沒有點擊任何無法識別的按鈕。"),
+        ("XIVLauncher is requesting OTP verification. Filling in the code...", "XIVLauncher 正在要求 OTP 驗證，正在填入驗證碼..."),
+        ("Unable to read XIVLauncher window controls: {0}", "無法讀取 XIVLauncher 視窗控制項：{0}"),
+        ("Locating the XIVLauncher Login button...", "正在尋找 XIVLauncher 的登入按鈕..."),
+        ("No Login button could be safely identified, so Enhancer did not click anything. Buttons detected by UI Automation: {0}", "無法安全識別登入按鈕，因此 Enhancer 沒有點擊任何項目。UI Automation 偵測到的按鈕：{0}"),
+        ("Login button located. Submitting login in Normal mode...", "已找到登入按鈕，正在以一般模式送出登入..."),
+        ("Opening the native XIVLauncher launch-mode menu...", "正在開啟 XIVLauncher 原生啟動模式選單..."),
+        ("The Login button was found, but the native launch-mode menu could not be opened. Enhancer did not fall back to Normal mode, to avoid loading Dalamud unexpectedly.", "已找到登入按鈕，但無法開啟原生啟動模式選單。為避免意外載入 Dalamud，Enhancer 不會改用一般模式繼續啟動。"),
+        ("Selecting \"{0}\"...", "正在選取「{0}」..."),
+        ("XIVLauncher opened the launch-mode menu, but the option \"{0}\" was not found. Login was stopped to avoid launching in the wrong mode. Accessible menu entries: {1}", "XIVLauncher 已開啟啟動模式選單，但找不到「{0}」選項。為避免以錯誤模式啟動，已停止登入。可讀取的選單項目：{1}"),
+        ("The launch control was located, but Windows could not activate it. Make sure Enhancer and XIVLauncher are running at the same privilege level, then try again.", "已找到啟動控制項，但 Windows 無法啟用它。請確認 Enhancer 與 XIVLauncher 以相同權限層級執行，然後再試一次。"),
+        ("Login was submitted automatically. If OTP is enabled for this account, enter the current code manually when the verification prompt appears in XIVLauncher.", "已自動送出登入。若此帳號已啟用 OTP，請在 XIVLauncher 出現驗證提示時手動輸入目前的驗證碼。"),
+        ("Login submitted. Waiting for this account's OTP dialog...", "已送出登入，正在等待此帳號的 OTP 驗證視窗..."),
+        ("Login was submitted automatically, but no OTP dialog appeared. UID Cache may have skipped verification, or XIVLauncher may still be processing the login. Check the launcher window.", "已自動送出登入，但沒有出現 OTP 驗證視窗。UID Cache 可能略過了驗證，或 XIVLauncher 仍在處理登入。請檢查啟動器視窗。"),
+        ("OTP dialog found. Entering the verification code...", "已找到 OTP 驗證視窗，正在輸入驗證碼..."),
+        ("Preparing the manual login launch mode in XIVLauncher...", "正在準備 XIVLauncher 的手動登入啟動模式..."),
+        ("Setting the launch mode to \"{0}\"...", "正在將啟動模式設定為「{0}」..."),
+        ("Selected \"{0}\". Enter your password, then click Login.", "已選取「{0}」。請輸入密碼，然後按下 Login。"),
+        ("The OTP window was found, but its input field could not be identified. Enter the code shown in Enhancer manually.", "已找到 OTP 視窗，但無法識別輸入欄位。請手動輸入 Enhancer 顯示的驗證碼。"),
+        ("OTP was entered and submitted automatically. XIVLauncher is logging in to the game.", "已自動輸入並送出 OTP。XIVLauncher 正在登入遊戲。"),
+        ("OTP was entered automatically and the confirmation key was sent. XIVLauncher is logging in to the game.", "已自動輸入 OTP 並送出確認按鍵。XIVLauncher 正在登入遊戲。"),
+        ("Login was submitted, but automatic OTP entry failed: {0}", "已送出登入，但自動輸入 OTP 失敗：{0}"),
+        ("XIVLauncher is checking for or installing updates. Login will continue automatically when it is done...", "XIVLauncher 正在檢查或安裝更新。完成後會自動繼續登入..."),
+        ("The XIVLauncher main window is visible. Waiting for the account field and Login button to load...", "已顯示 XIVLauncher 主視窗，正在等待帳號欄位與登入按鈕載入..."),
+        ("Waiting for XIVLauncher to finish starting and checking for updates...", "正在等待 XIVLauncher 完成啟動及更新檢查..."),
+        ("Detected that {0}'s XIVLauncher has closed. Cancelled waiting for this game process.", "偵測到 {0} 的 XIVLauncher 已關閉，已取消等待此遊戲程序。"),
+        ("Login submitted for {0}; waiting for the FFXIV game process to start...", "已送出 {0} 的登入，正在等待 FFXIV 遊戲程序啟動..."),
+        ("Injecting Dalamud into FFXIV PID {0} using profile \"{1}\". Verbose logs: {2}", "正在使用設定檔「{1}」將 Dalamud 注入 FFXIV PID {0}。詳細記錄：{2}"),
+        ("Dalamud boot initialization completed. No plugins were loaded for this session.", "Dalamud 啟動初始化已完成。此工作階段未載入任何外掛。"),
+        ("Dalamud boot initialization completed and the isolated profile was applied.", "Dalamud 啟動初始化已完成，並已套用隔離設定檔。"),
+        ("Fake Launch started. FFXIV PID: {0}. This is a local test session, not an online login.", "Fake Launch 已啟動。FFXIV PID：{0}。這是本機測試工作階段，不是線上登入。"),
+        ("The official injector completed the Fake Launch request. Check the game window and FakeLaunch injector log.", "官方注入器已完成 Fake Launch 要求。請檢查遊戲視窗與 FakeLaunch 注入器記錄。"),
+        ("TexTools uninstall failed: {0}", "TexTools 解除安裝失敗：{0}"),
+        ("Restore default fonts failed: {0}", "還原預設字型失敗：{0}"),
+        ("Unable to load package: {0}", "無法載入套件：{0}"),
+        ("TexTools mod import failed: {0}", "TexTools 模組匯入失敗：{0}"),
+        ("Normal (Load Dalamud)", "一般模式（載入 Dalamud）"),
+        ("No accessible menu labels were exposed", "未能讀取任何選單標籤"),
+        ("Unable to add XIVLauncher account: {0}", "無法新增 XIVLauncher 帳號：{0}"),
+        ("The Lodestone", "冒險者名冊（The Lodestone）")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
@@ -1970,36 +2347,61 @@ public static class LocalizationService
 
     public static void Apply(DependencyObject root, string? language)
     {
+        ArgumentNullException.ThrowIfNull(root);
         var code = Normalize(language);
-        ApplyToElement(root, code);
-
-        if (root is ComboBox comboBox)
-        {
-            foreach (var item in comboBox.Items)
-                if (item is ComboBoxItem comboItem)
-                    ApplyToElement(comboItem, code);
-        }
-
-        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-            Apply(root, code, i);
+        var visited = new HashSet<DependencyObject>(ReferenceEqualityComparer.Instance);
+        ApplyRecursive(root, code, visited);
     }
 
-    private static void Apply(DependencyObject root, string language, int childIndex)
+    private static void ApplyRecursive(
+        DependencyObject element,
+        string language,
+        HashSet<DependencyObject> visited)
     {
-        var child = System.Windows.Media.VisualTreeHelper.GetChild(root, childIndex);
-        ApplyToElement(child, language);
+        if (!visited.Add(element))
+            return;
 
-        if (child is ComboBox comboBox)
+        ApplyToElement(element, language);
+
+        // WPF TabControl commonly creates the selected tab's visual subtree lazily.
+        // Walking only VisualTreeHelper therefore leaves every unselected settings
+        // page in English when the window first opens. Traverse logical children and
+        // item/content collections too, then use the visual tree for template-created
+        // controls. The visited set prevents duplicate processing where the trees meet.
+        if (element is ItemsControl itemsControl)
         {
-            foreach (var item in comboBox.Items)
-                if (item is ComboBoxItem comboItem)
-                    ApplyToElement(comboItem, language);
+            foreach (var item in itemsControl.Items)
+                if (item is DependencyObject itemElement)
+                    ApplyRecursive(itemElement, language, visited);
         }
 
-        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(child);
-        for (var i = 0; i < count; i++)
-            Apply(child, language, i);
+        if (element is ContentControl contentControl &&
+            contentControl.Content is DependencyObject contentElement)
+        {
+            ApplyRecursive(contentElement, language, visited);
+        }
+
+        try
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(element))
+                if (child is DependencyObject logicalChild)
+                    ApplyRecursive(logicalChild, language, visited);
+        }
+        catch (InvalidOperationException)
+        {
+            // Some framework-owned template objects expose no logical children.
+        }
+
+        if (element is System.Windows.Media.Visual ||
+            element.GetType().FullName == "System.Windows.Media.Media3D.Visual3D")
+        {
+            var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(element);
+            for (var i = 0; i < count; i++)
+                ApplyRecursive(
+                    System.Windows.Media.VisualTreeHelper.GetChild(element, i),
+                    language,
+                    visited);
+        }
     }
 
     private static void ApplyToElement(DependencyObject element, string language)
@@ -2011,8 +2413,21 @@ public static class LocalizationService
             ApplyText(element, Window.TitleProperty, language);
         if (element is FrameworkElement)
             ApplyText(element, FrameworkElement.ToolTipProperty, language);
-        if (element is TabItem)
+        if (element is HeaderedContentControl)
             ApplyText(element, HeaderedContentControl.HeaderProperty, language);
+        if (element is Label)
+            ApplyText(element, ContentControl.ContentProperty, language);
+        if (element is DataGrid dataGrid)
+        {
+            foreach (var column in dataGrid.Columns)
+                ApplyText(column, DataGridColumn.HeaderProperty, language);
+        }
+        if (element is ListView listViewControlForLocalization &&
+            listViewControlForLocalization.View is GridView gridViewForLocalizedHeaders)
+        {
+            foreach (var column in gridViewForLocalizedHeaders.Columns)
+                ApplyText(column, GridViewColumn.HeaderProperty, language);
+        }
         if (element is TextBlock)
             ApplyText(element, TextBlock.TextProperty, language);
         if (element is Button)
@@ -2025,13 +2440,25 @@ public static class LocalizationService
 
     private static bool IsLanguageSelectorContent(DependencyObject element)
     {
-        for (DependencyObject? current = element; current is not null; current = System.Windows.Media.VisualTreeHelper.GetParent(current))
+        for (DependencyObject? current = element; current is not null;)
         {
             if (current is ComboBoxItem item && IsLanguageOption(item))
                 return true;
             if (current is ComboBox comboBox &&
                 string.Equals(comboBox.Name, "LanguageComboBox", StringComparison.Ordinal))
                 return true;
+
+            DependencyObject? parent = null;
+            try
+            {
+                parent = System.Windows.Media.VisualTreeHelper.GetParent(current);
+            }
+            catch (InvalidOperationException)
+            {
+                // Fall back to the logical parent for non-visual framework elements.
+            }
+
+            current = parent ?? LogicalTreeHelper.GetParent(current);
         }
 
         return false;

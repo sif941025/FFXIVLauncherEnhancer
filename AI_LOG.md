@@ -4,7 +4,7 @@ This file is the canonical handoff record for AI-assisted development. Update it
 
 ## Current working rules
 
-- Latest published Beta baseline: `beta-1.1.0.704` (`0e1755b1`). Active follow-up branch: `fix/character-sync-ui-and-running-game-warning`, based on `beta`. New feature work should use task-specific branches based on the current integration branch.
+- Latest published Beta baseline: `beta-1.1.0.706` (`0bba509b`). Active follow-up branch: `fix/manual-xivlauncher-character-mapping`, based on `beta`. New feature work should use task-specific branches based on the current integration branch.
 - Do not commit feature work directly to `main` or `beta` unless the project owner explicitly requests it.
 - Do not publish a Beta/Stable release unless the project owner explicitly says to publish.
 - Keep unrelated changes isolated and use small, descriptive commits.
@@ -87,16 +87,16 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
   - Full FFXIV character-folder snapshot and copy, including nested directories and chat-history files, with complete pre-sync target backup, content verification, rollback, and manual restore.
   - Mode-aware character-sync relaunch behavior and refreshed snapshot handling.
   - Semantic Dark / Light themes, shared semantic component styles, and the AI/theme handoff documentation.
-- Character Sync preserves its folder validation, reparse-point rejection, complete target backup, snapshot hash checks, rollback, and Stable/Beta storage isolation. Full-folder sync includes local chat history; the UI/docs must keep that disclosure visible. The follow-up branch now warns rather than hard-blocking when an FFXIV client is running.
+- Character Sync preserves its folder validation, reparse-point rejection, complete target backup, snapshot hash checks, rollback, and Stable/Beta storage isolation. Full-folder sync includes local chat history; the UI/docs must keep that disclosure visible. The latest Beta warns rather than hard-blocking when an FFXIV client is running.
 - Latest PR validation: GitHub Actions run #702 (`50366223003`) succeeded for commit `e23fd4da544090ec5475e7a57a017682d9e5c341`. Session tests, semantic theme validation, WCAG contrast checks, WPF build/publish, Beta publish output, installer builds, icon checks, and artifact uploads all passed.
-- The Beta prerelease publication step was skipped on the pull-request event by design. After PR #64 is merged, the push to `beta` must run the workflow with `BUILD_CHANNEL=Beta`; verify the resulting `beta-1.1.0.<run-number>` release and both Setup and Portable Windows x64 assets before reporting publication complete.
+- PR #64 was merged into `beta` as `0e1755b1`; PR #65 was merged as `0bba509b`. The push workflow created public prerelease `beta-1.1.0.706` with Setup and Portable Windows x64 assets. Stable remained untouched.
 - Stable branch and Stable release must remain untouched.
 - Manual verification is still required on a real Windows desktop for Print Screen behavior, character-folder copy/restore against real game data, and Light/Dark visual states including dropdowns, focus, disabled controls, and dialogs. CI success does not replace these checks.
 
 
-## Character Sync usability and running-client follow-up — 2026-12-19
+## Character Sync usability and running-client follow-up — 2026-12-19 (merged PR #65; Beta 1.1.0.706)
 
-- Based on screenshot feedback from the owner after Beta 1.1.0.704.
+- Based on screenshot feedback from the owner after Beta 1.1.0.706.
 - Fix the Character Sync window's oversized first-open layout: initial dimensions are reduced and code-behind caps width/height to the current Windows work area while preserving the main content ScrollViewer.
 - Fix ComboBox display rendering. The custom ComboBoxItem template must forward `Content`, `ContentTemplate`, `ContentTemplateSelector`, and `ContentStringFormat`; each character/account ComboBox uses an explicit `DisplayName` DataTemplate. Never allow private C# nested-type names to appear as selected values.
 - Manual source snapshot, full-folder copy, and backup restore are no longer rejected by the service solely because an FFXIV process exists. The UI must display the localized risk confirmation and let the user cancel or proceed.
@@ -104,5 +104,39 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - Automatic login sync uses the same confirmation. If the user declines, the automatic copy is skipped for that launch, but the XIVLauncher launch itself continues.
 - Do not weaken existing safeguards: validate direct FFXIV_CHR child folders, reject reparse points, verify snapshot hashes, create a complete target backup before overwrite, rollback on copy failure, and keep Stable/Beta storage isolated.
 - CI should validate the explicit ComboBox templates, responsive work-area sizing, warning path, and absence of service-level `EnsureGameClosed` guards.
-- This follow-up has not been authorized for merge or Beta publication. Keep it on the task branch/PR until the owner explicitly approves release.
+- PR #65 was subsequently approved, merged into `beta` as `0bba509b`, and published in Beta 1.1.0.706. The currently active optional-identity fix is a separate task branch and has not been authorized for merge or Beta publication.
 - Manual Windows validation remains required: first-open fit on 16:9 and shorter screens, visible folder IDs/account display names in all four ComboBoxes, snapshot/copy/restore while the client is open after logging out to the title screen, and warning cancellation/continue behavior for automatic login sync.
+
+
+## Manual XIVLauncher account-to-character mapping — 2026-12-19
+
+- Owner reported that automatic-sync linking refused to save because `XivLauncherAccount.CharacterName` and `CharacterWorld` were empty even after logging into the alt and manually identifying its `FFXIV_CHR...` folder.
+- The app reads `ChosenCharacterName` and `ChosenCharacterWorld` from `%APPDATA%\\XIVLauncher\\accountsList.json`. These fields are optional in XIVLauncher's `XivAccount` model and may be empty. Do not tell users that simply logging in once guarantees these fields will be populated.
+- New `CharacterSyncIdentityGuard` policy:
+  - If both live account identity and saved mapping identity are present, compare name/world case-insensitively after trimming.
+  - If both are present and differ, block automatic sync to prevent overwriting the wrong character.
+  - If either side lacks a name or world, return `Unavailable`; do not treat missing metadata as a mismatch.
+- Manual linking now allows an account to be bound to the user-selected target folder after an explicit confirmation warning. Save optional character name/world as empty strings if XIVLauncher provides none.
+- Account mapping status explains that the selected folder is authoritative when identity is unavailable. Auto-login sync uses that target and reports that it could not independently verify the character identity.
+- Important limitation: the mapping is per XIVLauncher account ID, not an in-game character selection. If one service account can select multiple in-game characters and the launcher does not expose the selected character, user must ensure the next login is the intended character for the chosen folder.
+- Added `CharacterSyncIdentityGuardTests` for unavailable, matching, whitespace/case normalization, changed character, and changed world cases. CI validates the manual mapping confirmation and the mismatch-only blocking behavior.
+- This fix is in `fix/manual-xivlauncher-character-mapping`; it has not yet been authorized for merge or Beta publication. Stable remains untouched.
+- Manual Windows testing after Beta publication: select the known alt target folder, Link with missing launcher identity, confirm mapping saved; launch that account through Enhancer, verify the correct folder receives the source snapshot and status indicates identity was unavailable; verify that a known conflicting identity still blocks.
+
+
+## Traditional Chinese localization completion — 2026-12-19 (PR #66 follow-up)
+
+- Owner reported that Settings pages for Interface, Updates & Beta, and Shortcuts remained English when the app language was Traditional Chinese, along with dynamic English status and explanation text elsewhere.
+- Root cause: localization traversal relied on the WPF visual tree. TabControl may lazily create the visual subtree for only the selected tab, so unselected settings pages were not visited during the initial localization pass.
+- `LocalizationService.ApplyRecursive` now traverses ItemsControl items, ContentControl content, the logical tree, and the visual tree with a reference-identity visited set. Headered controls, Labels, DataGrid headers, and ListView/GridView column headers are localized as well.
+- MainWindow's launcher discovery/install, Beta backup/install/rollback, login mode, session tracking, OTP, update checks, and live progress messages now use the selected language. LauncherUiAutomationService, GameSessionTracker, and DalamudInjectionService also localize their progress/result strings.
+- TexTools Mod Manager now localizes GridView headers, category/state labels, package type labels, option prompts, progress messages, and error summaries.
+- Traditional Chinese localization dictionary duplicate keys were removed. All code-behind calls to Translate/Format/L/F and all visible XAML labels in the localization audit had corresponding Traditional Chinese keys; the OTP migration URI placeholder is intentionally an untranslated technical example.
+- Added `scripts/VerifyTraditionalChineseLocalization.ps1` and a Windows CI step to check duplicate keys, XAML visible labels, code-behind localization calls, and the logical/items/GridView traversal regression guard.
+- The branch is `fix/manual-xivlauncher-character-mapping`, PR #66 targeting `beta`. It includes the optional XIVLauncher character identity/manual-folder mapping fix and the localization work. Stable must remain untouched.
+- Owner explicitly requested that this work be merged to `beta` and published as a Beta build after the final Windows CI run passes. This is authorization for this Beta update only; do not publish a Stable release.
+- Before merge/release: wait for the latest PR workflow to finish; verify the localization-completeness step, session tests, WPF build/publish, Beta installer, Portable artifact, and release assets all pass. If any failure occurs, fix it and rerun CI. Do not use an older successful run to justify merging a newer commit.
+- Manual Windows validation remains recommended for all Settings tabs in Traditional Chinese, particularly Interface, Updates & Beta, and Shortcuts; also verify login/OTP progress and TexTools Mod Manager state labels.
+
+
+- Follow-up inspection found ThemeComboBox used a plain string collection (Dark / Light), which is not traversed by the WPF localization walker. It now uses a ThemeOption display/value model: Chinese shows「深色／淺色」while retaining the canonical Dark / Light values for settings storage and theme switching. The CI localization guard asserts this binding remains localized.

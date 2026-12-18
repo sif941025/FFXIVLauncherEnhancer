@@ -52,6 +52,10 @@ public partial class MainWindow : Window
     private int _accountDetailsTransitionVersion;
     private bool _isAddingLauncherAccount;
 
+    private string L(string text) => LocalizationService.Translate(text, _settings.Language);
+    private string F(string template, params object?[] args) =>
+        LocalizationService.Format(template, _settings.Language, args);
+
     public MainWindow()
     {
         InitializeComponent();
@@ -224,9 +228,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to open XIVLauncher: {ex.Message}";
-            MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to Add XIVLauncher Account", _settings.Language),
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            StatusTextBlock.Text = F("Unable to open XIVLauncher: {0}", ex.Message);
+            MessageBox.Show(this, F("Unable to add XIVLauncher account: {0}", ex.Message),
+                L("Unable to Add XIVLauncher Account"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -238,7 +242,7 @@ public partial class MainWindow : Window
 
     private async Task DetectLauncherAsync()
     {
-        StatusTextBlock.Text = "Searching for the XIVLauncher installation...";
+        StatusTextBlock.Text = L("Searching for the XIVLauncher installation...");
 
         try
         {
@@ -249,12 +253,12 @@ public partial class MainWindow : Window
             if (_selectedCandidate is null)
             {
                 LoginSelectedAccountButton.IsEnabled = false;
-                StatusTextBlock.Text = "XIVLauncher was not found. Asking whether to install the official version...";
+                StatusTextBlock.Text = L("XIVLauncher was not found. Asking whether to install the official version...");
                 _selectedCandidate = await OfferAndInstallXivLauncherAsync(this);
 
                 if (_selectedCandidate is null)
                 {
-                    StatusTextBlock.Text = "XIVLauncher is not installed or could not be found. You can detect it again in Settings later.";
+                    StatusTextBlock.Text = L("XIVLauncher is not installed or could not be found. You can detect it again in Settings later.");
                     return;
                 }
             }
@@ -262,13 +266,13 @@ public partial class MainWindow : Window
             _settings.LauncherExecutablePath = _selectedCandidate.ExecutablePath;
             SaveSettings();
             LoginSelectedAccountButton.IsEnabled = _selectedAccount is not null;
-            StatusTextBlock.Text = $"XIVLauncher found: {_selectedCandidate.ExecutablePath}";
+            StatusTextBlock.Text = F("XIVLauncher found: {0}", _selectedCandidate.ExecutablePath);
         }
         catch (Exception ex)
         {
             _selectedCandidate = null;
             LoginSelectedAccountButton.IsEnabled = false;
-            StatusTextBlock.Text = $"Failed to detect XIVLauncher: {ex.Message}";
+            StatusTextBlock.Text = F("Failed to detect XIVLauncher: {0}", ex.Message);
         }
     }
 
@@ -279,10 +283,8 @@ public partial class MainWindow : Window
 
         var answer = MessageBox.Show(
             owner,
-            "XIVLauncher was not found on this computer, or the previously selected executable no longer exists.\n\n" +
-            "FFXIV Launcher Enhancer requires the official XIVLauncher.\n" +
-            "Would you like to download and install the latest stable release from the official goatcorp GitHub releases?",
-            "XIVLauncher Required",
+            L("XIVLauncher was not found on this computer, or the previously selected executable no longer exists.\n\nFFXIV Launcher Enhancer requires the official XIVLauncher.\nWould you like to download and install the latest stable release from the official goatcorp GitHub releases?"),
+            L("XIVLauncher Required"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 
@@ -295,39 +297,36 @@ public partial class MainWindow : Window
         string? releasePageUrl = null;
         try
         {
-            StatusTextBlock.Text = "Connecting to the official goatcorp GitHub to find the latest stable release...";
+            StatusTextBlock.Text = L("Connecting to the official goatcorp GitHub to find the latest stable release...");
             var release = await _xivLauncherInstallerService.GetLatestStableInstallerAsync();
             releasePageUrl = release.ReleasePageUrl;
 
             var installAnswer = MessageBox.Show(
                 owner,
-                $"Official XIVLauncher found {release.Version}。\n\n" +
-                $"Installer: XIVLauncher-win-Setup.exe\n" +
-                $"Size: {XivLauncherInstallerService.FormatSize(release.InstallerSize)}\n" +
-                "Source: goatcorp/FFXIVQuickLauncher GitHub Releases\n\n" +
-                "Selecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.",
-                $"Install XIVLauncher {release.Version}",
+                F("Official XIVLauncher found {0}.\n\nInstaller: XIVLauncher-win-Setup.exe\nSize: {1}\nSource: goatcorp/FFXIVQuickLauncher GitHub Releases\n\nSelecting Yes downloads the installer and verifies its SHA-256 against the value published by GitHub. The official setup wizard will then open; installation is not silent.",
+                    release.Version, XivLauncherInstallerService.FormatSize(release.InstallerSize)),
+                F("Install XIVLauncher {0}", release.Version),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Information);
 
             if (installAnswer != MessageBoxResult.Yes)
             {
-                StatusTextBlock.Text = "XIVLauncher installation cancelled.";
+                StatusTextBlock.Text = L("XIVLauncher installation cancelled.");
                 return null;
             }
 
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading XIVLauncher {release.Version}... {value:P0}");
+                StatusTextBlock.Text = F("Downloading XIVLauncher {0}... {1:P0}", release.Version, value));
 
             var installerPath = await _xivLauncherInstallerService.DownloadAndVerifyAsync(release, progress);
-            StatusTextBlock.Text = "The XIVLauncher installer passed SHA-256 verification. Opening the official setup wizard...";
+            StatusTextBlock.Text = L("The XIVLauncher installer passed SHA-256 verification. Opening the official setup wizard...");
 
             using (var setupProcess = _xivLauncherInstallerService.StartVisibleInstaller(installerPath))
             {
                 await setupProcess.WaitForExitAsync();
             }
 
-            StatusTextBlock.Text = "The setup wizard has closed. Detecting XIVLauncher again...";
+            StatusTextBlock.Text = L("The setup wizard has closed. Detecting XIVLauncher again...");
             for (var attempt = 0; attempt < 20; attempt++)
             {
                 await Task.Delay(750);
@@ -338,16 +337,15 @@ public partial class MainWindow : Window
                 {
                     _settings.LauncherExecutablePath = detected.BestCandidate.ExecutablePath;
                     SaveSettings();
-                    StatusTextBlock.Text = $"XIVLauncher detected successfully: {detected.BestCandidate.ExecutablePath}";
+                    StatusTextBlock.Text = F("XIVLauncher detected successfully: {0}", detected.BestCandidate.ExecutablePath);
                     return detected.BestCandidate;
                 }
             }
 
             MessageBox.Show(
                 owner,
-                "The official installer has closed, but Enhancer still cannot find XIVLauncher.exe.\n\n" +
-                "Make sure setup completed, or select XIVLauncher.exe manually in Settings.",
-                "XIVLauncher Not Detected",
+                L("The official installer has closed, but Enhancer still cannot find XIVLauncher.exe.\n\nMake sure setup completed, or select XIVLauncher.exe manually in Settings."),
+                L("XIVLauncher Not Detected"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
 
@@ -357,9 +355,8 @@ public partial class MainWindow : Window
         {
             var openRelease = MessageBox.Show(
                 owner,
-                $"Unable to download or install XIVLauncher automatically.\n\n{ex.Message}\n\n" +
-                "Would you like to open the official GitHub releases page and download it manually?",
-                "XIVLauncher Installation Failed",
+                F("Unable to download or install XIVLauncher automatically.\n\n{0}\n\nWould you like to open the official GitHub releases page and download it manually?", ex.Message),
+                L("XIVLauncher Installation Failed"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
@@ -372,7 +369,7 @@ public partial class MainWindow : Window
                 });
             }
 
-            StatusTextBlock.Text = "XIVLauncher installation was not completed.";
+            StatusTextBlock.Text = L("XIVLauncher installation was not completed.");
             return null;
         }
         finally
@@ -478,7 +475,7 @@ public partial class MainWindow : Window
         RefreshCustomQuickLinks();
         ResetRestartConfirmation();
 
-        StatusTextBlock.Text = "Settings saved.";
+        StatusTextBlock.Text = L("Settings saved.");
 
         await DetectLauncherAsync();
         ApplyMainWindowLocalization();
@@ -491,22 +488,22 @@ public partial class MainWindow : Window
 
         if (!_settings.EnableBetaChannel)
         {
-            MessageBox.Show(owner, "Enable the Beta channel before installing Beta.",
-                "Beta channel is not enabled", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(owner, L("Enable the Beta channel before installing Beta."),
+                L("Beta channel is not enabled"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         if (HasRunningGameProcess())
         {
             MessageBox.Show(owner,
-                "Close FFXIV completely before creating a backup and installing Beta. Dalamud may be writing plugin data while the game is running.",
-                "Unable to Switch to Beta", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("Close FFXIV completely before creating a backup and installing Beta. Dalamud may be writing plugin data while the game is running."),
+                L("Unable to Switch to Beta"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var answer = MessageBox.Show(owner,
-            "Enhancer will back up the current Stable settings, isolated plugin profiles, and game session records before downloading and installing the latest Beta.\n\nBeta installs in a separate folder and will not overwrite Stable.\n\nContinue?",
-            "Enable Beta Channel", MessageBoxButton.YesNo, MessageBoxImage.Information);
+            L("Enhancer will back up the current Stable settings, isolated plugin profiles, and game session records before downloading and installing the latest Beta.\n\nBeta installs in a separate folder and will not overwrite Stable.\n\nContinue?"),
+            L("Enable Beta Channel"), MessageBoxButton.YesNo, MessageBoxImage.Information);
         if (answer != MessageBoxResult.Yes)
             return;
 
@@ -515,42 +512,42 @@ public partial class MainWindow : Window
             _settings.EnableBetaChannel = true;
             _settingsStore.Save(_settings);
 
-            StatusTextBlock.Text = "Backing up Stable settings and Enhancer-managed data...";
+            StatusTextBlock.Text = L("Backing up Stable settings and Enhancer-managed data...");
             var backup = _channelBackupService.CreateBackup(_updateService.CurrentVersion.ToString());
-            StatusTextBlock.Text = $"Backup complete: {backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}";
+            StatusTextBlock.Text = F("Backup complete: {0}", backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese));
 
             var update = await _updateService.CheckForLatestBetaReleaseAsync();
             if (!update.HasUpdate)
             {
                 MessageBox.Show(owner,
-                    $"Current Stable version is v{update.CurrentVersion}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.",
-                    "No Newer Beta Available", MessageBoxButton.OK, MessageBoxImage.Information);
+                    F("Current Stable version is v{0}. GitHub has not published a newer Beta version yet.\n\nYour Stable data has been backed up. You can try again later.", update.CurrentVersion),
+                    L("No Newer Beta Available"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading Beta v{update.LatestVersion}... {value:P0}");
+                StatusTextBlock.Text = F("Downloading Beta v{0}... {1:P0}", update.LatestVersion, value));
             var installerPath = await _updateService.DownloadAndVerifyBetaInstallerAsync(update, progress);
 
             var installAnswer = MessageBox.Show(owner,
-                $"Beta v{update.LatestVersion}  has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?",
-                "Beta Ready to Install", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                F("Beta v{0} has been downloaded and its SHA-256 checksum was verified.\n\nYour Stable backup is saved. Beta will be installed in a separate folder and will not replace Stable.\n\nStart the installer now?", update.LatestVersion),
+                L("Beta Ready to Install"), MessageBoxButton.YesNo, MessageBoxImage.Information);
             if (installAnswer == MessageBoxResult.Yes)
             {
-                StatusTextBlock.Text = "Starting the Beta installer...";
+                StatusTextBlock.Text = L("Starting the Beta installer...");
                 _updateService.StartBetaInstallerAndExit(installerPath);
             }
             else
             {
-                StatusTextBlock.Text = $"Beta v{update.LatestVersion}  downloaded. Your Stable backup has been preserved.";
+                StatusTextBlock.Text = F("Beta v{0} downloaded. Your Stable backup has been preserved.", update.LatestVersion);
             }
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Beta installation failed: {ex.Message}";
+            StatusTextBlock.Text = F("Beta installation failed: {0}", ex.Message);
             MessageBox.Show(owner,
-                $"Beta Installation Failed . Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{ex.Message}",
-                "Beta Installation Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                F("Beta Installation Failed. Stable has not been affected.\n\nIf the backup completed, you can try again later.\n\n{0}", ex.Message),
+                L("Beta Installation Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -562,8 +559,8 @@ public partial class MainWindow : Window
         if (HasRunningGameProcess())
         {
             MessageBox.Show(owner,
-                "Close FFXIV completely before rolling back. Plugin profiles may continue changing while the game is running.",
-                "Unable to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("Close FFXIV completely before rolling back. Plugin profiles may continue changing while the game is running."),
+                L("Unable to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -571,8 +568,8 @@ public partial class MainWindow : Window
         if (backup is null)
         {
             MessageBox.Show(owner,
-                "No valid Stable backup was found or backup verification failed. Rollback was cancelled to prevent data loss.",
-                "Unable to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
+                L("No valid Stable backup was found or backup verification failed. Rollback was cancelled to prevent data loss."),
+                L("Unable to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -580,28 +577,29 @@ public partial class MainWindow : Window
         if (stableExecutable is null)
         {
             MessageBox.Show(owner,
-                "The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest",
-                "Stable installation not found", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("The installed Stable version could not be found. Reinstall Stable before using rollback.\n\nStable download page: https://github.com/sif941025/FFXIVLauncherEnhancer/releases/latest"),
+                L("Stable installation not found"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (StableInstallationLocator.IsRunning(stableExecutable))
         {
             MessageBox.Show(owner,
-                "A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use.",
-                "Stable is still running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                L("A Stable instance of Enhancer is still running. Close it before rolling back to avoid overwriting files in use."),
+                L("Stable is still running"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var answer = MessageBox.Show(owner,
-            $"The following backup will be restored to Stable:\n{backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
-            "Confirm Return to Stable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            F("The following backup will be restored to Stable:\n{0}\n\nSettings added while using Beta will not be merged into Stable. Beta-specific data will remain in its separate folder.\n\nRestore the backup and launch Stable?",
+                backup.ToDisplayString(_settings.Language == LocalizationService.TraditionalChinese)),
+            L("Confirm Return to Stable"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
         try
         {
-            StatusTextBlock.Text = "Verifying and restoring the Stable backup...";
+            StatusTextBlock.Text = L("Verifying and restoring the Stable backup...");
             _channelBackupService.RestoreStableData();
 
             Process.Start(new ProcessStartInfo
@@ -610,15 +608,15 @@ public partial class MainWindow : Window
                 UseShellExecute = true
             });
 
-            StatusTextBlock.Text = "Stable data restored. Launching Stable...";
+            StatusTextBlock.Text = L("Stable data restored. Launching Stable...");
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Failed to Return to Stable：{ex.Message}";
+            StatusTextBlock.Text = F("Failed to Return to Stable: {0}", ex.Message);
             MessageBox.Show(owner,
-                $"Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{ex.Message}",
-                "Failed to Return to Stable", MessageBoxButton.OK, MessageBoxImage.Error);
+                F("Restore failed. You can continue using Beta. The backup has been preserved so you can try again.\n\n{0}", ex.Message),
+                L("Failed to Return to Stable"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -662,7 +660,7 @@ public partial class MainWindow : Window
         _settings.LaunchMode = mode;
         SaveSettings();
         ResetRestartConfirmation();
-        StatusTextBlock.Text = "Game launch mode updated: " + mode.ToDisplayName() + "。";
+        StatusTextBlock.Text = F("Game launch mode updated: {0}.", L(mode.ToDisplayName()));
     }
 
     private LaunchMode GetSelectedLaunchMode() => _settings.LaunchMode;
@@ -845,7 +843,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                StatusTextBlock.Text = $"Unable to open program: {ex.Message}";
+                StatusTextBlock.Text = F("Unable to open program: {0}", ex.Message);
             }
             return;
         }
@@ -869,7 +867,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to open website: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to open website: {0}", ex.Message);
         }
     }
 
@@ -925,7 +923,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = LocalizationService.Format("Unable to open XIVLauncher: {0}", _settings.Language, ex.Message);
-            MessageBox.Show(this, ex.Message, LocalizationService.Translate("Unable to open XIVLauncher", _settings.Language),
+            MessageBox.Show(this, L(ex.Message), L("Unable to open XIVLauncher"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1053,8 +1051,8 @@ public partial class MainWindow : Window
 
         if (account is null || candidate is null)
         {
-            MessageBox.Show(this, "Select an account first and make sure a valid XIVLauncher.exe is configured in Settings.",
-                "Unable to Launch", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, L("Select an account first and make sure a valid XIVLauncher.exe is configured in Settings."),
+                L("Unable to Launch"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -1078,7 +1076,7 @@ public partial class MainWindow : Window
             var shouldRelaunch = _pendingRestartShouldRelaunch;
             ResetRestartConfirmation();
 
-            StatusTextBlock.Text = $"Closing {account.UserName}'s previously launched FFXIV processes...";
+            StatusTextBlock.Text = F("Closing {0}'s previously launched FFXIV processes...", account.UserName);
             var closed = _sessionTracker.ForceCloseAccountSessions(account.Id);
             var remaining = _sessionTracker.GetActiveSessions(account.Id);
             var translatedMode = LocalizationService.Translate(launchMode.ToDisplayName(), _settings.Language);
@@ -1123,12 +1121,12 @@ public partial class MainWindow : Window
                 // leave this account locked in a phantom "login in progress" state.
                 _pendingTrackingAccounts.Remove(account.Id);
                 _pendingLaunchProcesses.Remove(account.Id);
-                StatusTextBlock.Text = "The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...";
+                StatusTextBlock.Text = L("The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...");
                 RefreshAccountSessionStatuses();
             }
             else
             {
-                StatusTextBlock.Text = $"Account {account.UserName}'s login process is still in progress. Waiting for the game process to start.";
+                StatusTextBlock.Text = F("Account {0}'s login process is still in progress. Waiting for the game process to start.", account.UserName);
                 return;
             }
         }
@@ -1143,22 +1141,23 @@ public partial class MainWindow : Window
         if (mapping is null)
             return true;
 
-        if (string.IsNullOrWhiteSpace(account.CharacterName) ||
-            string.IsNullOrWhiteSpace(account.CharacterWorld) ||
-            !string.Equals(account.CharacterName.Trim(), mapping.CharacterName.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(account.CharacterWorld.Trim(), mapping.CharacterWorld.Trim(), StringComparison.OrdinalIgnoreCase))
+        var identityStatus = CharacterSyncIdentityGuard.Compare(
+            account.CharacterName,
+            account.CharacterWorld,
+            mapping.CharacterName,
+            mapping.CharacterWorld);
+        if (identityStatus == CharacterSyncIdentityStatus.Mismatch)
         {
             var changedCharacterMessage =
                 "Automatic character sync was blocked because XIVLauncher now remembers a different character for this account. " +
                 "Open Character Sync and update or remove the account mapping before logging in.";
-            StatusTextBlock.Text = LocalizationService.Translate(changedCharacterMessage, _settings.Language);
-            MessageBox.Show(this,
-                LocalizationService.Translate(changedCharacterMessage, _settings.Language),
-                LocalizationService.Translate("Character sync blocked", _settings.Language),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            StatusTextBlock.Text = L(changedCharacterMessage);
+            MessageBox.Show(this, L(changedCharacterMessage), L("Character sync blocked"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
+
+        var identityCouldNotBeVerified = identityStatus == CharacterSyncIdentityStatus.Unavailable;
 
         // A running game can still write character data. Warn the user but allow
         // them to continue explicitly; cancelling skips only this automatic sync.
@@ -1204,10 +1203,9 @@ public partial class MainWindow : Window
 
             _settings.CharacterDataDirectoryPath = dataDirectory;
             SaveSettings();
-            StatusTextBlock.Text = LocalizationService.Format(
-                "Automatic character sync completed: {0} file(s).",
-                _settings.Language,
-                result.FileCount);
+            StatusTextBlock.Text = identityCouldNotBeVerified
+                ? F("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", result.FileCount)
+                : F("Automatic character sync completed: {0} file(s).", result.FileCount);
             return true;
         }
         catch (Exception ex)
@@ -1216,7 +1214,7 @@ public partial class MainWindow : Window
                 "Automatic character sync failed. Login was cancelled to avoid launching with an unexpected character configuration.\n\n{0}",
                 _settings.Language,
                 ex.Message);
-            StatusTextBlock.Text = LocalizationService.Translate("Automatic character sync failed; login was cancelled.", _settings.Language) + " " + ex.Message;
+            StatusTextBlock.Text = L("Automatic character sync failed; login was cancelled.") + " " + ex.Message;
             MessageBox.Show(this,
                 message,
                 LocalizationService.Translate("Character sync blocked", _settings.Language),
@@ -1250,8 +1248,8 @@ public partial class MainWindow : Window
 
         if (usesIsolatedProfile && profile is null)
         {
-            MessageBox.Show(this, "The selected Dalamud profile was not found. Select a profile again.",
-                "Profile Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, L("The selected Dalamud profile was not found. Select a profile again."),
+                L("Profile Not Found"), MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
             return;
         }
@@ -1267,10 +1265,8 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 MessageBox.Show(this,
-                    "A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\n" +
-                    "Launch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n" +
-                    ex.Message,
-                    "Dalamud is not ready", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    F("A complete official Dalamud installation could not be found. An isolated profile cannot be enabled.\n\nLaunch the game successfully once in Normal mode through XIVLauncher so it can finish updating Dalamud, the runtime, and assets.\n\n{0}", ex.Message),
+                    L("Dalamud is not ready"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -1284,10 +1280,9 @@ public partial class MainWindow : Window
                 var details = string.Join("、", sameProfileSessions.Select(x =>
                     x.AccountName + " (PID " + x.GameProcessId + ")"));
                 var answer = MessageBox.Show(this,
-                    "Another game process is currently using \"" + profile!.Name + "\".\n\n" +
-                    details + "\n\n" +
-                    "Multiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
-                    "Profile In Use", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    F("Another game process is currently using \"{0}\".\n\n{1}\n\nMultiple game processes will share this profile's plugin settings and VFS. Concurrent writes or conflicting settings may occur.\n\nContinue using this profile? To fully isolate the environments, clone the profile first.",
+                        profile!.Name, details),
+                    L("Profile In Use"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (answer != MessageBoxResult.Yes)
                     return;
             }
@@ -1296,19 +1291,15 @@ public partial class MainWindow : Window
         var manualPasswordRequired = !account.SavePassword;
         if (manualPasswordRequired)
         {
-            var manualMessage =
-                "XIVLauncher has not saved a password for this account.\n\n" +
-                "Enhancer does not store or read your password. Open this account anyway so you can enter your password manually?";
+            var manualMessage = L("XIVLauncher has not saved a password for this account.\n\nEnhancer does not store or read your password. Open this account anyway so you can enter your password manually?");
 
             if (usesIsolatedProfile && launchMode != LaunchMode.WithoutDalamud)
             {
-                manualMessage += "\n\nThis account uses the isolated profile \"" + profile!.Name + "\"." +
-                                 "In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; " +
-                                 "Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.";
+                manualMessage += "\n\n" + F("This account uses the isolated profile \"{0}\". In XIVLauncher, select \"Disable Dalamud\" from the menu next to the Login button before logging in; Enhancer will load this isolated profile after the game process starts, preventing the shared profile from loading first.", profile!.Name);
             }
 
             var answer = MessageBox.Show(this, manualMessage,
-                "No Saved Password", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                L("No Saved Password"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
                 return;
         }
@@ -1337,7 +1328,7 @@ public partial class MainWindow : Window
                     var prepareProgress = new Progress<string>(message =>
                     {
                         if (_selectedAccount?.Id == account.Id)
-                            StatusTextBlock.Text = message;
+                            StatusTextBlock.Text = L(message);
                     });
 
                     var prepared = await _launcherUiAutomationService.SelectLaunchModeAsync(
@@ -1349,17 +1340,15 @@ public partial class MainWindow : Window
                         _pendingLaunchProcesses.Remove(account.Id);
                         RefreshAccountSessionStatuses();
                         MessageBox.Show(this,
-                            "Enhancer could not safely select the \"" + launcherUiMode.ToDisplayName() + "\" mode in XIVLauncher.\n\n" +
-                            "To avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\n" +
-                            "Before clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.",
-                            "Unable to Prepare Launch Mode", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            F("Enhancer could not safely select the \"{0}\" mode in XIVLauncher.\n\nTo avoid loading the shared Dalamud profile before injecting the isolated profile, tracking and injection will not start.\n\nBefore clicking Login in XIVLauncher, manually select the correct mode from the menu next to the Login button.", L(launcherUiMode.ToDisplayName())),
+                            L("Unable to Prepare Launch Mode"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
 
                 StatusTextBlock.Text = usesIsolatedProfile
-                    ? "Opened " + account.UserName + " with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"" + profile!.Name + "\" after the game starts."
-                    : "Opened " + account.UserName + " and prepared \"" + launcherUiMode.ToDisplayName() + "\". Enter your password and log in through XIVLauncher."; 
+                    ? F("Opened {0} with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"{1}\" after the game starts.", account.UserName, profile!.Name)
+                    : F("Opened {0} and prepared \"{1}\". Enter your password and log in through XIVLauncher.", account.UserName, L(launcherUiMode.ToDisplayName())); 
 
                 StartGameSessionTracking(
                     account, launchMode, launcherProcessId, launcherStartUtc,
@@ -1368,20 +1357,20 @@ public partial class MainWindow : Window
             }
 
             StatusTextBlock.Text = usesIsolatedProfile
-                ? $"Launching {account.UserName}, preparing to apply isolated plugin profile \"{profile!.Name}\"..."
-                : $"Launching {account.UserName}, launch mode: {launchMode.ToDisplayName()}...";
+                ? F("Launching {0}, preparing to apply isolated plugin profile \"{1}\"...", account.UserName, profile!.Name)
+                : F("Launching {0}, launch mode: {1}...", account.UserName, L(launchMode.ToDisplayName()));
 
             var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
-                    StatusTextBlock.Text = message;
+                    StatusTextBlock.Text = L(message);
             });
 
             var result = await _launcherUiAutomationService.ClickLoginAndHandleOtpAsync(
                 launcherProcess, otpSecret, launcherUiMode, progress);
 
             if (_selectedAccount?.Id == account.Id)
-                StatusTextBlock.Text = result.Message;
+                StatusTextBlock.Text = L(result.Message);
 
             if (result.LoginFlowStarted)
             {
@@ -1398,7 +1387,7 @@ public partial class MainWindow : Window
 
             if (!result.LoginFlowStarted || result.RequiresManualAction)
             {
-                MessageBox.Show(this, result.Message, "Login confirmation required",
+                MessageBox.Show(this, L(result.Message), L("Login confirmation required"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -1406,8 +1395,8 @@ public partial class MainWindow : Window
         {
             _pendingTrackingAccounts.Remove(account.Id);
             _pendingLaunchProcesses.Remove(account.Id);
-            StatusTextBlock.Text = "Launch failed: " + ex.Message;
-            MessageBox.Show(this, ex.Message, "Unable to launch game",
+            StatusTextBlock.Text = F("Launch failed: {0}", ex.Message);
+            MessageBox.Show(this, F("Launch failed: {0}", ex.Message), L("Unable to launch game"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -1443,7 +1432,7 @@ public partial class MainWindow : Window
             var progress = new Progress<string>(message =>
             {
                 if (_selectedAccount?.Id == account.Id)
-                    StatusTextBlock.Text = message;
+                    StatusTextBlock.Text = L(message);
             });
 
             var tracked = await _sessionTracker.WaitForAndTrackAsync(
@@ -1487,19 +1476,18 @@ public partial class MainWindow : Window
                         {
                             injectionFailures.Add(session.GameProcessId);
                             var profileName = profile?.Name ?? dalamudProfileId;
-                            var message =
-                                "The game started, but the isolated Dalamud profile \"" + profileName +
-                                "\" failed to load.\n\n" + injectionError.Message +
-                                "\n\nThe game will not be closed automatically. Make sure the shared Dalamud profile is not loaded in-game, then check this profile's logs folder.";
+                            var message = F(
+                                "The game started, but the isolated Dalamud profile \"{0}\" failed to load.\n\n{1}\n\nThe game will not be closed automatically. Make sure the shared Dalamud profile is not loaded in-game, then check this profile's logs folder.",
+                                profileName, injectionError.Message);
 
                             await Dispatcher.InvokeAsync(() =>
                             {
                                 if (_selectedAccount?.Id == account.Id)
-                                    StatusTextBlock.Text = "Failed to load isolated Dalamud profile: " + injectionError.Message;
+                                    StatusTextBlock.Text = F("Failed to load isolated Dalamud profile: {0}", injectionError.Message);
 
                                 var errorDialog = new SelectableErrorDialog(
-                                    "Failed to load isolated plugin profile",
-                                    $"Account: {account.UserName}  Profile: {profileName}  Game PID: {session.GameProcessId}",
+                                    L("Failed to load isolated plugin profile"),
+                                    F("Account: {0}  Profile: {1}  Game PID: {2}", account.UserName, profileName, session.GameProcessId),
                                     message)
                                 {
                                     Owner = this
@@ -1513,19 +1501,17 @@ public partial class MainWindow : Window
                 if (_selectedAccount?.Id == account.Id)
                 {
                     var profileLabel = string.IsNullOrWhiteSpace(dalamudProfileId)
-                        ? "Shared settings"
-                        : (_dalamudProfileService.FindProfile(_settings, dalamudProfileId)?.Name ?? "Isolated profile");
-                    StatusTextBlock.Text =
-                        "Tracked " + account.UserName + "'s FFXIV game process (PIDs: " + pids +
-                        "; Plugin profile: " + profileLabel + "; Mode: " + launchMode.ToDisplayName() + ".";
+                        ? L("Shared settings")
+                        : (_dalamudProfileService.FindProfile(_settings, dalamudProfileId)?.Name ?? L("Isolated profile"));
+                    StatusTextBlock.Text = F(
+                        "Tracked {0}'s FFXIV game process (PIDs: {1}; Plugin profile: {2}; Mode: {3}).",
+                        account.UserName, pids, profileLabel, L(launchMode.ToDisplayName()));
 
                     if (injectionFailures.Count > 0)
                     {
-                        StatusTextBlock.Text +=
-                            Environment.NewLine +
-                            "Dalamud injection failed for PID(s): " +
-                            string.Join(", ", injectionFailures) +
-                            ". The game remains open; see the error details and profile logs folder.";
+                        StatusTextBlock.Text += Environment.NewLine + F(
+                            "Dalamud injection failed for PID(s): {0}. The game remains open; see the error details and profile logs folder.",
+                            string.Join(", ", injectionFailures));
                     }
 
                     if (autoStartFailures.Count > 0)
@@ -1539,15 +1525,15 @@ public partial class MainWindow : Window
             }
             else if (_selectedAccount?.Id == account.Id)
             {
-                StatusTextBlock.Text =
-                    "Started " + account.UserName +
-                    "'s XIVLauncher, but could not identify FFXIV.exe in its process tree within 15 minutes. No process record was created to avoid associating the game with the wrong account.";
+                StatusTextBlock.Text = F(
+                    "Started {0}'s XIVLauncher, but could not identify FFXIV.exe in its process tree within 15 minutes. No process record was created to avoid associating the game with the wrong account.",
+                    account.UserName);
             }
         }
         catch (Exception ex)
         {
             if (_selectedAccount?.Id == account.Id)
-                StatusTextBlock.Text = "Failed to track FFXIV process: " + ex.Message;
+                StatusTextBlock.Text = F("Failed to track FFXIV process: {0}", ex.Message);
         }
         finally
         {
@@ -1617,7 +1603,7 @@ public partial class MainWindow : Window
         _pendingRestartAccountId = null;
         _pendingRestartShouldRelaunch = false;
         _restartConfirmExpiresUtc = DateTime.MinValue;
-        LoginSelectedAccountButton.Content = "Launch Game";
+        LoginSelectedAccountButton.Content = L("Launch Game");
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
         LoginSelectedAccountButton.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
         RestartPromptTextBlock.Text = string.Empty;
@@ -1733,7 +1719,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Failed to read the XIVLauncher account list: {ex.Message}";
+            StatusTextBlock.Text = F("Failed to read the XIVLauncher account list: {0}", ex.Message);
         }
     }
 
@@ -2202,11 +2188,11 @@ public partial class MainWindow : Window
             _dalamudProfileService.SetAssignedProfileId(_settings, _selectedAccount.Id, selectedId);
             SaveSettings();
             UpdateDalamudProfileHint();
-            StatusTextBlock.Text = "Assigned " + _selectedAccount.UserName + " to the Dalamud plugin profile.";
+            StatusTextBlock.Text = F("Assigned {0} to the Dalamud plugin profile.", _selectedAccount.UserName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to change plugin profile",
+            MessageBox.Show(this, L(ex.Message), L("Unable to change plugin profile"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             RefreshDalamudProfileSelector();
         }
@@ -2228,7 +2214,7 @@ public partial class MainWindow : Window
         _dalamudProfileService.NormalizeSettings(_settings);
         SaveSettings();
         RefreshDalamudProfileSelector();
-        StatusTextBlock.Text = "Dalamud profile updated. Account profile assignments have been preserved.";
+        StatusTextBlock.Text = L("Dalamud profile updated. Account profile assignments have been preserved.");
     }
 
     private void CopyOtpButton_Click(object sender, RoutedEventArgs e)
@@ -2243,11 +2229,11 @@ public partial class MainWindow : Window
                 return;
 
             Clipboard.SetText(TotpGenerator.Generate(secret));
-            StatusTextBlock.Text = $"Copied {_selectedAccount.UserName}'s OTP code.";
+            StatusTextBlock.Text = F("Copied {0}'s OTP code.", _selectedAccount.UserName);
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to copy OTP: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to copy OTP: {0}", ex.Message);
         }
     }
 
@@ -2264,15 +2250,15 @@ public partial class MainWindow : Window
         try
         {
             _otpSecretStore.SaveSecret(account.Id, dialog.OtpSecret);
-            account.OtpStatus = "OTP secret saved";
+            account.OtpStatus = L("OTP secret saved");
             AccountsListBox.Items.Refresh();
             DeleteOtpButton.IsEnabled = true;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"Account info saved for {account.UserName}. OTP codes will be generated automatically.";
+            StatusTextBlock.Text = F("Account info saved for {0}. OTP codes will be generated automatically.", account.UserName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to Save Account Info",
+            MessageBox.Show(this, L(ex.Message), L("Unable to Save Account Info"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2316,16 +2302,16 @@ public partial class MainWindow : Window
         {
             _otpSecretStore.DeleteSecret(accountId);
             account.OtpStatus = account.UseOtp
-                ? "OTP enabled (manual entry available)" : "OTP is not enabled in XIVLauncher";
+                ? L("OTP enabled (manual entry available)") : L("OTP is not enabled in XIVLauncher");
             AccountsListBox.Items.Refresh();
             if (_selectedAccount?.Id == accountId)
                 DeleteOtpButton.IsEnabled = false;
             RefreshOtpPreview();
-            StatusTextBlock.Text = $"Deleted the OTP secret for account {accountName}.";
+            StatusTextBlock.Text = F("Deleted the OTP secret for account {0}.", accountName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to delete OTP secret",
+            MessageBox.Show(this, L(ex.Message), L("Unable to delete OTP secret"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2380,8 +2366,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            OtpCodeTextBlock.Text = "Error";
-            OtpCountdownTextBlock.Text = ex.Message;
+            OtpCodeTextBlock.Text = L("Error");
+            OtpCountdownTextBlock.Text = L(ex.Message);
             OtpCountdownProgressBar.Value = 0;
             CopyOtpButton.IsEnabled = false;
             DeleteOtpButton.IsEnabled = false;
@@ -2418,14 +2404,14 @@ public partial class MainWindow : Window
     {
         try
         {
-            StatusTextBlock.Text = "Checking for Enhancer updates...";
+            StatusTextBlock.Text = L("Checking for Enhancer updates...");
             var update = await _updateService.CheckForUpdateAsync();
 
             if (!update.HasUpdate)
             {
-                StatusTextBlock.Text = $"You are up to date (v{update.CurrentVersion}).";
-                MessageBox.Show(owner, $"Version v{update.CurrentVersion} is up to date.",
-                    "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                StatusTextBlock.Text = F("You are up to date (v{0}).", update.CurrentVersion);
+                MessageBox.Show(owner, F("Version v{0} is up to date.", update.CurrentVersion),
+                    L("Check for updates"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -2433,9 +2419,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Update failed: {ex.Message}";
-            MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
-                "Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            StatusTextBlock.Text = F("Update failed: {0}", ex.Message);
+            MessageBox.Show(owner, F("Update failed. Your current installation has not been changed.\n\n{0}", ex.Message),
+                L("Update Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -2455,7 +2441,7 @@ public partial class MainWindow : Window
                 SaveSettings();
                 if (owner is LauncherSettingsWindow skipSettingsWindow)
                     skipSettingsWindow.SetAutoCheckForUpdates(_settings.AutoCheckForUpdates);
-                StatusTextBlock.Text = $"Skipped v{update.LatestVersion}; you will be notified again when a newer version is available.";
+                StatusTextBlock.Text = F("Skipped v{0}; you will be notified again when a newer version is available.", update.LatestVersion);
                 break;
 
             case UpdatePromptChoice.NeverRemind:
@@ -2463,11 +2449,11 @@ public partial class MainWindow : Window
                 SaveSettings();
                 if (owner is LauncherSettingsWindow neverSettingsWindow)
                     neverSettingsWindow.SetAutoCheckForUpdates(false);
-                StatusTextBlock.Text = "Automatic update notifications at startup have been disabled. You can still check for updates manually in Settings."; 
+                StatusTextBlock.Text = L("Automatic update notifications at startup have been disabled. You can still check for updates manually in Settings."); 
                 break;
 
             default:
-                StatusTextBlock.Text = $"Keeping the current version v{update.CurrentVersion}。";
+                StatusTextBlock.Text = F("Keeping the current version v{0}.", update.CurrentVersion);
                 break;
         }
     }
@@ -2476,25 +2462,25 @@ public partial class MainWindow : Window
     {
         try
         {
-            StatusTextBlock.Text = "Downloading update...";
+            StatusTextBlock.Text = L("Downloading update...");
             var progress = new Progress<double>(value =>
-                StatusTextBlock.Text = $"Downloading update... {value:P0}");
+                StatusTextBlock.Text = F("Downloading update... {0:P0}", value));
 
 #if BETA_BUILD
             var updatePath = await _updateService.DownloadAndVerifyUpdateAsync(update, progress);
-            StatusTextBlock.Text = "Download complete and SHA-256 verified. Applying the update and restarting...";
+            StatusTextBlock.Text = L("Download complete and SHA-256 verified. Applying the update and restarting...");
             _updateService.StartSelfUpdateAndExit(updatePath);
 #else
             var installerPath = await _updateService.DownloadAndVerifyInstallerAsync(update, progress);
-            StatusTextBlock.Text = "Download complete and SHA-256 verified. Starting the installer...";
+            StatusTextBlock.Text = L("Download complete and SHA-256 verified. Starting the installer...");
             _updateService.StartInstallerAndExit(installerPath);
 #endif
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Update failed: {ex.Message}";
-            MessageBox.Show(owner, $"Update failed. Your current installation has not been changed.\n\n{ex.Message}",
-                "Update Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            StatusTextBlock.Text = F("Update failed: {0}", ex.Message);
+            MessageBox.Show(owner, F("Update failed. Your current installation has not been changed.\n\n{0}", ex.Message),
+                L("Update Failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -2506,7 +2492,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Unable to save settings: {ex.Message}";
+            StatusTextBlock.Text = F("Unable to save settings: {0}", ex.Message);
         }
     }
 }

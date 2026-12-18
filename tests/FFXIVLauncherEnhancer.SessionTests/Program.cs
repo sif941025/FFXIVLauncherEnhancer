@@ -140,6 +140,9 @@ failures += fakeLaunchFailures;
 var characterSyncFailures = CharacterSyncServiceTests.Run();
 failures += characterSyncFailures;
 
+var characterSyncIdentityFailures = CharacterSyncIdentityGuardTests.Run();
+failures += characterSyncIdentityFailures;
+
 var gamePathReaderFailures = RunXivLauncherGamePathReaderTests();
 failures += gamePathReaderFailures;
 
