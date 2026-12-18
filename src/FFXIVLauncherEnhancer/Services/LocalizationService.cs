@@ -2063,7 +2063,8 @@ public static class LocalizationService
         ("Backup complete: {0}", "備份完成：{0}"),
         ("Game launch mode updated: {0}.", "遊戲啟動模式已更新：{0}。"),
         ("Unable to Launch", "無法啟動"),
-        ("Closing {0}'s previously launched FFXIV processes...", "正在關閉 {0} 先前啟動的 FFXIV 遊戲程序...")
+        ("Closing {0}'s previously launched FFXIV processes...", "正在關閉 {0} 先前啟動的 FFXIV 遊戲程序..."),
+        ("Manage TTMP2 font profiles with TexTools' mod installation and transaction engine.", "使用 TexTools 的模組安裝與交易引擎管理 TTMP2 字型設定檔。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
