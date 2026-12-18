@@ -1703,7 +1703,6 @@ public static class LocalizationService
         ("Close FFXIV before importing.", "匯入前請先關閉 FFXIV。"),
         ("Restart FFXIV to load the changes.", "請重新啟動 FFXIV 以載入變更。"),
         ("Selected options", "已選取的選項"),
-        ("Select the FFXIV game folder first.", "請先選擇 FFXIV 遊戲資料夾。"),
         ("The selected package is already installed.", "選取的套件已經安裝。"),
         ("Installed in this FFXIV installation", "此 FFXIV 安裝位置中的已安裝 Mod"),
         ("No packages loaded", "尚未載入套件清單"),
@@ -1714,9 +1713,6 @@ public static class LocalizationService
         ("Uninstall Mod Pack", "解除安裝 Mod 套件"),
         ("This package is registered in TexTools and is now visible in Installed Mods.", "此套件已登記至 TexTools，現在會顯示於「已安裝 Mod」。"),
         ("The resource import returned successfully, but this package was not found in TexTools' Mod List after the transaction. Refresh Installed Mods and send the diagnostic log if it remains missing.", "資源匯入程序已回報成功，但交易完成後仍未在 TexTools Mod 清單中找到此套件。請重新整理已安裝 Mod；若仍未出現，請提供診斷記錄。"),
-        ("Folder containing ffxiv_dx11.exe, or the game/sqpack/ffxiv folder", "包含 ffxiv_dx11.exe，或 game/sqpack/ffxiv 資料夾的路徑"),
-        ("Removes only font-only mod packs imported by Enhancer. Other TexTools packages and mixed packages are preserved.", "只會移除由 Enhancer 匯入、且僅包含字體資源的 Mod 套件。其他 TexTools 套件及混合資源套件都會保留。"),
-        ("Choose a file or drop it into this window.", "選擇檔案，或直接將檔案拖曳到此視窗。"),
         ("Path to a .ttmp2 file", "選擇 .ttmp2 檔案的路徑"),
         ("Folder containing ffxiv_dx11.exe or its parent installation folder", "包含 ffxiv_dx11.exe 的資料夾，或其上層遊戲安裝資料夾"),
         ("Remove only font mod packs installed by Enhancer for this FFXIV installation. Imported TTMP2 packages are kept.", "只移除此 FFXIV 安裝位置中由 Enhancer 安裝的字體 Mod。已匯入的 TTMP2 套件會保留。")
