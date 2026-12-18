@@ -228,8 +228,6 @@ public sealed class CharacterSyncService
     /// </summary>
     public CharacterSyncResult CreateFullFolderSnapshot(string dataDirectory, string sourceFolderId)
     {
-        EnsureGameClosed();
-
         var source = FindCharacterFolder(dataDirectory, sourceFolderId);
         var content = EnumerateFolderContent(source.Path);
         if (content.Files.Count == 0)
@@ -297,8 +295,6 @@ public sealed class CharacterSyncService
         string dataDirectory,
         string targetFolderId)
     {
-        EnsureGameClosed();
-
         var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
         var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
         if (!manifest.FullFolder)
@@ -356,8 +352,6 @@ public sealed class CharacterSyncService
         string sourceFolderId,
         IEnumerable<string> selectedFileNames)
     {
-        EnsureGameClosed();
-
         var source = FindCharacterFolder(dataDirectory, sourceFolderId);
         var selected = NormalizeFileNames(selectedFileNames);
         if (selected.Count == 0)
@@ -427,8 +421,6 @@ public sealed class CharacterSyncService
         string targetFolderId,
         IEnumerable<string> selectedFileNames)
     {
-        EnsureGameClosed();
-
         var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
         var snapshot = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
         var sourceId = NormalizeCharacterFolderId(snapshot.SourceFolderId);
@@ -501,8 +493,6 @@ public sealed class CharacterSyncService
 
     public CharacterSyncResult RestoreLatestBackup(string dataDirectory, string targetFolderId)
     {
-        EnsureGameClosed();
-
         var target = FindCharacterFolder(dataDirectory, targetFolderId);
         var backupRoot = Path.Combine(_storageRoot, "Backups");
         if (!Directory.Exists(backupRoot))
@@ -926,12 +916,6 @@ public sealed class CharacterSyncService
         !name.Contains(Path.DirectorySeparatorChar) &&
         !name.Contains(Path.AltDirectorySeparatorChar) &&
         AllowedFiles.Contains(name.Trim());
-
-    private static void EnsureGameClosed()
-    {
-        if (IsFfxivRunning())
-            throw new InvalidOperationException("Close every FFXIV game client before capturing or applying character settings.");
-    }
 
     private static string ComputeSha256(string path)
     {
