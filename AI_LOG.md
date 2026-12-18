@@ -122,3 +122,18 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - Added `CharacterSyncIdentityGuardTests` for unavailable, matching, whitespace/case normalization, changed character, and changed world cases. CI validates the manual mapping confirmation and the mismatch-only blocking behavior.
 - This fix is in `fix/manual-xivlauncher-character-mapping`; it has not yet been authorized for merge or Beta publication. Stable remains untouched.
 - Manual Windows testing after Beta publication: select the known alt target folder, Link with missing launcher identity, confirm mapping saved; launch that account through Enhancer, verify the correct folder receives the source snapshot and status indicates identity was unavailable; verify that a known conflicting identity still blocks.
+
+
+## Traditional Chinese localization completion — 2026-12-19 (PR #66 follow-up)
+
+- Owner reported that Settings pages for Interface, Updates & Beta, and Shortcuts remained English when the app language was Traditional Chinese, along with dynamic English status and explanation text elsewhere.
+- Root cause: localization traversal relied on the WPF visual tree. TabControl may lazily create the visual subtree for only the selected tab, so unselected settings pages were not visited during the initial localization pass.
+- `LocalizationService.ApplyRecursive` now traverses ItemsControl items, ContentControl content, the logical tree, and the visual tree with a reference-identity visited set. Headered controls, Labels, DataGrid headers, and ListView/GridView column headers are localized as well.
+- MainWindow's launcher discovery/install, Beta backup/install/rollback, login mode, session tracking, OTP, update checks, and live progress messages now use the selected language. LauncherUiAutomationService, GameSessionTracker, and DalamudInjectionService also localize their progress/result strings.
+- TexTools Mod Manager now localizes GridView headers, category/state labels, package type labels, option prompts, progress messages, and error summaries.
+- Traditional Chinese localization dictionary duplicate keys were removed. All code-behind calls to Translate/Format/L/F and all visible XAML labels in the localization audit had corresponding Traditional Chinese keys; the OTP migration URI placeholder is intentionally an untranslated technical example.
+- Added `scripts/VerifyTraditionalChineseLocalization.ps1` and a Windows CI step to check duplicate keys, XAML visible labels, code-behind localization calls, and the logical/items/GridView traversal regression guard.
+- The branch is `fix/manual-xivlauncher-character-mapping`, PR #66 targeting `beta`. It includes the optional XIVLauncher character identity/manual-folder mapping fix and the localization work. Stable must remain untouched.
+- Owner explicitly requested that this work be merged to `beta` and published as a Beta build after the final Windows CI run passes. This is authorization for this Beta update only; do not publish a Stable release.
+- Before merge/release: wait for the latest PR workflow to finish; verify the localization-completeness step, session tests, WPF build/publish, Beta installer, Portable artifact, and release assets all pass. If any failure occurs, fix it and rerun CI. Do not use an older successful run to justify merging a newer commit.
+- Manual Windows validation remains recommended for all Settings tabs in Traditional Chinese, particularly Interface, Updates & Beta, and Shortcuts; also verify login/OTP progress and TexTools Mod Manager state labels.
