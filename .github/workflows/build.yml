@@ -146,6 +146,56 @@ jobs:
             }
           }
 
+      - name: Verify application-wide WPF control theme
+        shell: pwsh
+        run: |
+          $themePath = "src/FFXIVLauncherEnhancer/Styles/ThemeControlStyles.xaml"
+          if (-not (Test-Path $themePath)) { throw "Application-wide WPF control theme is missing." }
+          $theme = Get-Content $themePath -Raw
+          foreach ($required in @(
+            'TargetType="{x:Type TabControl}"',
+            'TargetType="{x:Type TabItem}"',
+            'TargetType="{x:Type ComboBox}"',
+            'TargetType="{x:Type ComboBoxItem}"',
+            'TargetType="{x:Type ListView}"',
+            'TargetType="{x:Type GridViewColumnHeader}"',
+            'TargetType="{x:Type DataGrid}"',
+            'TargetType="{x:Type DataGridColumnHeader}"',
+            'TargetType="{x:Type DataGridRow}"',
+            'TargetType="{x:Type DataGridCell}"',
+            'TargetType="{x:Type PasswordBox}"',
+            'DisabledButtonBackgroundBrush'
+          )) {
+            if (-not $theme.Contains($required)) { throw "Global WPF control theme is missing: $required" }
+          }
+
+          $app = Get-Content "src/FFXIVLauncherEnhancer/App.xaml" -Raw
+          if (-not $app.Contains('Styles/ThemeControlStyles.xaml')) {
+            throw "Application-wide WPF control theme is not merged into App.xaml."
+          }
+          foreach ($requiredBrush in @(
+            'x:Key="ThemeBrush_29334A"',
+            'x:Key="ThemeBrush_512D38"',
+            'x:Key="ThemeBrush_A34B5C"'
+          )) {
+            if (-not $app.Contains($requiredBrush)) { throw "Missing declared theme brush: $requiredBrush" }
+          }
+
+          $themeService = Get-Content "src/FFXIVLauncherEnhancer/Services/ThemeService.cs" -Raw
+          foreach ($requiredColor in @('["#29334A"]', '["#512D38"]', '["#A34B5C"]', '["#D1D5DB"]')) {
+            if (-not $themeService.Contains($requiredColor)) { throw "Light theme palette is missing: $requiredColor" }
+          }
+
+          foreach ($windowPath in @(
+            "src/FFXIVLauncherEnhancer/FontManagerWindow.xaml",
+            "src/FFXIVLauncherEnhancer/TexToolsModManagerWindow.xaml"
+          )) {
+            $window = Get-Content $windowPath -Raw
+            if (-not $window.Contains('BasedOn="{StaticResource RefinedButtonStyle}"')) {
+              throw "The shared disabled/hover button treatment is not applied in $windowPath"
+            }
+          }
+
       - name: Verify light-theme contrast and XIVLauncher shortcut
         shell: pwsh
         run: |
