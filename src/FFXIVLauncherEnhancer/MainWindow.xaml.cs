@@ -1476,10 +1476,9 @@ public partial class MainWindow : Window
                         {
                             injectionFailures.Add(session.GameProcessId);
                             var profileName = profile?.Name ?? dalamudProfileId;
-                            var message =
-                                "The game started, but the isolated Dalamud profile \"" + profileName +
-                                "\" failed to load.\n\n" + injectionError.Message +
-                                "\n\nThe game will not be closed automatically. Make sure the shared Dalamud profile is not loaded in-game, then check this profile's logs folder.";
+                            var message = F(
+                                "The game started, but the isolated Dalamud profile \"{0}\" failed to load.\n\n{1}\n\nThe game will not be closed automatically. Make sure the shared Dalamud profile is not loaded in-game, then check this profile's logs folder.",
+                                profileName, injectionError.Message);
 
                             await Dispatcher.InvokeAsync(() =>
                             {
@@ -1487,8 +1486,8 @@ public partial class MainWindow : Window
                                     StatusTextBlock.Text = F("Failed to load isolated Dalamud profile: {0}", injectionError.Message);
 
                                 var errorDialog = new SelectableErrorDialog(
-                                    "Failed to load isolated plugin profile",
-                                    $"Account: {account.UserName}  Profile: {profileName}  Game PID: {session.GameProcessId}",
+                                    L("Failed to load isolated plugin profile"),
+                                    F("Account: {0}  Profile: {1}  Game PID: {2}", account.UserName, profileName, session.GameProcessId),
                                     message)
                                 {
                                     Owner = this
@@ -1502,19 +1501,17 @@ public partial class MainWindow : Window
                 if (_selectedAccount?.Id == account.Id)
                 {
                     var profileLabel = string.IsNullOrWhiteSpace(dalamudProfileId)
-                        ? "Shared settings"
-                        : (_dalamudProfileService.FindProfile(_settings, dalamudProfileId)?.Name ?? "Isolated profile");
-                    StatusTextBlock.Text =
-                        "Tracked " + account.UserName + "'s FFXIV game process (PIDs: " + pids +
-                        "; Plugin profile: " + profileLabel + "; Mode: " + launchMode.ToDisplayName() + ".";
+                        ? L("Shared settings")
+                        : (_dalamudProfileService.FindProfile(_settings, dalamudProfileId)?.Name ?? L("Isolated profile"));
+                    StatusTextBlock.Text = F(
+                        "Tracked {0}'s FFXIV game process (PIDs: {1}; Plugin profile: {2}; Mode: {3}).",
+                        account.UserName, pids, profileLabel, L(launchMode.ToDisplayName()));
 
                     if (injectionFailures.Count > 0)
                     {
-                        StatusTextBlock.Text +=
-                            Environment.NewLine +
-                            "Dalamud injection failed for PID(s): " +
-                            string.Join(", ", injectionFailures) +
-                            ". The game remains open; see the error details and profile logs folder.";
+                        StatusTextBlock.Text += Environment.NewLine + F(
+                            "Dalamud injection failed for PID(s): {0}. The game remains open; see the error details and profile logs folder.",
+                            string.Join(", ", injectionFailures));
                     }
 
                     if (autoStartFailures.Count > 0)
@@ -1528,9 +1525,9 @@ public partial class MainWindow : Window
             }
             else if (_selectedAccount?.Id == account.Id)
             {
-                StatusTextBlock.Text =
-                    "Started " + account.UserName +
-                    "'s XIVLauncher, but could not identify FFXIV.exe in its process tree within 15 minutes. No process record was created to avoid associating the game with the wrong account.";
+                StatusTextBlock.Text = F(
+                    "Started {0}'s XIVLauncher, but could not identify FFXIV.exe in its process tree within 15 minutes. No process record was created to avoid associating the game with the wrong account.",
+                    account.UserName);
             }
         }
         catch (Exception ex)
