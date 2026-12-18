@@ -268,7 +268,7 @@ public sealed class CharacterSyncService
                 SourceFolderId = source.Id,
                 CapturedAtUtc = DateTimeOffset.UtcNow,
                 FullFolder = true,
-                Directories = content.Directories,
+                Directories = content.Directories.ToList(),
                 Files = entries
             };
             WriteManifest(Path.Combine(temporaryDirectory, "manifest.json"), manifest);
@@ -608,7 +608,7 @@ public sealed class CharacterSyncService
                 SourceFolderId = sourceFolderId,
                 CreatedAtUtc = DateTimeOffset.UtcNow,
                 FullFolder = true,
-                Directories = content.Directories,
+                Directories = content.Directories.ToList(),
                 Files = entries
             };
             WriteManifest(Path.Combine(backupDirectory, "manifest.json"), manifest);
