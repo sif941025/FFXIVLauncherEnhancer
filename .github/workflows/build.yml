@@ -240,8 +240,10 @@ jobs:
           )) {
             if (-not $syncXaml.Contains($required)) { throw "Character Sync master/target UI is missing: $required" }
           }
-          if ($syncXaml.Contains("XIVLauncher account") -or $syncXaml.Contains("AccountSyncComboBox")) {
-            throw "Character Sync must not expose account-to-character mappings in the new target-list UI."
+          foreach ($obsoleteControl in @("AccountSyncComboBox", "AccountTargetFolderComboBox", "AccountChoiceDisplayTemplate")) {
+            if ($syncXaml.Contains($obsoleteControl)) {
+              throw "Character Sync still contains obsolete account-mapping UI: $obsoleteControl"
+            }
           }
 
           $syncCode = Get-Content "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml.cs" -Raw
