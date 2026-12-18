@@ -4,7 +4,7 @@ This file is the canonical handoff record for AI-assisted development. Update it
 
 ## Current working rules
 
-- Active development branch: `work/screenshot-hotkey`.
+- Release candidate branch: `work/screenshot-hotkey` (PR #64 targets `beta`). New feature work should use task-specific branches based on the current integration branch.
 - Do not commit feature work directly to `main` or `beta` unless the project owner explicitly requests it.
 - Do not publish a Beta/Stable release unless the project owner explicitly says to publish.
 - Keep unrelated changes isolated and use small, descriptive commits.
@@ -77,3 +77,18 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - Windows x64 app publish, Beta publish output, both installer builds, icon checks, and both Stable/Beta installer plus Portable artifact uploads succeeded.
 - Both `Publish Beta prerelease` and `Publish Stable GitHub Release` were skipped because this is a pull-request validation run. No GitHub Release was created and the PR remains Draft.
 - The remaining follow-up is visual testing on a real Windows desktop in both themes, particularly WPF popup/dropdown states, focus rings, disabled controls and custom color shortcuts.
+
+
+## Release authorization and candidate scope — 2026-12-19 (Asia/Taipei)
+
+- The project owner explicitly authorized merging PR #64 into `beta` and publishing this candidate as a Beta prerelease. This approval is for this Beta publication only; it does not authorize a Stable release.
+- PR #64 includes:
+  - Native Windows screen clipping from the Print Screen key; do not reintroduce an in-app Snipping Tool launcher.
+  - Full FFXIV character-folder snapshot and copy, including nested directories and chat-history files, with complete pre-sync target backup, content verification, rollback, and manual restore.
+  - Mode-aware character-sync relaunch behavior and refreshed snapshot handling.
+  - Semantic Dark / Light themes, shared semantic component styles, and the AI/theme handoff documentation.
+- Character Sync requires all FFXIV clients to be closed. It only accepts direct `FFXIV_CHR...` child folders, rejects reparse points, preserves target-only files during copy, and keeps Stable/Beta snapshot storage separate. Full-folder sync includes local chat history; the UI/docs must keep that disclosure visible.
+- Latest PR validation: GitHub Actions run #702 (`50366223003`) succeeded for commit `e23fd4da544090ec5475e7a57a017682d9e5c341`. Session tests, semantic theme validation, WCAG contrast checks, WPF build/publish, Beta publish output, installer builds, icon checks, and artifact uploads all passed.
+- The Beta prerelease publication step was skipped on the pull-request event by design. After PR #64 is merged, the push to `beta` must run the workflow with `BUILD_CHANNEL=Beta`; verify the resulting `beta-1.1.0.<run-number>` release and both Setup and Portable Windows x64 assets before reporting publication complete.
+- Stable branch and Stable release must remain untouched.
+- Manual verification is still required on a real Windows desktop for Print Screen behavior, character-folder copy/restore against real game data, and Light/Dark visual states including dropdowns, focus, disabled controls, and dialogs. CI success does not replace these checks.
