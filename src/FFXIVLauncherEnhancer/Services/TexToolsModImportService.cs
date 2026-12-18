@@ -134,8 +134,10 @@ public sealed class TexToolsModImportService
                 ProgressReporter = progressAdapter
             };
 
-            var fontIssues = await ValidateSelectedFontResourcesAsync(preview, cancellationToken)
-                .ConfigureAwait(false);
+            var fontIssues = await ValidateFontResourcesAsync(
+                preview,
+                cancellationToken,
+                includeAllOptions: !writesGameFiles).ConfigureAwait(false);
             if (fontIssues.Count > 0)
                 throw new InvalidDataException(FdtTextureCompatibilityValidator.FormatIssues(fontIssues));
 
@@ -615,16 +617,19 @@ public sealed class TexToolsModImportService
         return wizard.FinalizeTttmpSelections();
     }
 
-    private static async Task<List<FontTextureCompatibilityIssue>> ValidateSelectedFontResourcesAsync(
+    private static async Task<List<FontTextureCompatibilityIssue>> ValidateFontResourcesAsync(
         TexToolsModPackagePreview preview,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeAllOptions)
     {
         var issues = new List<FontTextureCompatibilityIssue>();
 
         if (preview.Pmp is not null)
         {
-            preview.WizardData.FinalizePmpSelections();
-            var files = EnumerateSelectedPmpFiles(preview.Pmp);
+            if (!includeAllOptions)
+                preview.WizardData.FinalizePmpSelections();
+
+            var files = EnumeratePmpFiles(preview.Pmp, includeAllOptions);
             foreach (var file in files.Where(x =>
                          x.InternalPath.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) &&
                          Path.GetExtension(x.InternalPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase)))
@@ -640,22 +645,18 @@ public sealed class TexToolsModImportService
             return issues;
         }
 
-        var ttmpMods = GetSelectedTtmpResources(preview.WizardData);
         var mpdPath = Path.Combine(preview.WorkingDirectory, "TTMPD.mpd");
-        foreach (var mod in ttmpMods.Where(x =>
-                     x.FullPath.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) &&
-                     Path.GetExtension(x.FullPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase)))
+        foreach (var file in EnumerateTtmpResources(preview.WizardData, includeAllOptions).Where(x =>
+                     x.InternalPath.StartsWith("common/font/", StringComparison.OrdinalIgnoreCase) &&
+                     Path.GetExtension(x.InternalPath).Equals(".fdt", StringComparison.OrdinalIgnoreCase)))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var info = new FileStorageInformation
-            {
-                StorageType = EFileStorageType.CompressedBlob,
-                RealPath = mpdPath,
-                RealOffset = mod.ModOffset,
-                FileSize = mod.ModSize
-            };
+            var info = file.Storage;
+            if (info.StorageType == EFileStorageType.CompressedBlob)
+                info.RealPath = mpdPath;
+
             var raw = await TransactionDataHandler.GetUncompressedFile(info).ConfigureAwait(false);
-            var issue = FdtTextureCompatibilityValidator.Inspect(mod.FullPath, raw);
+            var issue = FdtTextureCompatibilityValidator.Inspect(file.InternalPath, raw);
             if (issue is not null)
                 issues.Add(issue);
         }
@@ -663,7 +664,37 @@ public sealed class TexToolsModImportService
         return issues;
     }
 
-    private static IEnumerable<(string InternalPath, string SourcePath)> EnumerateSelectedPmpFiles(PMPJson pmp)
+    private static IEnumerable<(string InternalPath, FileStorageInformation Storage)> EnumerateTtmpResources(
+        WizardData wizard,
+        bool includeAllOptions)
+    {
+        if (includeAllOptions)
+        {
+            foreach (var option in wizard.DataPages
+                         .SelectMany(page => page.Groups)
+                         .SelectMany(group => group.Options))
+            {
+                foreach (var file in option.StandardData.Files)
+                    yield return (file.Key, file.Value);
+            }
+
+            yield break;
+        }
+
+        foreach (var mod in GetSelectedTtmpResources(wizard))
+        {
+            yield return (mod.FullPath, new FileStorageInformation
+            {
+                StorageType = EFileStorageType.CompressedBlob,
+                RealOffset = mod.ModOffset,
+                FileSize = mod.ModSize
+            });
+        }
+    }
+
+    private static IEnumerable<(string InternalPath, string SourcePath)> EnumeratePmpFiles(
+        PMPJson pmp,
+        bool includeAllOptions)
     {
         if (pmp.DefaultMod is PmpStandardOptionJson defaultMod)
         {
@@ -673,6 +704,28 @@ public sealed class TexToolsModImportService
 
         foreach (var group in pmp.Groups)
         {
+            if (includeAllOptions)
+            {
+                if (group is PMPCombiningGroupJson allCombining)
+                {
+                    foreach (var container in allCombining.Containers)
+                    {
+                        foreach (var file in container.Files)
+                            yield return (file.Key, file.Value);
+                    }
+                }
+                else
+                {
+                    foreach (var option in group.Options.OfType<PmpStandardOptionJson>())
+                    {
+                        foreach (var file in option.Files)
+                            yield return (file.Key, file.Value);
+                    }
+                }
+
+                continue;
+            }
+
             var selected = group.SelectedSettings ?? group.DefaultSettings;
             if (group.Type == "Single")
             {
