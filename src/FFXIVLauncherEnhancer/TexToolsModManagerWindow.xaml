@@ -108,7 +108,7 @@
                                 <GridViewColumn Header="Author" Width="130" DisplayMemberBinding="{Binding AuthorLabel}"/>
                                 <GridViewColumn Header="Type" Width="75" DisplayMemberBinding="{Binding CategoryLabel}"/>
                                 <GridViewColumn Header="Resources" Width="78" DisplayMemberBinding="{Binding ResourceCount}"/>
-                                <GridViewColumn Header="State" Width="105" DisplayMemberBinding="{Binding State}"/>
+                                <GridViewColumn Header="State" Width="105" DisplayMemberBinding="{Binding StateLabel}"/>
                                 <GridViewColumn Header="Version" Width="85" DisplayMemberBinding="{Binding VersionLabel}"/>
                             </GridView>
                         </ListView.View>
