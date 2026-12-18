@@ -22,12 +22,6 @@ public sealed record TrackedGameSession(
 
 public sealed class GameSessionTracker
 {
-    private static string L(string text) =>
-        LocalizationService.Translate(text, LocalizationService.CurrentLanguage);
-
-    private static string F(string template, params object?[] args) =>
-        LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
-
     private static readonly HashSet<string> GameExecutableNames =
         new(StringComparer.OrdinalIgnoreCase) { "ffxiv_dx11.exe", "ffxiv.exe" };
 
@@ -281,11 +275,11 @@ public sealed class GameSessionTracker
             if (!IsExpectedLauncherProcessRunning(
                     launcherProcessId, launcherStartUtc, launcherExecutablePath))
             {
-                progress?.Report(F("Detected that {0}'s XIVLauncher has closed. Cancelled waiting for this game process.", accountName));
+                progress?.Report($"Detected that {accountName}'s XIVLauncher has closed. Cancelled waiting for this game process.");
                 return [];
             }
 
-            progress?.Report(F("Login submitted for {0}; waiting for the FFXIV game process to start...", accountName));
+            progress?.Report($"Login submitted for {accountName}; waiting for the FFXIV game process to start...");
             await Task.Delay(750, cancellationToken);
         }
 
