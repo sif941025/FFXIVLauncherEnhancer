@@ -1182,17 +1182,13 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(sourceId))
                 throw new InvalidOperationException("No source character snapshot is configured. Open Character Sync and save a source snapshot first.");
 
-            var selectedFiles = _settings.CharacterSyncSelectedFiles ?? [];
-            if (selectedFiles.Count == 0)
-                throw new InvalidOperationException("No Character Sync categories are selected.");
-
             var service = new CharacterSyncService();
             var snapshot = service.GetLatestSnapshotDirectory(sourceId);
-            if (snapshot is null)
-                throw new DirectoryNotFoundException("The source character snapshot is missing. Open Character Sync and save it again.");
+            if (snapshot is null || !service.IsFullFolderSnapshot(snapshot))
+                throw new DirectoryNotFoundException("A full-folder source snapshot is missing. Open Character Sync and save the entire source character folder first.");
 
             var target = service.FindCharacterFolder(dataDirectory, mapping.TargetFolderId);
-            var result = service.ApplySnapshot(snapshot, dataDirectory, target.Id, selectedFiles);
+            var result = service.ApplyFullFolderSnapshot(snapshot, dataDirectory, target.Id);
 
             _settings.CharacterDataDirectoryPath = dataDirectory;
             SaveSettings();

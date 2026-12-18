@@ -72,6 +72,41 @@ public static class CharacterSyncServiceTests
             Assert(!File.Exists(Path.Combine(target, "HOTBAR.DAT")), "restore removes files that did not exist before apply", ref failures);
             Assert(File.ReadAllText(Path.Combine(target, "KEYBIND.DAT")) == "target-keys", "restore returns original target keybinds", ref failures);
 
+            var nestedSource = Path.Combine(source, "log");
+            Directory.CreateDirectory(nestedSource);
+            File.WriteAllText(Path.Combine(nestedSource, "chat-history.txt"), "source-chat-history");
+            File.WriteAllText(Path.Combine(source, "GS.DAT"), "source-unknown-data");
+            File.WriteAllText(Path.Combine(target, "target-only.txt"), "preserve-me");
+
+            var fullSnapshot = service.CreateFullFolderSnapshot(data, sourceId);
+            Assert(service.IsFullFolderSnapshot(fullSnapshot.Location), "full-folder snapshot is marked as a complete folder snapshot", ref failures);
+            var fullFiles = service.GetSnapshotFileNames(fullSnapshot.Location);
+            Assert(fullFiles.Contains("log/chat-history.txt") && fullFiles.Contains("GS.DAT"),
+                "full-folder snapshot includes nested and unknown files", ref failures);
+            Assert(service.GetSnapshotDirectoryNames(fullSnapshot.Location).Contains("log"),
+                "full-folder snapshot records subdirectories", ref failures);
+
+            File.WriteAllText(Path.Combine(target, "ADDON.DAT"), "target-hud-before-full-sync");
+            var fullApplied = service.ApplyFullFolderSnapshot(fullSnapshot.Location, data, targetId);
+            Assert(File.ReadAllText(Path.Combine(target, "ADDON.DAT")) == "source-hud",
+                "full-folder sync overwrites matching target files", ref failures);
+            Assert(File.ReadAllText(Path.Combine(target, "log", "chat-history.txt")) == "source-chat-history",
+                "full-folder sync copies nested folders including chat history", ref failures);
+            Assert(File.ReadAllText(Path.Combine(target, "GS.DAT")) == "source-unknown-data",
+                "full-folder sync copies unknown DAT files", ref failures);
+            Assert(File.ReadAllText(Path.Combine(target, "target-only.txt")) == "preserve-me",
+                "full-folder sync preserves target-only files like Explorer folder copy", ref failures);
+            Assert(Directory.Exists(fullApplied.BackupPath), "full-folder sync creates a complete target backup", ref failures);
+
+            File.WriteAllText(Path.Combine(target, "post-sync.txt"), "remove-on-restore");
+            var fullRestored = service.RestoreLatestBackup(data, targetId);
+            Assert(File.ReadAllText(Path.Combine(target, "ADDON.DAT")) == "target-hud-before-full-sync",
+                "full-folder restore returns overwritten target files", ref failures);
+            Assert(!File.Exists(Path.Combine(target, "GS.DAT")) && !File.Exists(Path.Combine(target, "post-sync.txt")),
+                "full-folder restore removes files introduced after the backup", ref failures);
+            Assert(File.ReadAllText(Path.Combine(target, "target-only.txt")) == "preserve-me",
+                "full-folder restore preserves original target-only files", ref failures);
+
             var sameCharacterRejected = false;
             try
             {
@@ -95,7 +130,7 @@ public static class CharacterSyncServiceTests
             Assert(outsideRootRejected, "apply rejects snapshots outside managed storage", ref failures);
 
             Console.WriteLine();
-            Console.WriteLine($"Character Sync checks: {18 - failures}/18 passed.");
+            Console.WriteLine($"Character Sync checks: {29 - failures}/29 passed.");
             return failures;
         }
         catch (Exception ex)
