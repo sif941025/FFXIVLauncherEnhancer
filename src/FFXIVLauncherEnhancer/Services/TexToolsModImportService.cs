@@ -674,7 +674,11 @@ public sealed class TexToolsModImportService
                          .SelectMany(page => page.Groups)
                          .SelectMany(group => group.Options))
             {
-                foreach (var file in option.StandardData.Files)
+                var standardData = option.StandardData;
+                if (standardData is null)
+                    continue;
+
+                foreach (var file in standardData.Files)
                     yield return (file.Key, file.Value);
             }
 
