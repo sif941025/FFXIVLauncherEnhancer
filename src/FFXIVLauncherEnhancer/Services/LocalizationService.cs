@@ -1817,6 +1817,7 @@ public static class LocalizationService
         ("Native TexTools import. Mod options and file formats are handled by xivModdingFramework.", "使用 TexTools 原生匯入功能。模組選項與檔案格式由 xivModdingFramework 處理。"),
         ("Import supported mod packs with TexTools native readers and transaction engine. Choose an import destination before writing.", "使用 TexTools 原生讀取器、選項模型與交易引擎匯入支援的模組套件。寫入前請先選擇匯入目標。"),
         ("Installed in this FFXIV installation (TexTools DAT/INDEX)", "此 FFXIV 安裝中的模組（TexTools DAT／INDEX）"),
+        ("This list shows TexTools DAT/INDEX mods. Penumbra-folder imports are managed in Penumbra instead.", "此清單只顯示透過 TexTools 寫入 DAT／INDEX 的模組。匯入至 Penumbra 資料夾的模組請在 Penumbra 中管理。"),
         ("Import destination", "匯入目標"),
         ("TexTools native · FFXIV DAT/INDEX", "TexTools 原生 · FFXIV DAT／INDEX"),
         ("Writes the selected resources into this FFXIV installation's DAT/INDEX through TexTools. Close every FFXIV client before importing; restart the game afterward.", "透過 TexTools 將所選資源寫入這個 FFXIV 安裝的 DAT／INDEX。匯入前必須關閉所有 FFXIV 遊戲用戶端；完成後重新啟動遊戲。"),
