@@ -4,7 +4,7 @@ This file is the canonical handoff record for AI-assisted development. Update it
 
 ## Current working rules
 
-- Latest published Beta baseline: `beta-1.1.0.706` (`0bba509b`). Active follow-up branch: `fix/manual-xivlauncher-character-mapping`, based on `beta`. New feature work should use task-specific branches based on the current integration branch.
+- Latest published Beta baseline: `beta-1.1.0.765` (`bf592f7`). Active feature branch: `feat/character-sync-master-targets`, based on `beta`.
 - Do not commit feature work directly to `main` or `beta` unless the project owner explicitly requests it.
 - Do not publish a Beta/Stable release unless the project owner explicitly says to publish.
 - Keep unrelated changes isolated and use small, descriptive commits.
@@ -140,3 +140,28 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 
 
 - Follow-up inspection found ThemeComboBox used a plain string collection (Dark / Light), which is not traversed by the WPF localization walker. It now uses a ThemeOption display/value model: Chinese shows「深色／淺色」while retaining the canonical Dark / Light values for settings storage and theme switching. The CI localization guard asserts this binding remains localized.
+
+
+## Master character and explicit sync-target redesign — 2026-12-19
+
+- Owner explicitly authorized a complete Character Sync redesign and Beta publication after implementation and Windows CI. Stable must remain untouched.
+- Replace per-XIVLauncher-account character mappings with a master-character source and an explicit target-folder list. Do not inspect or rely on `ChosenCharacterName` / `ChosenCharacterWorld` to decide which character folder receives data.
+- New settings:
+  - `CharacterSyncSourceFolderId`: the one master/source folder.
+  - `CharacterSyncTargets`: explicitly added target folders; each has an independent `AutoSyncEnabled` toggle and `LastSyncedUtc`.
+  - `CharacterSyncAutoSyncBeforeLaunch`: global launch-time sync switch; defaults off for new installations.
+- `CharacterSyncSettingsMigration.MigrateLegacyAccountMappings` migrates previous account-bound targets into a de-duplicated target list. If an installation had legacy mappings and no new target list, it enables launch-time auto sync to preserve the previous opt-in intent. It clears legacy mappings after migration. If a target list was already configured, the existing global opt-out is preserved.
+- `CharacterSyncBatchService` creates one fresh full-folder snapshot from the current master folder per batch, then applies it independently to each selected target. Existing `CharacterSyncService.ApplyFullFolderSnapshot` retains the per-target complete backup, payload hash verification, copy and rollback behavior. A failed target does not stop later targets from being attempted.
+- UI redesign in Character Sync:
+  - Explicit master selection; it is never silently defaulted to the first detected folder.
+  - Add named target folders from detected `FFXIV_CHR` folders.
+  - Per-target Auto Sync checkbox.
+  - Global auto-sync-before-launch switch.
+  - Manual sync for the selected target, or all enabled targets.
+  - Restore the selected target's latest backup.
+  - Full-folder transfer disclosure remains visible, including local chat-history copying.
+- Launch behavior: when global auto sync is enabled, Enhancer creates a fresh snapshot from the master and syncs all enabled targets before opening XIVLauncher. This happens for launches through Enhancer only. Declining the running-client risk warning skips sync but does not block launch. If a batch has any target failure, the launch is cancelled after all targets have been attempted to avoid presenting partial sync as success.
+- Existing folder safety remains mandatory: direct FFXIV_CHR children only, no reparse points, full target backup before apply, verified snapshot payload, per-target rollback, target-only files preserved.
+- Added tests for multi-target copy, independent target backups, disabled target exclusion, fresh source snapshots, continued processing after a target failure, self-target rejection, and one-time legacy settings migration.
+- Current branch: `feat/character-sync-master-targets`, targeting `beta`. Do not merge or publish until the latest Windows CI passes. User authorized Beta publication for this task only; do not publish Stable.
+- Manual Windows validation after release: select the intended master explicitly; add two target folders with friendly names; turn one target off; verify manual single sync, enabled-target batch sync, restore, global off/on behavior, launch-time fresh snapshot, and failure handling. Verify that no XIVLauncher account name or character identity is used by Character Sync.
