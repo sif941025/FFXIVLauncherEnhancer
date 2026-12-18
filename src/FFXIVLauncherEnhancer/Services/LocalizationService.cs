@@ -2122,7 +2122,6 @@ public static class LocalizationService
         ("Normal (Load Dalamud)", "一般模式（載入 Dalamud）"),
         ("No accessible menu labels were exposed", "未能讀取任何選單標籤"),
         ("Unable to add XIVLauncher account: {0}", "無法新增 XIVLauncher 帳號：{0}"),
-,
         ("The Lodestone", "冒險者名冊（The Lodestone）")
     );
 
