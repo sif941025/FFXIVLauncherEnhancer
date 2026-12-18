@@ -298,8 +298,6 @@ public static class LocalizationService
         ("TTMP2 Inspector", "TTMP2 インスペクター"),
         ("Validate Font Package", "フォントパッケージを検証"),
         ("Font Package Validator", "フォントパッケージ検証ツール"),
-        ("Inspect a TTMP2 font package before importing. This tool is read-only.", "インポート前に TTMP2 フォントパッケージを検査します。このツールは読み取り専用です。")
-        ("Font Package Validator", "フォントパッケージ検証ツール"),
         ("Inspect a TTMP2 font package before importing. This tool is read-only.", "インポート前に TTMP2 フォントパッケージを検査します。このツールは読み取り専用です。"),
         ("Inspect Package", "パッケージを検査"),
         ("Package", "パッケージ"),
@@ -681,8 +679,6 @@ public static class LocalizationService
         ("TTMP2 Inspector", "TTMP2-Prüfer"),
         ("Validate Font Package", "Schriftpaket prüfen"),
         ("Font Package Validator", "Schriftpaket-Prüfer"),
-        ("Inspect a TTMP2 font package before importing. This tool is read-only.", "Prüfe ein TTMP2-Schriftpaket vor dem Import. Dieses Werkzeug ist schreibgeschützt.")
-        ("Font Package Validator", "Schriftpaket-Prüfer"),
         ("Inspect a TTMP2 font package before importing. This tool is read-only.", "Prüfe ein TTMP2-Schriftpaket vor dem Import. Dieses Werkzeug ist schreibgeschützt."),
         ("Inspect Package", "Paket prüfen"),
         ("Package", "Paket"),
@@ -1063,8 +1059,6 @@ public static class LocalizationService
         ("Starting the official Dalamud Fake Launch test session without loading plugins...", "Démarrage de la session de test Fake Launch officielle de Dalamud sans plugins..."),
         ("TTMP2 Inspector", "Inspecteur TTMP2"),
         ("Validate Font Package", "Valider le paquet de polices"),
-        ("Font Package Validator", "Validateur de paquet de polices"),
-        ("Inspect a TTMP2 font package before importing. This tool is read-only.", "Inspectez un paquet de polices TTMP2 avant l’importation. Cet outil est en lecture seule.")
         ("Font Package Validator", "Validateur de paquet de polices"),
         ("Inspect a TTMP2 font package before importing. This tool is read-only.", "Inspectez un paquet de polices TTMP2 avant l’importation. Cet outil est en lecture seule."),
         ("Inspect Package", "Inspecter le paquet"),
@@ -1518,8 +1512,6 @@ public static class LocalizationService
         ("Starting the official Dalamud Fake Launch test session without loading plugins...", "正在啟動 Dalamud 官方 Fake Launch 測試工作階段（不載入插件）……"),
         ("TTMP2 Inspector", "TTMP2 檢查器"),
         ("Validate Font Package", "驗證字體套件"),
-        ("Font Package Validator", "字體套件驗證器"),
-        ("Inspect a TTMP2 font package before importing. This tool is read-only.", "匯入前檢查 TTMP2 字體套件。此工具僅供唯讀檢查。")
         ("Font Package Validator", "字體套件驗證器"),
         ("Inspect a TTMP2 font package before importing. This tool is read-only.", "匯入前檢查 TTMP2 字體套件。此工具僅供唯讀檢查。"),
         ("Inspect Package", "檢查套件"),
