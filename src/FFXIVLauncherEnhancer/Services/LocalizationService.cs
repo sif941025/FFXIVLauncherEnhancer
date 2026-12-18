@@ -1833,7 +1833,7 @@ public static class LocalizationService
         ("Import to Penumbra with TexTools", "使用 TexTools 匯入至 Penumbra"),
         ("TexTools will create a new mod folder under this Penumbra Mod Directory:\n{0}\n\nThis uses TexTools' Penumbra transaction target and does not modify FFXIV DAT/INDEX files. The game may remain open. Continue?", "TexTools 將在下列 Penumbra 模組目錄中建立新的模組資料夾：\n{0}\n\n此方式使用 TexTools 的 Penumbra 交易目標，不會修改 FFXIV DAT／INDEX。遊戲可以保持開啟。要繼續嗎？"),
         ("Penumbra import complete", "Penumbra 匯入完成"),
-        ("TexTools created the Penumbra mod folder at:\n{0}\n\nNo FFXIV DAT/INDEX files were changed. TexTools requested that Penumbra reload the mod. If it does not appear in Penumbra, refresh or rescan the mod list.", "TexTools 已在下列位置建立 Penumbra 模組資料夾：\n{0}\n\n沒有修改任何 FFXIV DAT／INDEX 檔案。TexTools 已要求 Penumbra 重新載入模組。若模組沒有出現在 Penumbra 中，請手動重新整理或重新掃描模組清單。"),
+        ("TexTools created the Penumbra mod folder at:\n{0}\n\nNo FFXIV DAT/INDEX files were changed. TexTools requested that Penumbra reload the mod. If it does not appear in Penumbra, refresh or rescan the mod list.{1}", "TexTools 已在下列位置建立 Penumbra 模組資料夾：\n{0}\n\n沒有修改任何 FFXIV DAT／INDEX 檔案。TexTools 已要求 Penumbra 重新載入模組。若模組沒有出現在 Penumbra 中，請手動重新整理或重新掃描模組清單。{1}"),
         ("Starting TexTools game-file transaction...", "正在啟動 TexTools 遊戲檔案交易..."),
         ("Starting TexTools Penumbra-folder transaction...", "正在啟動 TexTools Penumbra 資料夾交易..."),
         ("TexTools game-file transaction committed.", "TexTools 遊戲檔案交易已完成。"),
