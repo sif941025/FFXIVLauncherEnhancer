@@ -406,7 +406,13 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV が起動中です"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "FFXIV クライアントが起動中のため、自動キャラクター同期をスキップしました。"),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "FFXIV クライアントを開いたままでも操作できます。Enhancer は続行前に警告を表示します。先にタイトル画面までログアウトすることを推奨します。クライアントを完全に閉じる方法が最も安全です。"),
-        ("The snapshot includes every file and subfolder, including chat logs.", "スナップショットにはチャットログを含むすべてのファイルとサブフォルダーが含まれます。")
+        ("The snapshot includes every file and subfolder, including chat logs.", "スナップショットにはチャットログを含むすべてのファイルとサブフォルダーが含まれます。"),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher はこのアカウントの記憶済みキャラクター名とワールドを提供していません。選択した対象キャラクターフォルダーに手動でリンクできます。自動同期ではそのフォルダーを使用するため、このアカウントで目的のキャラクターを起動することを確認してください。続行しますか？"),
+        ("Confirm manual character mapping", "キャラクターの手動マッピングを確認"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "{0} にリンクされています。XIVLauncher はこのアカウントのキャラクター名またはワールドを確認できる形で提供していません。選択したフォルダーを使用します。このアカウントでこのキャラクターを起動することを確認してください。"),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "記憶されているキャラクターが、このマッピングに保存された情報と異なります。対象フォルダーを確認したうえで再リンクしてください。"),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "{0} への自動同期リンクを手動で保存しました。XIVLauncher からキャラクター情報が提供されなかったため、選択した対象フォルダーを使用します。"),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "自動キャラクター同期が完了しました：{0} ファイル。XIVLauncher からキャラクター情報が提供されなかったため、手動で選択した対象フォルダーを使用しました。")
     );
 
     private static readonly Dictionary<string, string> GermanText = CreateMap(
@@ -792,7 +798,13 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV läuft"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "Die automatische Charaktersynchronisierung wurde übersprungen, weil ein FFXIV-Client läuft."),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "Der FFXIV-Client kann geöffnet bleiben; Enhancer warnt vor dem Fortfahren. Es wird empfohlen, sich zuerst bis zum Titelbildschirm abzumelden. Den Client vollständig zu schließen ist am sichersten."),
-        ("The snapshot includes every file and subfolder, including chat logs.", "Der Snapshot enthält alle Dateien und Unterordner einschließlich der Chatprotokolle.")
+        ("The snapshot includes every file and subfolder, including chat logs.", "Der Snapshot enthält alle Dateien und Unterordner einschließlich der Chatprotokolle."),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher hat für dieses Konto keinen gespeicherten Charakternamen und keine Welt bereitgestellt. Enhancer kann das Konto trotzdem mit dem von dir ausgewählten Charakterordner verknüpfen. Die automatische Synchronisierung verwendet diesen Ordner. Stelle sicher, dass dieses Konto den gewünschten Charakter startet. Fortfahren?"),
+        ("Confirm manual character mapping", "Manuelle Charakterzuordnung bestätigen"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "Mit {0} verknüpft. XIVLauncher stellt für dieses Konto keinen überprüfbaren Charakternamen und keine Welt bereit. Enhancer verwendet den manuell ausgewählten Ordner. Stelle sicher, dass dieses Konto diesen Charakter startet."),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "Der gemerkte Charakter unterscheidet sich von der für diese Zuordnung gespeicherten Identität. Verknüpfe das Konto erst nach Prüfung des Zielordners erneut."),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "Manuelle automatische Synchronisierung mit {0} gespeichert. XIVLauncher hat keine Charakteridentität bereitgestellt; der ausgewählte Zielordner wird verwendet."),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "Automatische Charaktersynchronisierung abgeschlossen: {0} Datei(en). XIVLauncher hat keine Charakteridentität bereitgestellt; der manuell ausgewählte Zielordner wurde verwendet.")
     );
 
     private static readonly Dictionary<string, string> FrenchText = CreateMap(
@@ -1178,7 +1190,13 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV est en cours d'exécution"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "La synchronisation automatique du personnage a été ignorée car un client FFXIV est ouvert."),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "Le client FFXIV peut rester ouvert ; Enhancer affiche un avertissement avant de continuer. Il est recommandé de revenir d'abord à l'écran titre. Fermer complètement le client reste l'option la plus sûre."),
-        ("The snapshot includes every file and subfolder, including chat logs.", "L’instantané inclut tous les fichiers et sous-dossiers, y compris les journaux de discussion.")
+        ("The snapshot includes every file and subfolder, including chat logs.", "L’instantané inclut tous les fichiers et sous-dossiers, y compris les journaux de discussion."),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher n’a pas fourni de nom de personnage ni de monde mémorisé pour ce compte. Enhancer peut tout de même le lier au dossier de personnage que vous avez sélectionné. La synchronisation automatique utilisera ce dossier ; vérifiez que ce compte lance bien le personnage souhaité. Continuer ?"),
+        ("Confirm manual character mapping", "Confirmer l’association manuelle du personnage"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "Lié à {0}. XIVLauncher ne fournit pas de nom de personnage ni de monde vérifiable pour ce compte. Enhancer utilisera le dossier sélectionné manuellement ; vérifiez que ce compte lance bien ce personnage."),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "Le personnage mémorisé diffère de l’identité enregistrée pour cette association. Ne réassociez le compte qu’après avoir vérifié le dossier cible."),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "Association de synchronisation automatique enregistrée manuellement pour {0}. XIVLauncher n’a pas fourni l’identité du personnage ; le dossier cible sélectionné sera utilisé."),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "Synchronisation automatique du personnage terminée : {0} fichier(s). XIVLauncher n’a pas fourni l’identité du personnage ; le dossier cible sélectionné manuellement a été utilisé.")
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
@@ -1745,7 +1763,13 @@ public static class LocalizationService
         ("FFXIV is running", "FFXIV 仍在執行"),
         ("Automatic character sync was skipped because an FFXIV client is running.", "由於 FFXIV 遊戲用戶端仍在執行，已略過本次自動角色同步。"),
         ("If an FFXIV client is open, Enhancer warns before continuing. Logging out to the title screen first is recommended; fully closing the client is safest.", "你可以讓 FFXIV 用戶端保持開啟；Enhancer 會在繼續前顯示警告。建議先登出角色並回到標題畫面；完全關閉用戶端是最保險的做法。"),
-        ("The snapshot includes every file and subfolder, including chat logs.", "快照會包含所有檔案與子資料夾，包括聊天紀錄。")
+        ("The snapshot includes every file and subfolder, including chat logs.", "快照會包含所有檔案與子資料夾，包括聊天紀錄。"),
+        ("XIVLauncher has not provided a remembered character name and world for this account. Enhancer can still link it to the target character folder you selected. Automatic sync will use that folder, so make sure this account launches the intended character. Continue?", "XIVLauncher 沒有提供此帳號記錄的角色名稱與伺服器。Enhancer 仍可將此帳號綁定到你已選取的目標角色資料夾。之後自動同步會使用這個資料夾，請確認此帳號實際登入的就是你指定的角色。要繼續建立綁定嗎？"),
+        ("Confirm manual character mapping", "確認手動角色綁定"),
+        ("Linked to {0}. XIVLauncher does not provide a verifiable character name or world for this account. Enhancer will use this manually selected folder; make sure the account launches this character.", "已連結至 {0}。XIVLauncher 沒有提供可供核對的角色名稱或伺服器，Enhancer 將使用你手動選定的資料夾；請確認此帳號登入的是這個角色。"),
+        ("The remembered character differs from the identity saved with this mapping. Re-link only after confirming the intended target folder.", "XIVLauncher 記錄的角色與此綁定儲存的身分不同。請先確認目標資料夾，再重新建立綁定。"),
+        ("Manual automatic-sync link saved for {0}. XIVLauncher did not provide character identity; the selected target folder will be used.", "已手動建立自動同步連結：{0}。XIVLauncher 沒有提供角色身分，因此會使用你選定的目標資料夾。"),
+        ("Automatic character sync completed: {0} file(s). XIVLauncher did not provide character identity; the manually selected target folder was used.", "自動角色同步完成：{0} 個檔案。XIVLauncher 沒有提供角色身分，這次使用你手動選定的目標資料夾。")
     );
 
     private static Dictionary<string, string> CreateMap(params (string Key, string Value)[] pairs) =>
