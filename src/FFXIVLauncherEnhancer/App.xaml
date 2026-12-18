@@ -5,6 +5,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/RefinedButtonStyles.xaml"/>
+                <ResourceDictionary Source="Styles/ThemeControlStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="DisabledButtonBackgroundBrush" Color="#38304F"/>
@@ -22,6 +23,7 @@
             <SolidColorBrush x:Key="ThemeBrush_2563EB" Color="#2563EB"/>
             <SolidColorBrush x:Key="ThemeBrush_26070A12" Color="#26070A12"/>
             <SolidColorBrush x:Key="ThemeBrush_293244" Color="#293244"/>
+            <SolidColorBrush x:Key="ThemeBrush_29334A" Color="#29334A"/>
             <SolidColorBrush x:Key="ThemeBrush_2C3545" Color="#2C3545"/>
             <SolidColorBrush x:Key="ThemeBrush_303744" Color="#303744"/>
             <SolidColorBrush x:Key="ThemeBrush_30394A" Color="#30394A"/>
@@ -34,6 +36,7 @@
             <SolidColorBrush x:Key="ThemeBrush_46536B" Color="#46536B"/>
             <SolidColorBrush x:Key="ThemeBrush_4A5670" Color="#4A5670"/>
             <SolidColorBrush x:Key="ThemeBrush_4B5563" Color="#4B5563"/>
+            <SolidColorBrush x:Key="ThemeBrush_512D38" Color="#512D38"/>
             <SolidColorBrush x:Key="ThemeBrush_5140A5" Color="#5140A5"/>
             <SolidColorBrush x:Key="ThemeBrush_5B3038" Color="#5B3038"/>
             <SolidColorBrush x:Key="ThemeBrush_637083" Color="#637083"/>
@@ -55,6 +58,7 @@
             <SolidColorBrush x:Key="ThemeBrush_A9B8D0" Color="#A9B8D0"/>
             <SolidColorBrush x:Key="ThemeBrush_AAB4C4" Color="#AAB4C4"/>
             <SolidColorBrush x:Key="ThemeBrush_AAB4C5" Color="#AAB4C5"/>
+            <SolidColorBrush x:Key="ThemeBrush_A34B5C" Color="#A34B5C"/>
             <SolidColorBrush x:Key="ThemeBrush_B42331" Color="#B42331"/>
             <SolidColorBrush x:Key="ThemeBrush_CBD5E1" Color="#CBD5E1"/>
             <SolidColorBrush x:Key="ThemeBrush_D1D5DB" Color="#D1D5DB"/>
