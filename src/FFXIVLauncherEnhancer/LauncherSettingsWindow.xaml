@@ -5,16 +5,16 @@
         Title="FFXIV Launcher Enhancer Settings"
         Width="760" Height="780" MinWidth="650" MinHeight="620"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource ThemeBrush_10131B}"
-        Foreground="{DynamicResource ThemeBrush_F3F4F6}"
+        Background="{DynamicResource Brush.Surface.Window}"
+        Foreground="{DynamicResource Brush.Text.Primary}"
         PreviewKeyDown="LauncherSettingsWindow_PreviewKeyDown"
         PreviewKeyUp="LauncherSettingsWindow_PreviewKeyUp"
         Deactivated="LauncherSettingsWindow_Deactivated">
     <Window.Resources>
         <Style TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F9FAFB}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_293244}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,8"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
@@ -25,27 +25,27 @@
         <Style x:Key="ShortcutDeleteButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}">
             <Setter Property="Padding" Value="8,5"/>
             <Setter Property="Margin" Value="0"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_303744}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_4B5563}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_9CA3AF}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.PanelAlt}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
             <Style.Triggers>
                 <Trigger Property="IsEnabled" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_B42331}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_E34B5D}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                    <Setter Property="Background" Value="{DynamicResource Brush.Status.Danger}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Danger}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
         <Style TargetType="{x:Type TabControl}">
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_10131B}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_30394A}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Window}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
         <Style TargetType="{x:Type TabItem}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_AAB4C4}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_30394A}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Panel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
             <Setter Property="Padding" Value="14,9"/>
             <Setter Property="Margin" Value="0,0,6,0"/>
             <Setter Property="Template">
@@ -59,18 +59,18 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
-                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Brush.Accent.Primary}"/>
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Focus}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}"/>
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsMouseOver" Value="True"/>
                                     <Condition Property="IsSelected" Value="False"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource ThemeBrush_252D3C}"/>
-                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Brush.Surface.Raised}"/>
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Focus}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
                             </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -78,14 +78,14 @@
             </Setter>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_374151}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
             <Setter Property="Padding" Value="9,7"/>
         </Style>
         <Style x:Key="SettingsComboItemStyle" TargetType="{x:Type ComboBoxItem}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Panel}"/>
             <Setter Property="Padding" Value="12,9"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">
@@ -97,12 +97,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Brush.Accent.Primary}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Brush.Accent.Selected}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -110,9 +110,9 @@
             </Setter>
         </Style>
         <Style x:Key="SettingsLaunchModeComboStyle" TargetType="{x:Type ComboBox}">
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_4A5670}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="FontSize" Value="14"/>
@@ -131,7 +131,7 @@
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="{x:Type ToggleButton}">
                                         <Border Background="{TemplateBinding Background}">
-                                            <Path Data="M 0 0 L 4 4 L 8 0 Z" Fill="{DynamicResource ThemeBrush_F3F4F6}"
+                                            <Path Data="M 0 0 L 4 4 L 8 0 Z" Fill="{DynamicResource Brush.Text.Primary}"
                                                   Width="9" Height="5" Stretch="Fill"
                                                   HorizontalAlignment="Right" VerticalAlignment="Center"
                                                   Margin="0,0,14,0" IsHitTestVisible="False"/>
@@ -145,11 +145,11 @@
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                               VerticalAlignment="Center"
-                                              TextElement.Foreground="{DynamicResource ThemeBrush_F3F4F6}"/>
+                                              TextElement.Foreground="{DynamicResource Brush.Text.Primary}"/>
                             <Popup x:Name="PART_Popup" Placement="Bottom"
                                    IsOpen="{TemplateBinding IsDropDownOpen}"
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-                                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_4A5670}"
+                                <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Strong}"
                                         BorderThickness="1" CornerRadius="6"
                                         MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
                                         MaxHeight="{TemplateBinding MaxDropDownHeight}">
@@ -162,7 +162,7 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsDropDownOpen" Value="True">
-                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
+                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Focus}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -182,14 +182,14 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Text="Settings" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource ThemeBrush_F3F4F6}" Margin="0,0,0,12"/>
+            <TextBlock Grid.Row="0" Text="Settings" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}" Margin="0,0,0,12"/>
             <TabControl x:Name="SettingsCategoryTabs" Grid.Row="1" Margin="0,0,0,0">
                 <TabItem x:Name="GeneralSettingsTab" Header="General">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="12">                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10" Padding="14">
+                        <StackPanel Margin="12">                <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1" CornerRadius="10" Padding="14">
                     <StackPanel>
                         <TextBlock Text="XIVLauncher" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                        <TextBlock Text="Executable Path" Foreground="{DynamicResource ThemeBrush_CBD5E1}" FontSize="12" Margin="0,0,0,6"/>
+                        <TextBlock Text="Executable Path" Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="12" Margin="0,0,0,6"/>
                         <TextBox x:Name="LauncherPathTextBox" Height="38" VerticalContentAlignment="Center"/>
                         <WrapPanel Margin="0,12,0,0">
                             <Button Content="Detect / Install" Click="DetectButton_Click"/>
@@ -198,12 +198,12 @@
                         </WrapPanel>
                         <CheckBox x:Name="CloseLauncherAfterGameExitCheckBox"
                                   Content="Close the XIVLauncher instance started by Enhancer when the game exits"
-                                  Foreground="{DynamicResource ThemeBrush_E5E7EB}" FontSize="12" Margin="2,16,0,0"/>
+                                  Foreground="{DynamicResource Brush.Text.Primary}" FontSize="12" Margin="2,16,0,0"/>
                         <TextBlock Text="Only the XIVLauncher instance linked to that game process is affected. FFXIV and launchers for other accounts are not affected."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="10" TextWrapping="Wrap" Margin="22,6,0,0"/>
+                                   Foreground="{DynamicResource Brush.Text.Muted}" FontSize="10" TextWrapping="Wrap" Margin="22,6,0,0"/>
                     </StackPanel>
                 </Border>
-                        <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                        <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -212,7 +212,7 @@
                         <StackPanel>
                             <TextBlock Text="Language" FontSize="14" FontWeight="SemiBold"/>
                             <TextBlock Text="Choose the display language for FFXIV Launcher Enhancer."
-                                       Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="10" TextWrapping="Wrap" Margin="0,4,8,0"/>
+                                       Foreground="{DynamicResource Brush.Text.Muted}" FontSize="10" TextWrapping="Wrap" Margin="0,4,8,0"/>
                         </StackPanel>
                         <ComboBox x:Name="LanguageComboBox" Grid.Column="1" Height="38"
                                   Style="{StaticResource SettingsLaunchModeComboStyle}"
@@ -232,20 +232,20 @@
                 <TabItem x:Name="ToolsSettingsTab" Header="Tools">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="12">
-                            <Border Background="{DynamicResource ThemeBrush_191F2B}"
-                                    BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                            <Border Background="{DynamicResource Brush.Surface.Panel}"
+                                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,14">
                                 <StackPanel>
                                     <TextBlock Text="Fake Launch Test Mode" FontSize="16" FontWeight="SemiBold"/>
                                     <TextBlock Text="Run the official Dalamud local Fake Launch mode for testing. It does not use XIVLauncher account credentials or sign in to online services."
-                                               Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11"
+                                               Foreground="{DynamicResource Brush.Text.Muted}" FontSize="11"
                                                TextWrapping="Wrap" Margin="0,6,0,12"/>
                                     <Button x:Name="StartFakeLaunchTestButton" Content="Start Fake Launch (Test)"
                                             Click="StartFakeLaunchTestButton_Click"
                                             HorizontalAlignment="Left"
-                                            Background="{DynamicResource ThemeBrush_5140A5}"
-                                            BorderBrush="{DynamicResource ThemeBrush_8069E8}"
-                                            Foreground="{DynamicResource AccentForegroundBrush}"
+                                            Background="{DynamicResource Brush.Accent.Primary}"
+                                            BorderBrush="{DynamicResource Brush.Accent.Focus}"
+                                            Foreground="{DynamicResource Brush.Text.OnAccent}"
                                             Margin="0"/>
                                 </StackPanel>
                             </Border>
@@ -256,7 +256,7 @@
                 <TabItem x:Name="InterfaceSettingsTab" Header="Interface">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="12">                
-                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -264,16 +264,13 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="Theme" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Choose between dark and light." Foreground="{DynamicResource ThemeBrush_8994A6}"
+                            <TextBlock Text="Choose a complete application theme. All windows and shared controls use the same semantic color system." Foreground="{DynamicResource Brush.Text.Muted}"
                                        FontSize="10" TextWrapping="Wrap" Margin="0,4,8,0"/>
                         </StackPanel>
                         <ComboBox x:Name="ThemeComboBox" Grid.Column="1" Height="38"
                                   Style="{StaticResource SettingsLaunchModeComboStyle}"
-                                  SelectedValuePath="Tag" VerticalAlignment="Center"
-                                  SelectionChanged="ThemeComboBox_SelectionChanged">
-                            <ComboBoxItem Content="Dark" Tag="Dark"/>
-                            <ComboBoxItem Content="Light" Tag="Light"/>
-                        </ComboBox>
+                                  VerticalAlignment="Center"
+                                  SelectionChanged="ThemeComboBox_SelectionChanged"/>
                     </Grid>
                 </Border>
                         </StackPanel>
@@ -281,59 +278,59 @@
                 </TabItem>
                 <TabItem x:Name="UpdatesSettingsTab" Header="Updates &amp; Beta">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="12">                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
+                        <StackPanel Margin="12">                <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
                     <StackPanel>
                         <TextBlock Text="Updates" FontSize="16" FontWeight="SemiBold"/>
-                        <TextBlock Text="Check whether a new version of FFXIV Launcher Enhancer is available." Foreground="{DynamicResource ThemeBrush_8994A6}"
+                        <TextBlock Text="Check whether a new version of FFXIV Launcher Enhancer is available." Foreground="{DynamicResource Brush.Text.Muted}"
                                    FontSize="11" Margin="0,5,0,10"/>
                         <Button x:Name="SyncAccountsNowButton" Content="Sync XIVLauncher Accounts Now" Click="SyncAccountsNowButton_Click"
                                 HorizontalAlignment="Left" Margin="0,0,0,12"/>
                         <TextBlock Text="Accounts are synced automatically when Enhancer starts. Use this button to manually reload them when needed."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                   Foreground="{DynamicResource Brush.Text.Muted}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <CheckBox x:Name="AutoCheckForUpdatesCheckBox"
                                   Content="Check for updates and notify me when the app starts"
-                                  Foreground="{DynamicResource ThemeBrush_E5E7EB}" FontSize="12" Margin="2,0,0,11"/>
+                                  Foreground="{DynamicResource Brush.Text.Primary}" FontSize="12" Margin="2,0,0,11"/>
                         <Button x:Name="CheckForUpdatesButton" Content="Check for Updates" Click="CheckForUpdatesButton_Click"
-                                HorizontalAlignment="Left" Background="{DynamicResource ThemeBrush_5140A5}" Margin="0" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                                HorizontalAlignment="Left" Background="{DynamicResource Brush.Accent.Primary}" Margin="0" Foreground="{DynamicResource Brush.Text.OnAccent}"/>
                         <TextBlock Text="You can re-enable update notifications here after choosing Never Remind."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
-                         <Border x:Name="StableBetaChannelPanel" Background="{DynamicResource ThemeBrush_111722}"
-                                 BorderBrush="{DynamicResource ThemeBrush_5140A5}" BorderThickness="1" CornerRadius="8"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                         <Border x:Name="StableBetaChannelPanel" Background="{DynamicResource Brush.Surface.Input}"
+                                 BorderBrush="{DynamicResource Brush.Accent.Primary}" BorderThickness="1" CornerRadius="8"
                                  Padding="12" Margin="0,14,0,0">
                              <StackPanel>
                                  <TextBlock Text="Beta Channel" FontSize="14" FontWeight="SemiBold"/>
                                  <CheckBox x:Name="EnableBetaChannelCheckBox"
                                            Content="Enable the Beta channel (try features before their stable release)"
-                                           Foreground="{DynamicResource ThemeBrush_E5E7EB}" FontSize="12" Margin="2,10,0,0"
+                                           Foreground="{DynamicResource Brush.Text.Primary}" FontSize="12" Margin="2,10,0,0"
                                            Checked="BetaChannelCheckBox_Changed"
                                            Unchecked="BetaChannelCheckBox_Changed"/>
                                  <TextBlock Text="Before installing Beta, Enhancer backs up its settings, isolated plugin profiles, and game session records. Beta is installed in a separate folder and will not overwrite Stable."
-                                            Foreground="{DynamicResource ThemeBrush_AAB4C5}" FontSize="11" TextWrapping="Wrap"
+                                            Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="11" TextWrapping="Wrap"
                                             Margin="22,6,0,10"/>
                                  <Button x:Name="InstallBetaButton" Content="Back Up Data &amp; Install Latest Beta"
                                          Click="InstallBetaButton_Click" HorizontalAlignment="Left"
-                                         Background="{DynamicResource ThemeBrush_5140A5}" BorderBrush="{DynamicResource ThemeBrush_8069E8}" Margin="0"
-                                         IsEnabled="False" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                                         Background="{DynamicResource Brush.Accent.Primary}" BorderBrush="{DynamicResource Brush.Accent.Focus}" Margin="0"
+                                         IsEnabled="False" Foreground="{DynamicResource Brush.Text.OnAccent}"/>
                              </StackPanel>
                          </Border>
 
-                         <Border x:Name="BetaRollbackPanel" Background="{DynamicResource ThemeBrush_211922}"
-                                 BorderBrush="{DynamicResource ThemeBrush_65404C}" BorderThickness="1" CornerRadius="8"
+                         <Border x:Name="BetaRollbackPanel" Background="{DynamicResource Brush.Status.DangerSurface}"
+                                 BorderBrush="{DynamicResource Brush.Status.DangerBorder}" BorderThickness="1" CornerRadius="8"
                                  Padding="12" Margin="0,14,0,0" Visibility="Collapsed">
                              <StackPanel>
                                  <TextBlock Text="Return to Stable" FontSize="14" FontWeight="SemiBold"/>
                                  <TextBlock x:Name="RollbackBackupStatusTextBlock"
                                             Text="No valid Stable backup was found."
-                                            Foreground="{DynamicResource ThemeBrush_AAB4C5}" FontSize="11" TextWrapping="Wrap"
+                                            Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,7,0,10"/>
                                  <TextBlock Text="This restores the Stable settings and plugin profiles backed up before switching to Beta, then launches Stable. Beta data remains in its separate folder and is not merged into Stable."
-                                            Foreground="{DynamicResource ThemeBrush_AAB4C5}" FontSize="11" TextWrapping="Wrap"
+                                            Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="11" TextWrapping="Wrap"
                                             Margin="0,0,0,10"/>
                                  <Button x:Name="RollbackToStableButton"
                                          Content="Restore Backup &amp; Return to Stable"
                                          Click="RollbackToStableButton_Click"
-                                         HorizontalAlignment="Left" Background="{DynamicResource ThemeBrush_3A252E}"
-                                         BorderBrush="{DynamicResource ThemeBrush_88505E}" Margin="0" IsEnabled="False"/>
+                                         HorizontalAlignment="Left" Background="{DynamicResource Brush.Status.DangerSurface}"
+                                         BorderBrush="{DynamicResource Brush.Status.DangerBorder}" Margin="0" IsEnabled="False"/>
                              </StackPanel>
                          </Border>
                     </StackPanel>
@@ -343,16 +340,16 @@
                 </TabItem>
                 <TabItem x:Name="ShortcutsSettingsTab" Header="Shortcuts">
                     <ScrollViewer x:Name="SettingsScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="12">                <Border x:Name="QuickLinksSettingsPanel" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_2C3545}"
+                        <StackPanel Margin="12">                <Border x:Name="QuickLinksSettingsPanel" Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Subtle}"
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
                     <StackPanel>
                         <TextBlock Text="Shortcuts" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="Manage every shortcut in one place. Choose a recommended website or add your own custom link."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,6"/>
+                                   Foreground="{DynamicResource Brush.Text.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,6"/>
                         <TextBlock Text="Hold Ctrl + Shift to unlock shortcut deletion."
-                                   Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                   Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <ListBox x:Name="CustomLinksListBox" Height="285" PreviewMouseWheel="CustomLinksListBox_PreviewMouseWheel"
-                                 Background="{DynamicResource ThemeBrush_111722}" BorderBrush="{DynamicResource ThemeBrush_374151}" Foreground="{DynamicResource ThemeBrush_F3F4F6}"
+                                 Background="{DynamicResource Brush.Surface.Input}" BorderBrush="{DynamicResource Brush.Border.Default}" Foreground="{DynamicResource Brush.Text.Primary}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -378,7 +375,7 @@
                                             <CheckBox.Style>
                                                 <Style TargetType="{x:Type CheckBox}">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_D1D5DB}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Border.Default}"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding TargetType}" Value="Program">
                                                             <Setter Property="Visibility" Value="Visible"/>
@@ -388,18 +385,18 @@
                                             </CheckBox.Style>
                                         </CheckBox>
                                         <StackPanel Grid.Column="4" Margin="4,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="Shortcut Color" Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="10" Margin="0,0,0,3"/>
+                                            <TextBlock Text="Shortcut Color" Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="10" Margin="0,0,0,3"/>
                                             <WrapPanel>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_7256D8}" Tag="#7256D8" Click="ShortcutColorSwatchButton_Click" ToolTip="#7256D8" Foreground="{DynamicResource AccentForegroundBrush}"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_2563EB}" Tag="#2563EB" Click="ShortcutColorSwatchButton_Click" ToolTip="#2563EB"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_0891B2}" Tag="#0891B2" Click="ShortcutColorSwatchButton_Click" ToolTip="#0891B2"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_059669}" Tag="#059669" Click="ShortcutColorSwatchButton_Click" ToolTip="#059669"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource ThemeBrush_D97706}" Tag="#D97706" Click="ShortcutColorSwatchButton_Click" ToolTip="#D97706"/>
-                                                <Button Width="16" Height="16" Padding="0" Margin="0" Background="{DynamicResource ThemeBrush_DC2626}" Tag="#DC2626" Click="ShortcutColorSwatchButton_Click" ToolTip="#DC2626"/>
+                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource Brush.Palette.Violet}" Tag="#7256D8" Click="ShortcutColorSwatchButton_Click" ToolTip="#7256D8" Foreground="{DynamicResource Brush.Text.OnAccent}"/>
+                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource Brush.Palette.Blue}" Tag="#2563EB" Click="ShortcutColorSwatchButton_Click" ToolTip="#2563EB"/>
+                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource Brush.Palette.Cyan}" Tag="#0891B2" Click="ShortcutColorSwatchButton_Click" ToolTip="#0891B2"/>
+                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource Brush.Palette.Green}" Tag="#059669" Click="ShortcutColorSwatchButton_Click" ToolTip="#059669"/>
+                                                <Button Width="16" Height="16" Padding="0" Margin="0,0,4,0" Background="{DynamicResource Brush.Palette.Amber}" Tag="#D97706" Click="ShortcutColorSwatchButton_Click" ToolTip="#D97706"/>
+                                                <Button Width="16" Height="16" Padding="0" Margin="0" Background="{DynamicResource Brush.Palette.Red}" Tag="#DC2626" Click="ShortcutColorSwatchButton_Click" ToolTip="#DC2626"/>
                                             </WrapPanel>
                                             <Grid Margin="0,3,0,0">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <Border Width="18" Height="18" CornerRadius="3" BorderBrush="{DynamicResource ThemeBrush_637083}" BorderThickness="1"
+                                                <Border Width="18" Height="18" CornerRadius="3" BorderBrush="{DynamicResource Brush.Text.Muted}" BorderThickness="1"
                                                         Background="{Binding Color, Converter={StaticResource HexColorBrushConverter}}"/>
                                                 <TextBox Grid.Column="1" Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}"
                                                          CharacterCasing="Upper" MaxLength="9" Height="25" Padding="4,2" ToolTip="#RRGGBB"/>
@@ -411,7 +408,7 @@
                         </ListBox>
                         <TextBlock Text="Add Shortcut" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0"/>
                         <TextBlock Text="Select a recommended website or create a custom shortcut."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,10"/>
+                                   Foreground="{DynamicResource Brush.Text.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,10"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="220"/>
@@ -437,7 +434,7 @@
                                      Height="38" VerticalContentAlignment="Center"
                                      Margin="0,0,7,0" ToolTip="Shortcut Display Name"/>
                             <Button Grid.Column="2" Content="＋ Add Shortcut" Click="AddQuickLinkButton_Click"
-                                    Height="38" Margin="0" Background="{DynamicResource ThemeBrush_5140A5}" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                                    Height="38" Margin="0" Background="{DynamicResource Brush.Accent.Primary}" Foreground="{DynamicResource Brush.Text.OnAccent}"/>
                         </Grid>
                         <Grid Margin="0,8,0,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -447,7 +444,7 @@
                                     Visibility="Collapsed" Margin="8,0,0,0"/>
                         </Grid>
                         <TextBlock Text="Web shortcuts use http:// or https://. Local programs can be opened here or started with the game."
-                                   Foreground="{DynamicResource ThemeBrush_8994A6}" FontSize="10" Margin="0,8,0,0"/>
+                                   Foreground="{DynamicResource Brush.Text.Muted}" FontSize="10" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
                         </StackPanel>
@@ -458,7 +455,7 @@
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Cancel" Click="CancelButton_Click"/>
-            <Button Content="Save Settings" Click="SaveButton_Click" Margin="0" Background="{DynamicResource ThemeBrush_7256D8}" Foreground="{DynamicResource AccentForegroundBrush}"/>
+            <Button Content="Save Settings" Click="SaveButton_Click" Margin="0" Background="{DynamicResource Brush.Palette.Violet}" Foreground="{DynamicResource Brush.Text.OnAccent}"/>
         </StackPanel>
     </Grid>
 </Window>

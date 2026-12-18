@@ -69,7 +69,8 @@ public partial class LauncherSettingsWindow : Window
         LanguageComboBox.SelectedValue = SelectedLanguage;
         SelectedTheme = ThemeService.Normalize(theme);
         _initialTheme = SelectedTheme;
-        ThemeComboBox.SelectedValue = SelectedTheme;
+        ThemeComboBox.ItemsSource = ThemeService.AvailableThemes;
+        ThemeComboBox.SelectedItem = SelectedTheme;
         Closed += (_, _) =>
         {
             if (!_themeCommitted)
@@ -148,7 +149,7 @@ public partial class LauncherSettingsWindow : Window
         if (!IsLoaded)
             return;
 
-        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedItem?.ToString());
         ThemeService.Apply(SelectedTheme);
     }
 
@@ -674,7 +675,7 @@ public partial class LauncherSettingsWindow : Window
         AutoCheckForUpdates = AutoCheckForUpdatesCheckBox.IsChecked == true;
         EnableBetaChannel = EnableBetaChannelCheckBox.IsChecked == true;
         SelectedLanguage = LocalizationService.Normalize(LanguageComboBox.SelectedValue?.ToString());
-        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedValue?.ToString());
+        SelectedTheme = ThemeService.Normalize(ThemeComboBox.SelectedItem?.ToString());
         ThemeService.Apply(SelectedTheme);
         _themeCommitted = true;
         BuiltInQuickLinks = _builtInLinks.Select(x => x.Clone()).ToList();

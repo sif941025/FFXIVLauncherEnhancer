@@ -1,0 +1,63 @@
+# AI Collaboration Log — FFXIV Launcher Enhancer
+
+This file is the canonical handoff record for AI-assisted development. Update it when architecture, workflows, compatibility rules or current branch state materially changes. Do not treat chat history as the source of truth.
+
+## Current working rules
+
+- Active development branch: `work/screenshot-hotkey`.
+- Do not commit feature work directly to `main` or `beta` unless the project owner explicitly requests it.
+- Do not publish a Beta/Stable release unless the project owner explicitly says to publish.
+- Keep unrelated changes isolated and use small, descriptive commits.
+- Before editing, fetch the current branch head and inspect the latest implementation; do not assume a prior chat summary is newer than Git.
+- After editing, run the relevant session tests and inspect CI. Report unverified Windows/game behavior honestly.
+
+## UI theme architecture
+
+**Decision:** The UI uses a three-layer theme system.
+
+1. Theme definitions: `Styles/Themes/Theme.Dark.xaml`, `Theme.Light.xaml`, and future theme dictionaries.
+2. Semantic design tokens: `Brush.Surface.*`, `Brush.Border.*`, `Brush.Text.*`, `Brush.Accent.*`, `Brush.Status.*`, `Brush.Palette.*`, `Brush.Button.Disabled.*`, and `Color.*`.
+3. Shared component styles: `Styles/ThemeControlStyles.xaml` and `Styles/RefinedButtonStyles.xaml`.
+
+`App.xaml` loads the selected theme dictionary before the shared styles. `ThemeService.Apply` swaps the dictionary in `Application.Current.Resources.MergedDictionaries`. Colors must be referenced with `DynamicResource` so an in-place theme preview updates already-open windows.
+
+New feature XAML must not use raw HEX colors or the compatibility keys named `ThemeBrush_HEX`. Standard controls should use the shared styles. Use `Button.Primary`, `Button.Secondary` or `Button.Danger` for explicit action roles.
+
+## Compatibility and migration
+
+The old HEX-named brush keys remain temporarily inside the theme dictionaries as a compatibility bridge. They are not a supported API for new code. Remove them only after checking all XAML and C# lookups across the full repository.
+
+## Validation contract
+
+- `ThemeTokenValidationTests.Run()` is part of the session test runner.
+- Both theme dictionaries must provide all required semantic keys.
+- All `Brush.*` and `Color.*` references in feature XAML must exist in every registered theme.
+- Feature XAML must not contain legacy `ThemeBrush_` references or literal HEX values for visual properties.
+- Primary, secondary, on-accent and status text contrast pairs must reach at least 4.5:1.
+- Disabled text is exempt from the normal-text WCAG ratio and must remain visibly disabled but legible.
+
+## Current task status — semantic theme rollout
+
+- Added Dark and Light semantic theme resource dictionaries.
+- Replaced the old runtime HEX-to-HEX LightPalette conversion with validated ResourceDictionary swapping.
+- Added shared semantic Button variants and moved shared control styles to semantic tokens.
+- Migrated application windows/dialogs to semantic token references.
+- Settings theme choices are supplied by `ThemeService.AvailableThemes`.
+- Added automated tests and CI checks for token completeness, XAML references, hard-coded visual colors and contrast.
+- Added `docs/UI_THEME_GUIDELINES.md` as the contributor instructions for future AI and human developers.
+
+## Important implementation notes for the next AI
+
+- WPF theme colors must use `DynamicResource`, not `StaticResource`, when they must change after the window has been created.
+- A ResourceDictionary swap changes only the active theme dictionary. Do not remove the shared component dictionaries from `App.xaml`.
+- WPF properties expecting `Color` use `Color.*`; properties expecting a brush use `Brush.*`.
+- When adding a theme, add its XAML dictionary and register it in `ThemeService.AvailableThemes`. Do not add a separate hard-coded ComboBox list.
+- The legacy aliases in the theme dictionaries are intentionally temporary.
+- No release should be created for this theme task without explicit owner approval.
+
+## Open verification items
+
+- Run Windows CI after committing this branch update.
+- Inspect Dark and Light themes in the actual WPF application, especially ComboBox popup, TextBox selection/caret, disabled buttons, DataGrid, OTP status colors and modal dialogs.
+- Verify live theme preview and cancellation restore the original theme.
+- Confirm all color contrast tests pass in CI.

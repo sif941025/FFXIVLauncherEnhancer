@@ -4,13 +4,13 @@
         Title="Character Settings Sync"
         Height="900" Width="900" MinHeight="720" MinWidth="760"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource ThemeBrush_10131B}"
-        Foreground="{DynamicResource ThemeBrush_F3F4F6}">
+        Background="{DynamicResource Brush.Surface.Window}"
+        Foreground="{DynamicResource Brush.Text.Primary}">
     <Window.Resources>
         <Style TargetType="{x:Type Button}" BasedOn="{StaticResource RefinedButtonStyle}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F9FAFB}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_293244}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B465B}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="13,8"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
@@ -18,15 +18,15 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style TargetType="{x:Type TextBox}">
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_374151}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
             <Setter Property="Padding" Value="9,7"/>
         </Style>
         <Style x:Key="CharacterSyncComboBoxItemStyle" TargetType="{x:Type ComboBoxItem}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_191F2B}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_191F2B}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Panel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.Panel}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="12,10"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -45,15 +45,15 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ThemeBrush_5140A5}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Brush.Accent.Primary}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ThemeBrush_38304F}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Brush.Accent.Selected}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_687386}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Disabled}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -61,9 +61,9 @@
             </Setter>
         </Style>
         <Style x:Key="CharacterSyncComboBoxStyle" TargetType="{x:Type ComboBox}">
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush_111722}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_F3F4F6}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_4A5670}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="9,7"/>
             <Setter Property="MinHeight" Value="36"/>
@@ -94,7 +94,7 @@
                                             <Border Background="{TemplateBinding Background}">
                                                 <Grid>
                                                     <Path Data="M 0 0 L 4 4 L 8 0 Z"
-                                                          Fill="{DynamicResource ThemeBrush_F3F4F6}"
+                                                          Fill="{DynamicResource Brush.Text.Primary}"
                                                           Width="9" Height="5"
                                                           Stretch="Fill"
                                                           HorizontalAlignment="Right"
@@ -117,7 +117,7 @@
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   RecognizesAccessKey="True"
-                                                  TextElement.Foreground="{DynamicResource ThemeBrush_F3F4F6}"/>
+                                                  TextElement.Foreground="{DynamicResource Brush.Text.Primary}"/>
                             </Grid>
                             <Popup x:Name="PART_Popup"
                                    Placement="Bottom"
@@ -126,8 +126,8 @@
                                    Focusable="False"
                                    PopupAnimation="Fade">
                                 <Border x:Name="DropDownBorder"
-                                        Background="{DynamicResource ThemeBrush_191F2B}"
-                                        BorderBrush="{DynamicResource ThemeBrush_4A5670}"
+                                        Background="{DynamicResource Brush.Surface.Panel}"
+                                        BorderBrush="{DynamicResource Brush.Border.Strong}"
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
@@ -143,11 +143,11 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsDropDownOpen" Value="True">
-                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{DynamicResource ThemeBrush_8069E8}"/>
+                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Focus}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ComboBorder" Property="Opacity" Value="0.55"/>
-                                <Setter TargetName="SelectionPresenter" Property="TextElement.Foreground" Value="{DynamicResource ThemeBrush_8994A6}"/>
+                                <Setter TargetName="SelectionPresenter" Property="TextElement.Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -156,7 +156,7 @@
         </Style>
         <Style TargetType="{x:Type ComboBox}" BasedOn="{StaticResource CharacterSyncComboBoxStyle}"/>
         <Style TargetType="{x:Type CheckBox}">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_E5E7EB}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
             <Setter Property="Margin" Value="4,5,12,5"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
@@ -171,15 +171,15 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock Text="Character Settings Sync" FontSize="24" FontWeight="Bold"
-                       Foreground="{DynamicResource ThemeBrush_F9FAFB}"/>
+                       Foreground="{DynamicResource Brush.Text.Primary}"/>
             <TextBlock Text="Copy a complete character folder to another character, including all files and subfolders, with a full backup for restore."
-                       Margin="0,6,0,0" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
+                       Margin="0,6,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_34425B}"
+                <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="Character data directory" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -195,7 +195,7 @@
                         </Grid>
                         <TextBlock Text="Enhancer only scans direct FFXIV_CHR folders in this directory. Folder IDs are shown until you assign friendly names."
                                    Margin="0,7,0,0" FontSize="11" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource ThemeBrush_8996AA}"/>
+                                   Foreground="{DynamicResource Brush.Text.Muted}"/>
                     </StackPanel>
                 </Border>
 
@@ -204,7 +204,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_34425B}"
+                    <Border Grid.Column="0" Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                             BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,6,0">
                         <StackPanel>
                             <TextBlock Text="Source character" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -213,18 +213,18 @@
                             <Button x:Name="SaveSourceSnapshotButton" Content="Save Full Folder Snapshot"
                                     Click="SaveSourceSnapshotButton_Click" Margin="0,10,0,0"/>
                             <TextBlock x:Name="SourceSnapshotStatusTextBlock" Text="No snapshot information loaded."
-                                       Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="11"
+                                       Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Grid.Column="1" Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_34425B}"
+                    <Border Grid.Column="1" Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                             BorderThickness="1" CornerRadius="10" Padding="14" Margin="6,0,0,0">
                         <StackPanel>
                             <TextBlock Text="Target character" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <ComboBox x:Name="TargetCharacterComboBox" DisplayMemberPath="DisplayName"
                                       SelectionChanged="TargetCharacterComboBox_SelectionChanged"/>
                             <TextBlock Text="Friendly character name (optional)" Margin="0,10,0,4"
-                                       FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"/>
+                                       FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -238,23 +238,23 @@
                     </Border>
                 </Grid>
 
-                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_34425B}"
+                <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="Full character folder sync" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5"/>
                         <TextBlock Text="The entire FFXIV_CHR folder is captured and copied, including all DAT files, unknown files and nested folders. Matching paths on the target are overwritten; files that exist only on the target are kept."
-                                   FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                   FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}" TextWrapping="Wrap" Margin="0,0,0,7"/>
                         <TextBlock Text="Includes gear sets, macros, HUD, hotbars, key bindings, character settings, item sort data and the log folder. Chat history in log is copied too. The target folder ID is kept; only its contents are updated."
-                                   FontSize="11" Foreground="{DynamicResource ThemeBrush_F5C86B}" TextWrapping="Wrap"/>
+                                   FontSize="11" Foreground="{DynamicResource Brush.Status.Warning}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
-                <Border Background="{DynamicResource ThemeBrush_191F2B}" BorderBrush="{DynamicResource ThemeBrush_34425B}"
+                <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Default}"
                         BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="Optional: sync automatically before login" FontSize="14" FontWeight="SemiBold"/>
                         <TextBlock Text="Link an XIVLauncher account to its remembered character folder. When you click Launch Game, Enhancer copies the latest full source character folder into the target before opening XIVLauncher. The remembered character name and world are checked each time."
-                                   FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
+                                   FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,5,0,10"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -264,12 +264,12 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                <TextBlock Text="XIVLauncher account" FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,0,0,4"/>
+                                <TextBlock Text="XIVLauncher account" FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,0,0,4"/>
                                 <ComboBox x:Name="AccountSyncComboBox" DisplayMemberPath="DisplayName"
                                           SelectionChanged="AccountSyncComboBox_SelectionChanged"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                <TextBlock Text="Target character folder" FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Target character folder" FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,0,0,4"/>
                                 <ComboBox x:Name="AccountTargetFolderComboBox" DisplayMemberPath="DisplayName"/>
                             </StackPanel>
                             <Button Grid.Column="2" Content="Link" Click="SaveAccountMappingButton_Click"
@@ -278,10 +278,10 @@
                                     VerticalAlignment="Bottom" Margin="0"/>
                         </Grid>
                         <TextBlock x:Name="AccountMappingStatusTextBlock" Text="No automatic account mapping selected."
-                                   FontSize="11" Foreground="{DynamicResource ThemeBrush_AAB4C4}"
+                                   FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,8,0,0"/>
                         <TextBlock Text="Automatic sync copies all files and subfolders, including local chat history. It is skipped or blocked if the remembered character no longer matches the saved mapping. Close all FFXIV clients before launching with auto-sync enabled."
-                                   FontSize="11" Foreground="{DynamicResource ThemeBrush_F5C86B}"
+                                   FontSize="11" Foreground="{DynamicResource Brush.Status.Warning}"
                                    TextWrapping="Wrap" Margin="0,5,0,0"/>
                     </StackPanel>
                 </Border>
@@ -290,11 +290,11 @@
 
         <StackPanel Grid.Row="2" Margin="0,14,0,0">
             <TextBlock x:Name="StatusTextBlock" Text="Ready." TextWrapping="Wrap"
-                       Foreground="{DynamicResource ThemeBrush_AAB4C4}" FontSize="12" Margin="0,0,0,10"/>
+                       Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="12" Margin="0,0,0,10"/>
             <WrapPanel HorizontalAlignment="Right">
                 <Button x:Name="ApplySnapshotButton" Content="Copy Full Folder to Target"
-                        Click="ApplySnapshotButton_Click" Background="{DynamicResource ThemeBrush_5140A5}"
-                        BorderBrush="{DynamicResource ThemeBrush_8069E8}"/>
+                        Click="ApplySnapshotButton_Click" Background="{DynamicResource Brush.Accent.Primary}"
+                        BorderBrush="{DynamicResource Brush.Accent.Focus}"/>
                 <Button x:Name="RestoreBackupButton" Content="Restore Latest Backup"
                         Click="RestoreBackupButton_Click"/>
                 <Button Content="Close" Click="CloseButton_Click" Margin="0"/>

@@ -104,6 +104,9 @@ foreach (var test in restartDecisionCases)
 }
 Console.WriteLine($"Restart decision checks: {restartDecisionCases.Length - restartDecisionCases.Count(test => GameSessionTracker.ShouldRelaunchAfterClose(test.Sessions, test.RequestedMode) != test.Expected)}/{restartDecisionCases.Length} passed.");
 
+var themeFailures = ThemeTokenValidationTests.Run();
+failures += themeFailures;
+
 var profileFailures = RunDalamudProfileTests();
 failures += profileFailures;
 

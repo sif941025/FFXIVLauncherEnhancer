@@ -99,3 +99,7 @@ Custom dev-plugin paths outside the standard profile folder remain external refe
 - TexTools `xivModdingFramework` 固定於 3.1.1.7（commit `25b3ae72099c12915eb68a574d1e2b40cee0d1c9`），採 GPL-3.0。整合後的 Enhancer 發布亦採 GPL-3.0；請以 `git clone --recurse-submodules` 取得完整對應原始碼。詳見 `LICENSE`、`THIRD_PARTY_NOTICES.md` 與 `docs/RESOURCE_LOADER_PLAN.md`。
 
 The session test suite covers profile copying, blank profile creation, installed and dev plugin isolation, configuration-path rebasing, account assignment, deletion fallback, and duplicate-name validation.
+
+## UI theme system (semantic design tokens)
+
+New UI must use semantic theme resources and shared WPF component styles. See [UI Theme Guidelines](docs/UI_THEME_GUIDELINES.md). Cross-AI development decisions and current handoff notes are maintained in [AI_LOG.md](AI_LOG.md).
