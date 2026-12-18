@@ -61,3 +61,10 @@ The old HEX-named brush keys remain temporarily inside the theme dictionaries as
 - Inspect Dark and Light themes in the actual WPF application, especially ComboBox popup, TextBox selection/caret, disabled buttons, DataGrid, OTP status colors and modal dialogs.
 - Verify live theme preview and cancellation restore the original theme.
 - Confirm all color contrast tests pass in CI.
+
+## CI verification note — 2026-12-18
+
+- Draft PR #64 was opened against `beta` solely to run the Windows CI workflow; it is not merged and no release is published.
+- First PR run `50364340140` failed in the session-test compile because the full-folder snapshot manifest expected `List<string>` while the enumerator exposed `IReadOnlyList<string>`. Fixed by materializing the directory list with `.ToList()` in both snapshot and backup manifests (commit `c9e7bd7`).
+- Second PR run `50364728310` passed the session test suite, including ThemeTokenValidationTests (log reports `Theme token and contrast checks: 0 failure(s)`). It then failed WPF compilation with CS1525 at the final Traditional Chinese localization tuple: a trailing comma remained after the last argument to `CreateMap(...)`. Remove this final comma; ordinary entries between arguments still keep commas.
+- Do not state the Windows publish/build passed until a subsequent PR run completes successfully.
