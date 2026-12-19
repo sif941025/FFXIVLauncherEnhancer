@@ -293,7 +293,8 @@ public sealed class CharacterSyncService
     public CharacterSyncResult ApplyFullFolderSnapshot(
         string snapshotDirectory,
         string dataDirectory,
-        string targetFolderId)
+        string targetFolderId,
+        IEnumerable<string>? selectedFileNames = null)
     {
         var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
         var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
@@ -305,16 +306,37 @@ public sealed class CharacterSyncService
         if (string.Equals(sourceId, target.Id, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The source and target are the same character. Choose a different target.");
 
+        var availableEntries = manifest.Files
+            .Select(entry => (Entry: entry, RelativePath: NormalizeRelativePath(entry.Name)))
+            .ToDictionary(item => item.RelativePath, item => item.Entry, StringComparer.OrdinalIgnoreCase);
+
+        var selectedPaths = (selectedFileNames ?? availableEntries.Keys)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(NormalizeRelativePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (selectedPaths.Count == 0)
+            throw new InvalidOperationException("Select at least one file to copy.");
+
+        var missingFiles = selectedPaths
+            .Where(name => !availableEntries.ContainsKey(name))
+            .ToList();
+        if (missingFiles.Count > 0)
+            throw new InvalidOperationException(
+                "The source snapshot does not contain: " + string.Join(", ", missingFiles) +
+                ". Refresh the preview and select from the current source files.");
+
+        var filesToApply = selectedPaths.Select(name => availableEntries[name]).ToList();
         var payloadDirectory = Path.Combine(snapshotPath, "payload");
         ValidateSnapshotPayload(payloadDirectory, manifest.Files, manifest.Directories);
 
+        // A complete target backup is retained even for a selective copy so Restore
+        // can return the target to its exact pre-sync state.
         var backupDirectory = CreateFullFolderBackup(target, sourceId);
         try
         {
-            foreach (var relativeDirectory in manifest.Directories)
-                Directory.CreateDirectory(ResolveRelativePath(target.Path, relativeDirectory));
-
-            foreach (var entry in manifest.Files)
+            foreach (var entry in filesToApply)
             {
                 var sourcePath = ResolveRelativePath(payloadDirectory, entry.Name);
                 var targetPath = ResolveRelativePath(target.Path, entry.Name);
@@ -323,8 +345,8 @@ public sealed class CharacterSyncService
 
             return new CharacterSyncResult(
                 backupDirectory,
-                manifest.Files.Count,
-                manifest.Files.Select(entry => entry.Name).ToList(),
+                filesToApply.Count,
+                filesToApply.Select(entry => NormalizeRelativePath(entry.Name)).ToList(),
                 backupDirectory);
         }
         catch (Exception applyException)
@@ -336,15 +358,86 @@ public sealed class CharacterSyncService
             catch (Exception rollbackException)
             {
                 throw new IOException(
-                    "Applying the full character folder failed, and automatic rollback also failed. The full target backup remains at: " +
+                    "Applying the selected character files failed, and automatic rollback also failed. The full target backup remains at: " +
                     backupDirectory + Environment.NewLine + rollbackException.Message,
                     new AggregateException(applyException, rollbackException));
             }
 
             throw new IOException(
-                "Applying the full character folder failed. The target was restored from its complete pre-sync backup.",
+                "Applying the selected character files failed. The target was restored from its complete pre-sync backup.",
                 applyException);
         }
+    }
+
+    public string GetFullFolderSnapshotSourceFolderId(string snapshotDirectory)
+    {
+        var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
+        var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
+        if (!manifest.FullFolder)
+            throw new InvalidOperationException("The selected snapshot is not a full-folder snapshot.");
+
+        return NormalizeCharacterFolderId(manifest.SourceFolderId);
+    }
+
+    public CharacterSyncFilePreviewPlan GetFullFolderSnapshotPreview(
+        string snapshotDirectory,
+        string dataDirectory,
+        IEnumerable<string> targetFolderIds)
+    {
+        ArgumentNullException.ThrowIfNull(targetFolderIds);
+
+        var snapshotPath = EnsureSnapshotPath(snapshotDirectory);
+        var manifest = ReadManifest<SnapshotManifest>(Path.Combine(snapshotPath, "manifest.json"));
+        if (!manifest.FullFolder)
+            throw new InvalidOperationException("The selected snapshot is not a full-folder snapshot.");
+
+        var sourceId = NormalizeCharacterFolderId(manifest.SourceFolderId);
+        var payloadDirectory = Path.Combine(snapshotPath, "payload");
+        ValidateSnapshotPayload(payloadDirectory, manifest.Files, manifest.Directories);
+
+        var availableTargets = new List<CharacterSyncFolder>();
+        var missingTargetCount = 0;
+        var uniqueTargetIds = targetFolderIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var targetId in uniqueTargetIds)
+        {
+            try
+            {
+                var target = FindCharacterFolder(dataDirectory, targetId);
+                if (string.Equals(sourceId, target.Id, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The master character cannot also be a sync target.");
+
+                availableTargets.Add(target);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                missingTargetCount++;
+            }
+        }
+
+        var files = manifest.Files
+            .Select(entry =>
+            {
+                var relativePath = NormalizeRelativePath(entry.Name);
+                var existingCount = availableTargets.Count(target =>
+                    File.Exists(ResolveRelativePath(target.Path, relativePath)));
+                return new CharacterSyncFilePreview(
+                    relativePath,
+                    entry.Length,
+                    existingCount,
+                    availableTargets.Count);
+            })
+            .OrderBy(file => file.RelativePath, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return new CharacterSyncFilePreviewPlan(
+            sourceId,
+            files,
+            availableTargets.Count,
+            missingTargetCount);
     }
 
     public CharacterSyncResult CreateSnapshot(
@@ -1009,6 +1102,18 @@ public sealed class CharacterSyncService
 }
 
 public sealed record CharacterSyncFolder(string Id, string Path, DateTime LastUpdatedUtc);
+
+public sealed record CharacterSyncFilePreview(
+    string RelativePath,
+    long Length,
+    int ExistingTargetCount,
+    int AvailableTargetCount);
+
+public sealed record CharacterSyncFilePreviewPlan(
+    string SourceFolderId,
+    IReadOnlyList<CharacterSyncFilePreview> Files,
+    int AvailableTargetCount,
+    int MissingTargetCount);
 
 public sealed record CharacterSyncResult(
     string Location,
