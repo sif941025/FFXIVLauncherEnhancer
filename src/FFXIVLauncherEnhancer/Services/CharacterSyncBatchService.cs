@@ -2,11 +2,6 @@ using FFXIVLauncherEnhancer.Models;
 
 namespace FFXIVLauncherEnhancer.Services;
 
-/// <summary>
-/// Creates one fresh full-folder snapshot from the selected master character, then applies it
-/// independently to each explicit target. Each target receives its own complete backup and
-/// rollback boundary; a failed target does not prevent later targets from being attempted.
-/// </summary>
 public sealed class CharacterSyncBatchService
 {
     private readonly CharacterSyncService _characterSync;
@@ -19,27 +14,59 @@ public sealed class CharacterSyncBatchService
     public CharacterSyncBatchResult SyncEnabledTargets(
         string dataDirectory,
         string sourceFolderId,
-        IEnumerable<CharacterSyncTarget> targets) =>
-        SyncTargets(dataDirectory, sourceFolderId, targets.Where(target => target.AutoSyncEnabled));
+        IEnumerable<CharacterSyncTarget> targets,
+        IEnumerable<string>? selectedFileNames = null) =>
+        SyncTargets(
+            dataDirectory,
+            sourceFolderId,
+            targets.Where(target => target.AutoSyncEnabled),
+            selectedFileNames);
 
     public CharacterSyncBatchResult SyncTargets(
         string dataDirectory,
         string sourceFolderId,
-        IEnumerable<CharacterSyncTarget> targets)
+        IEnumerable<CharacterSyncTarget> targets,
+        IEnumerable<string>? selectedFileNames = null)
     {
-        ArgumentNullException.ThrowIfNull(targets);
-
-        var selectedTargets = targets
-            .Where(target => target is not null)
-            .GroupBy(target => target.FolderId?.Trim() ?? string.Empty, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
-            .ToList();
-
+        var selectedTargets = NormalizeTargets(targets);
         if (selectedTargets.Count == 0)
             throw new InvalidOperationException("No character sync targets were selected.");
 
         var source = _characterSync.FindCharacterFolder(dataDirectory, sourceFolderId);
         var snapshot = _characterSync.CreateFullFolderSnapshot(dataDirectory, source.Id);
+        return SyncSnapshotTargets(snapshot.Location, dataDirectory, selectedTargets, selectedFileNames);
+    }
+
+    public CharacterSyncBatchResult SyncSnapshotTargets(
+        string snapshotDirectory,
+        string dataDirectory,
+        IEnumerable<CharacterSyncTarget> targets,
+        IEnumerable<string>? selectedFileNames = null)
+    {
+        var selectedTargets = NormalizeTargets(targets);
+        if (selectedTargets.Count == 0)
+            throw new InvalidOperationException("No character sync targets were selected.");
+
+        var sourceId = _characterSync.GetFullFolderSnapshotSourceFolderId(snapshotDirectory);
+        var availableFiles = _characterSync.GetSnapshotFileNames(snapshotDirectory);
+        var availableFileSet = new HashSet<string>(availableFiles, StringComparer.OrdinalIgnoreCase);
+
+        // An automatic-sync preference can outlive a source file. Ignore stale
+        // saved paths, but fail before touching any target if none remain.
+        var filesToCopy = selectedFileNames is null
+            ? availableFiles
+            : selectedFileNames
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name.Trim().Replace('\\', '/'))
+                .Where(availableFileSet.Contains)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+        if (filesToCopy.Count == 0)
+            throw new InvalidOperationException(
+                "None of the saved selected files exist in the current master character snapshot. Open Character Sync and choose the files to copy.");
+
         var results = new List<CharacterSyncTargetResult>(selectedTargets.Count);
 
         foreach (var target in selectedTargets)
@@ -52,7 +79,7 @@ public sealed class CharacterSyncBatchService
                 continue;
             }
 
-            if (string.Equals(source.Id, targetId, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(sourceId, targetId, StringComparison.OrdinalIgnoreCase))
             {
                 results.Add(new CharacterSyncTargetResult(targetId, false, 0, null,
                     "The master character cannot also be a sync target."));
@@ -61,7 +88,11 @@ public sealed class CharacterSyncBatchService
 
             try
             {
-                var applied = _characterSync.ApplyFullFolderSnapshot(snapshot.Location, dataDirectory, targetId);
+                var applied = _characterSync.ApplyFullFolderSnapshot(
+                    snapshotDirectory,
+                    dataDirectory,
+                    targetId,
+                    filesToCopy);
                 target.LastSyncedUtc = DateTimeOffset.UtcNow;
                 results.Add(new CharacterSyncTargetResult(
                     targetId,
@@ -76,7 +107,17 @@ public sealed class CharacterSyncBatchService
             }
         }
 
-        return new CharacterSyncBatchResult(source.Id, snapshot.Location, results);
+        return new CharacterSyncBatchResult(sourceId, snapshotDirectory, results);
+    }
+
+    private static List<CharacterSyncTarget> NormalizeTargets(IEnumerable<CharacterSyncTarget> targets)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        return targets
+            .Where(target => target is not null)
+            .GroupBy(target => target.FolderId?.Trim() ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList();
     }
 }
 
