@@ -76,7 +76,7 @@ public static class LocalizationService
         ("Delete", "削除"),
         ("Move up", "上へ移動"),
         ("Move down", "下へ移動"),
-        ("Use the arrows to change the order shown on the main screen.", "矢印を使ってメイン画面に表示される順序を変更できます。")
+        ("Use the arrows to change the order shown on the main screen.", "矢印を使ってメイン画面に表示される順序を変更できます。"),
         ("Settings saved.", "設定を保存しました。"),
         ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
         ("FFXIV Launcher Enhancer Settings", "FFXIV Launcher Enhancerの設定"),
@@ -476,7 +476,7 @@ public static class LocalizationService
         ("Delete", "Löschen"),
         ("Move up", "Nach oben"),
         ("Move down", "Nach unten"),
-        ("Use the arrows to change the order shown on the main screen.", "Mit den Pfeilen kannst du die Reihenfolge auf dem Hauptbildschirm ändern.")
+        ("Use the arrows to change the order shown on the main screen.", "Mit den Pfeilen kannst du die Reihenfolge auf dem Hauptbildschirm ändern."),
         ("Settings saved.", "Einstellungen gespeichert."),
         ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
         ("FFXIV Launcher Enhancer Settings", "Einstellungen für FFXIV Launcher Enhancer"),
@@ -876,7 +876,7 @@ public static class LocalizationService
         ("Delete", "Supprimer"),
         ("Move up", "Monter"),
         ("Move down", "Descendre"),
-        ("Use the arrows to change the order shown on the main screen.", "Utilisez les flèches pour modifier l’ordre affiché sur l’écran principal.")
+        ("Use the arrows to change the order shown on the main screen.", "Utilisez les flèches pour modifier l’ordre affiché sur l’écran principal."),
         ("Settings saved.", "Paramètres enregistrés."),
         ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
         ("FFXIV Launcher Enhancer Settings", "Paramètres de FFXIV Launcher Enhancer"),
@@ -1276,7 +1276,7 @@ public static class LocalizationService
         ("Delete", "刪除"),
         ("Move up", "上移"),
         ("Move down", "下移"),
-        ("Use the arrows to change the order shown on the main screen.", "使用箭頭即可調整捷徑在主畫面上的顯示順序。")
+        ("Use the arrows to change the order shown on the main screen.", "使用箭頭即可調整捷徑在主畫面上的顯示順序。"),
         ("Settings saved.", "設定已儲存。"),
         ("FFXIV Launcher Enhancer", "FFXIV Launcher Enhancer"),
         ("FFXIV Launcher Enhancer Settings", "FFXIV Launcher Enhancer 設定"),
