@@ -8,7 +8,7 @@ public static class CharacterSyncFileCatalog
 {
     public static string GetPurpose(string relativePath)
     {
-        var normalized = (relativePath ?? string.Empty).Replace('\\\\', '/');
+        var normalized = (relativePath ?? string.Empty).Replace('\\', '/');
         if (normalized.StartsWith("log/", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(normalized, "log", StringComparison.OrdinalIgnoreCase))
         {
