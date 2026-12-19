@@ -65,13 +65,42 @@ public static class CharacterSyncBatchServiceTests
             Check("disabled targets remain untouched by batch synchronization",
                 File.ReadAllText(Path.Combine(targetB, "ADDON.DAT")) == "old-b", ref failures);
 
+            File.WriteAllText(Path.Combine(targetA, "HOTBAR.DAT"), "target-local-hotbars");
+            File.WriteAllText(Path.Combine(targetA, "log", "chat.txt"), "target-local-chat");
+            File.WriteAllText(Path.Combine(source, "ADDON.DAT"), "master-v3");
+            var selective = batch.SyncEnabledTargets(
+                data, sourceId, [targetAConfig, targetBConfig], ["ADDON.DAT"]);
+            Check("batch sync copies only the saved selected file list",
+                selective.Success && selective.TotalFilesCopied == 1 &&
+                File.ReadAllText(Path.Combine(targetA, "ADDON.DAT")) == "master-v3",
+                ref failures);
+            Check("batch sync leaves unchecked hotbars and chat history untouched",
+                File.ReadAllText(Path.Combine(targetA, "HOTBAR.DAT")) == "target-local-hotbars" &&
+                File.ReadAllText(Path.Combine(targetA, "log", "chat.txt")) == "target-local-chat",
+                ref failures);
+
+            var beforeInvalidSelection = File.ReadAllText(Path.Combine(targetA, "ADDON.DAT"));
+            var invalidSelectionRejected = false;
+            try
+            {
+                batch.SyncTargets(data, sourceId, [targetAConfig], ["missing/not-in-source.dat"]);
+            }
+            catch (InvalidOperationException)
+            {
+                invalidSelectionRejected = true;
+            }
+            Check("a selection with no files in the source is rejected before target changes",
+                invalidSelectionRejected &&
+                File.ReadAllText(Path.Combine(targetA, "ADDON.DAT")) == beforeInvalidSelection,
+                ref failures);
+
             var sourceAsTarget = new CharacterSyncTarget { FolderId = sourceId, AutoSyncEnabled = true };
             var sameSourceBatch = batch.SyncTargets(data, sourceId, [sourceAsTarget, targetAConfig]);
             Check("the master folder cannot overwrite itself and other targets still run",
                 sameSourceBatch.FailureCount == 1 && sameSourceBatch.SuccessCount == 1, ref failures);
 
             Console.WriteLine();
-            Console.WriteLine($"Character Sync batch checks: {10 - failures}/10 passed.");
+            Console.WriteLine($"Character Sync batch checks: {13 - failures}/13 passed.");
             return failures;
         }
         catch (Exception ex)
