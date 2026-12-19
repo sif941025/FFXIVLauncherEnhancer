@@ -86,6 +86,14 @@ public static class CharacterSyncServiceTests
             Assert(service.GetSnapshotDirectoryNames(fullSnapshot.Location).Contains("log"),
                 "full-folder snapshot records subdirectories", ref failures);
 
+            var preview = service.GetFullFolderSnapshotPreview(fullSnapshot.Location, data, [targetId]);
+            var addonPreview = preview.Files.Single(file => file.RelativePath == "ADDON.DAT");
+            var goldSaucerPreview = preview.Files.Single(file => file.RelativePath == "GS.DAT");
+            Assert(preview.Files.Count == fullFiles.Count && preview.AvailableTargetCount == 1,
+                "file preview lists every source file and counts available target folders", ref failures);
+            Assert(addonPreview.ExistingTargetCount == 1 && goldSaucerPreview.ExistingTargetCount == 0,
+                "file preview distinguishes files to overwrite from files to create", ref failures);
+
             File.WriteAllText(Path.Combine(target, "ADDON.DAT"), "target-hud-before-full-sync");
             var fullApplied = service.ApplyFullFolderSnapshot(fullSnapshot.Location, data, targetId);
             Assert(File.ReadAllText(Path.Combine(target, "ADDON.DAT")) == "source-hud",
@@ -106,6 +114,25 @@ public static class CharacterSyncServiceTests
                 "full-folder restore removes files introduced after the backup", ref failures);
             Assert(File.ReadAllText(Path.Combine(target, "target-only.txt")) == "preserve-me",
                 "full-folder restore preserves original target-only files", ref failures);
+
+            Directory.CreateDirectory(Path.Combine(target, "log"));
+            File.WriteAllText(Path.Combine(target, "GS.DAT"), "target-gold-saucer");
+            File.WriteAllText(Path.Combine(target, "log", "chat-history.txt"), "target-chat-history");
+            var selectiveApplied = service.ApplyFullFolderSnapshot(
+                fullSnapshot.Location, data, targetId, ["ADDON.DAT"]);
+            Assert(File.ReadAllText(Path.Combine(target, "ADDON.DAT")) == "source-hud",
+                "selective full-folder apply copies the checked file", ref failures);
+            Assert(File.ReadAllText(Path.Combine(target, "GS.DAT")) == "target-gold-saucer" &&
+                   File.ReadAllText(Path.Combine(target, "log", "chat-history.txt")) == "target-chat-history",
+                "unchecked root and nested files remain unchanged on the target", ref failures);
+            Assert(Directory.Exists(selectiveApplied.BackupPath),
+                "selective file sync still creates a complete target backup", ref failures);
+
+            _ = service.RestoreLatestBackup(data, targetId);
+            Assert(File.ReadAllText(Path.Combine(target, "ADDON.DAT")) == "target-hud-before-full-sync" &&
+                   File.ReadAllText(Path.Combine(target, "GS.DAT")) == "target-gold-saucer" &&
+                   File.ReadAllText(Path.Combine(target, "log", "chat-history.txt")) == "target-chat-history",
+                "restore returns every file to its exact pre-selective-sync state", ref failures);
 
             var sameCharacterRejected = false;
             try
@@ -130,7 +157,7 @@ public static class CharacterSyncServiceTests
             Assert(outsideRootRejected, "apply rejects snapshots outside managed storage", ref failures);
 
             Console.WriteLine();
-            Console.WriteLine($"Character Sync checks: {29 - failures}/29 passed.");
+            Console.WriteLine($"Character Sync checks: {35 - failures}/35 passed.");
             return failures;
         }
         catch (Exception ex)
