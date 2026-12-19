@@ -40,7 +40,8 @@ $xamlFiles = @(
     "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml",
     "src/FFXIVLauncherEnhancer/SelectableErrorDialog.xaml",
     "src/FFXIVLauncherEnhancer/UpdateAvailableDialog.xaml",
-    "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml"
+    "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml",
+    "src/FFXIVLauncherEnhancer/CharacterSyncFilePreviewWindow.xaml"
 )
 
 $languageNames = @("Deutsch", "Français", "English", "日本語", "繁體中文")
@@ -76,6 +77,7 @@ $sourceFiles = @(
     "src/FFXIVLauncherEnhancer/DalamudProfileManagementWindow.xaml.cs",
     "src/FFXIVLauncherEnhancer/AddOtpAccountDialog.xaml.cs",
     "src/FFXIVLauncherEnhancer/CharacterSyncWindow.xaml.cs",
+    "src/FFXIVLauncherEnhancer/CharacterSyncFilePreviewWindow.xaml.cs",
     "src/FFXIVLauncherEnhancer/Services/LauncherUiAutomationService.cs",
     "src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs",
     "src/FFXIVLauncherEnhancer/Services/DalamudInjectionService.cs",
