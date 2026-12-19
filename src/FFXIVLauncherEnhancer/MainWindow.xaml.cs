@@ -1175,7 +1175,10 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException(L("No master character is configured. Open Character Sync and select a master character first."));
 
             var batch = new CharacterSyncBatchService().SyncEnabledTargets(
-                dataDirectory, sourceId, _settings.CharacterSyncTargets);
+                dataDirectory,
+                sourceId,
+                _settings.CharacterSyncTargets,
+                _settings.CharacterSyncSelectedFiles);
 
             _settings.CharacterDataDirectoryPath = dataDirectory;
             SaveSettings();
