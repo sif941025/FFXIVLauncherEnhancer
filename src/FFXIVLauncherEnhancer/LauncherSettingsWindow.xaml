@@ -360,6 +360,8 @@
                                                Foreground="{DynamicResource Brush.Text.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,5"/>
                                     <TextBlock Text="Hold Ctrl + Shift to unlock shortcut deletion."
                                                Foreground="{DynamicResource Brush.Text.Secondary}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                    <TextBlock Text="Use the arrows to change the order shown on the main screen."
+                                               Foreground="{DynamicResource Brush.Text.Muted}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                     <ListBox x:Name="CustomLinksListBox" Height="240" PreviewMouseWheel="CustomLinksListBox_PreviewMouseWheel"
                                              Background="{DynamicResource Brush.Surface.Input}" BorderBrush="{DynamicResource Brush.Border.Default}" Foreground="{DynamicResource Brush.Text.Primary}"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
@@ -367,25 +369,32 @@
                                             <DataTemplate>
                                                 <Grid Margin="3,2" Height="36" HorizontalAlignment="Stretch">
                                                     <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="48"/>
                                                         <ColumnDefinition Width="58"/>
                                                         <ColumnDefinition Width="130"/>
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="128"/>
                                                         <ColumnDefinition Width="92"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Button Grid.Column="0" Content="Delete" Tag="{Binding}" Width="52" Height="30"
+                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <Button Content="↑" Tag="{Binding}" Width="21" Height="28" Padding="0" Margin="0,0,2,0"
+                                                                FontSize="13" Click="MoveQuickLinkUpButton_Click" ToolTip="Move up"/>
+                                                        <Button Content="↓" Tag="{Binding}" Width="21" Height="28" Padding="0"
+                                                                FontSize="13" Click="MoveQuickLinkDownButton_Click" ToolTip="Move down"/>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Content="Delete" Tag="{Binding}" Width="52" Height="30"
                                                             Padding="6,2" FontSize="11"
                                                             Click="RemoveQuickLinkButton_Click"
                                                             IsEnabled="{Binding ShortcutDeleteUnlocked, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                             Style="{StaticResource ShortcutDeleteButtonStyle}"/>
-                                                    <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                    <TextBox Grid.Column="2" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
                                                              Height="30" Padding="6,2" VerticalContentAlignment="Center"
                                                              Margin="5,0" ToolTip="Button Label"/>
-                                                    <TextBox Grid.Column="2" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
+                                                    <TextBox Grid.Column="3" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
                                                              Height="30" Padding="7,2" VerticalContentAlignment="Center"
                                                              HorizontalAlignment="Stretch" Margin="0,0,5,0"
                                                              ToolTip="https://... or local program path"/>
-                                                    <CheckBox Grid.Column="3" Content="Start with game"
+                                                    <CheckBox Grid.Column="4" Content="Start with game"
                                                               IsChecked="{Binding LaunchOnGameStart, UpdateSourceTrigger=PropertyChanged}"
                                                               Width="120" FontSize="10.5"
                                                               HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -401,7 +410,7 @@
                                                             </Style>
                                                         </CheckBox.Style>
                                                     </CheckBox>
-                                                    <Grid Grid.Column="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Grid Grid.Column="5" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                         <ToggleButton x:Name="ShortcutColorPickerToggle" Width="84" Height="30"
                                                                       Padding="5,2" FontSize="11"
                                                                       Background="{DynamicResource Brush.Surface.Raised}"

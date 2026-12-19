@@ -207,6 +207,12 @@
             <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Settings" Click="SettingsButton_Click" Margin="0" Padding="16,9" VerticalAlignment="Center"/>
             <Button x:Name="ModsButton" DockPanel.Dock="Right" Content="Mods" Click="ModsButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center"/>
             <Button x:Name="CharacterSyncButton" DockPanel.Dock="Right" Content="Character Sync" Click="CharacterSyncButton_Click" Margin="0,0,8,0" Padding="12,9" Width="142" VerticalAlignment="Center"/>
+            <Button x:Name="OpenXivLauncherQuickLinkButton" DockPanel.Dock="Right"
+                    Content="XIVLauncher" Click="OpenXivLauncherQuickLinkButton_Click"
+                    Padding="13,9" Margin="0,0,8,0" VerticalAlignment="Center"
+                    Background="{DynamicResource Brush.Palette.Teal}" BorderBrush="{DynamicResource Brush.Palette.TealBorder}"
+                    Foreground="{DynamicResource Brush.Text.OnAccent}"
+                    ToolTip="Open the official XIVLauncher without auto-login to manage its settings and accounts."/>
             <Button x:Name="BetaUpdateButton" DockPanel.Dock="Right" Content="Update Beta" Click="BetaUpdateButton_Click" Margin="0,0,8,0" Padding="16,9" VerticalAlignment="Center" Background="{DynamicResource Brush.Accent.Primary}" Foreground="{DynamicResource Brush.Text.OnAccent}" BorderBrush="{DynamicResource Brush.Accent.Focus}" Visibility="Collapsed"/>
         </DockPanel>
 
@@ -389,12 +395,6 @@
                            Foreground="{DynamicResource Brush.Status.Warning}" FontSize="11" TextWrapping="Wrap"
                            Margin="2,7,2,0"/>
                 <WrapPanel VerticalAlignment="Center" Margin="0,12,0,0">
-                <Button x:Name="OpenXivLauncherQuickLinkButton"
-                        Content="XIVLauncher" Click="OpenXivLauncherQuickLinkButton_Click"
-                        Padding="13,10" Margin="0,0,8,8" Height="38"
-                        Background="{DynamicResource Brush.Palette.Teal}" BorderBrush="{DynamicResource Brush.Palette.TealBorder}"
-                        Foreground="{DynamicResource Brush.Text.OnAccent}"
-                        ToolTip="Open the official XIVLauncher without auto-login to manage its settings and accounts."/>
                 <ItemsControl x:Name="CustomQuickLinksItemsControl" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
