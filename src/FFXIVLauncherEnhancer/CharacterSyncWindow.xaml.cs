@@ -33,6 +33,7 @@ public partial class CharacterSyncWindow : Window
         _batch = new CharacterSyncBatchService(_service);
         _settings.CharacterFolderLabels ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         _settings.CharacterSyncTargets ??= [];
+        _settings.CharacterSyncSelectedFiles ??= ["ADDON.DAT", "HOTBAR.DAT", "KEYBIND.DAT"];
         _settings.CharacterSyncAccountMappings ??= [];
 
         if (CharacterSyncSettingsMigration.MigrateLegacyAccountMappings(_settings))
@@ -50,6 +51,7 @@ public partial class CharacterSyncWindow : Window
         AutoSyncBeforeLaunchCheckBox.IsChecked = _settings.CharacterSyncAutoSyncBeforeLaunch;
 
         RefreshCharacters();
+        UpdateSelectedFilesStatus();
     }
 
     private string L(string text) => LocalizationService.Translate(text, _settings.Language);
@@ -83,17 +85,6 @@ public partial class CharacterSyncWindow : Window
             L("FFXIV is running"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning) == MessageBoxResult.Yes;
-    }
-
-    private bool ConfirmSyncTargets(int targetCount)
-    {
-        var answer = MessageBox.Show(
-            this,
-            F("Copy the latest complete folder from the master character to {0} target character(s)? Matching files will be overwritten. Target-only files are kept. Each target receives a complete backup first. All nested folders, including local chat history, are included.", targetCount),
-            L("Confirm character sync"),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        return answer == MessageBoxResult.Yes;
     }
 
     private CharacterFolderChoice? SelectedSource => SourceCharacterComboBox.SelectedItem as CharacterFolderChoice;
@@ -151,6 +142,7 @@ public partial class CharacterSyncWindow : Window
             UpdateTargetLabelText();
             UpdateSnapshotStatus();
             RefreshTargetChoices();
+            UpdateSelectedFilesStatus();
 
             if (_characters.Count == 0)
                 StatusTextBlock.Text = L("No FFXIV_CHR character folders were found. Check the directory or choose another folder.");
@@ -419,6 +411,70 @@ public partial class CharacterSyncWindow : Window
         RunManualSync(enabled);
     }
 
+    private void ChooseFilesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var source = SelectedSource;
+        if (source is null)
+        {
+            StatusTextBlock.Text = L("Select a master character first.");
+            return;
+        }
+
+        try
+        {
+            SaveCurrentPreferences();
+            _settings.CharacterSyncSourceFolderId = source.Id;
+            var dataDirectory = CharacterDataDirectoryTextBox.Text.Trim();
+            var snapshot = _service.CreateFullFolderSnapshot(dataDirectory, source.Id);
+            var previewWindow = CreateFilePreviewWindow(
+                snapshot,
+                _settings.CharacterSyncTargets.ToList(),
+                isSyncAction: false);
+
+            if (previewWindow.ShowDialog() != true)
+                return;
+
+            _settings.CharacterSyncSelectedFiles = previewWindow.SelectedFiles.ToList();
+            _saveSettings();
+            UpdateSelectedFilesStatus();
+            StatusTextBlock.Text = L("Character Sync file selection was saved.");
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = L("Unable to prepare the source file preview.") + " " + ex.Message;
+            MessageBox.Show(this, L(ex.Message), L("Character Settings Sync"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private CharacterSyncFilePreviewWindow CreateFilePreviewWindow(
+        CharacterSyncResult snapshot,
+        IReadOnlyList<CharacterSyncTarget> targets,
+        bool isSyncAction)
+    {
+        var targetIds = targets.Select(target => target.FolderId).ToList();
+        var plan = _service.GetFullFolderSnapshotPreview(
+            snapshot.Location,
+            CharacterDataDirectoryTextBox.Text.Trim(),
+            targetIds);
+
+        var targetNames = targets.Select(target =>
+            _settings.CharacterFolderLabels.TryGetValue(target.FolderId, out var label) &&
+            !string.IsNullOrWhiteSpace(label)
+                ? label
+                : target.FolderId).ToList();
+
+        return new CharacterSyncFilePreviewWindow(
+            plan,
+            _settings.CharacterSyncSelectedFiles,
+            targetNames,
+            isSyncAction,
+            _settings.Language)
+        {
+            Owner = this
+        };
+    }
+
     private void RunManualSync(IReadOnlyList<CharacterSyncTarget> targets)
     {
         var source = SelectedSource;
@@ -431,15 +487,37 @@ public partial class CharacterSyncWindow : Window
         if (targets.Count == 0 || !ConfirmContinueWhileGameRunning())
             return;
 
-        if (!ConfirmSyncTargets(targets.Count))
-            return;
-
         try
         {
             SaveCurrentPreferences();
             _settings.CharacterSyncSourceFolderId = source.Id;
-            var result = _batch.SyncTargets(
-                CharacterDataDirectoryTextBox.Text.Trim(), source.Id, targets);
+            var dataDirectory = CharacterDataDirectoryTextBox.Text.Trim();
+
+            // Create one immutable source snapshot before opening the preview. The
+            // exact files and sizes shown to the player are the files later applied.
+            var snapshot = _service.CreateFullFolderSnapshot(dataDirectory, source.Id);
+            UpdateSnapshotStatus();
+
+            var previewWindow = CreateFilePreviewWindow(snapshot, targets, isSyncAction: true);
+            if (previewWindow.ShowDialog() != true)
+                return;
+
+            var selectedFiles = previewWindow.SelectedFiles;
+            if (selectedFiles.Count == 0)
+            {
+                StatusTextBlock.Text = L("Select at least one file to continue.");
+                return;
+            }
+
+            _settings.CharacterSyncSelectedFiles = selectedFiles.ToList();
+            _saveSettings();
+            UpdateSelectedFilesStatus();
+
+            var result = _batch.SyncSnapshotTargets(
+                snapshot.Location,
+                dataDirectory,
+                targets,
+                selectedFiles);
             _saveSettings();
             UpdateSnapshotStatus();
             RefreshTargetChoices();
@@ -451,6 +529,14 @@ public partial class CharacterSyncWindow : Window
             MessageBox.Show(this, L(ex.Message), L("Character sync failed"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private void UpdateSelectedFilesStatus()
+    {
+        var count = _settings.CharacterSyncSelectedFiles?.Count ?? 0;
+        SelectedFilesStatusTextBlock.Text = F(
+            "Selected for sync: {0} file(s). Automatic sync before launch uses this saved selection.",
+            count);
     }
 
     private void ShowBatchResult(CharacterSyncBatchResult result)
