@@ -273,10 +273,23 @@
                         <TextBlock Text="The master character is the single source of truth. Every target in this list can be updated from it; no XIVLauncher account-to-character detection is required."
                                    FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,5,0,8"/>
-                        <CheckBox x:Name="AutoSyncBeforeLaunchCheckBox"
-                                  Content="Automatically sync enabled targets before launching FFXIV"
-                                  Click="AutoSyncBeforeLaunchCheckBox_Click"
-                                  Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="AutoSyncBeforeLaunchCheckBox" Grid.Column="0"
+                                      Content="Automatically sync enabled targets before launching FFXIV"
+                                      Click="AutoSyncBeforeLaunchCheckBox_Click"
+                                      Margin="0,0,8,0"/>
+                            <Button x:Name="ChooseFilesButton" Grid.Column="1"
+                                    Content="Choose files..." Click="ChooseFilesButton_Click"
+                                    Margin="0" Padding="12,6"/>
+                        </Grid>
+                        <TextBlock x:Name="SelectedFilesStatusTextBlock"
+                                   Text="Selected for sync: 3 file(s). Automatic sync before launch uses this saved selection."
+                                   FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   TextWrapping="Wrap" Margin="2,0,2,8"/>
                         <ListView x:Name="SyncTargetsListView" Height="165"
                                   SelectionMode="Single"
                                   ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -307,9 +320,9 @@
                                    Text="No sync targets have been added."
                                    FontSize="11" Foreground="{DynamicResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap" Margin="0,8,0,0"/>
-                        <TextBlock Text="Full-folder sync overwrites matching files and copies all subfolders, including local chat history. Each target is fully backed up before it is changed. Targets with automatic sync disabled are not copied during launch-time sync."
-                                   FontSize="11" Foreground="{DynamicResource Brush.Status.Warning}"
-                                   TextWrapping="Wrap" Margin="0,5,0,0"/>
+                        <TextBlock Text="Only checked files are copied. Unchecked files and files that exist only in the target remain unchanged. Each target is fully backed up before changes. Automatic sync before launch uses the saved checked-file selection."
+                                    FontSize="11" Foreground="{DynamicResource Brush.Status.Warning}"
+                                    TextWrapping="Wrap" Margin="0,5,0,0"/>
                     </StackPanel>
                 </Border>
             </StackPanel>
