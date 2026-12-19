@@ -582,6 +582,30 @@ public partial class LauncherSettingsWindow : Window
         }
     }
 
+    private void MoveQuickLinkUpButton_Click(object sender, RoutedEventArgs e) =>
+        MoveQuickLink(sender, -1);
+
+    private void MoveQuickLinkDownButton_Click(object sender, RoutedEventArgs e) =>
+        MoveQuickLink(sender, 1);
+
+    private void MoveQuickLink(object sender, int offset)
+    {
+        if (sender is not FrameworkElement element ||
+            element.Tag is not QuickLinkSetting link)
+            return;
+
+        var currentIndex = _customLinks.IndexOf(link);
+        var targetIndex = currentIndex + offset;
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= _customLinks.Count)
+            return;
+
+        // ObservableCollection.Move keeps the persisted collection order and updates
+        // the settings list immediately without recreating the edited shortcut.
+        _customLinks.Move(currentIndex, targetIndex);
+        CustomLinksListBox.SelectedItem = link;
+        CustomLinksListBox.ScrollIntoView(link);
+    }
+
     private void RemoveQuickLinkButton_Click(object sender, RoutedEventArgs e)
     {
         if (!ShortcutDeleteUnlocked)
