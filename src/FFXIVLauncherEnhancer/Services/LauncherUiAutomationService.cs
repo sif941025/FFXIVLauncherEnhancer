@@ -22,7 +22,7 @@ public sealed class LauncherUiAutomationService
         LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
 
     private const int MaximumAutomaticOtpLoginAttempts = 3;
-    private static readonly TimeSpan OtpAuthenticationResultTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan OtpAuthenticationResultTimeout = TimeSpan.FromSeconds(30);
 
     public async Task<LoginAutomationResult> ClickLoginAndHandleOtpAsync(
         Process launchedProcess,
@@ -920,7 +920,11 @@ public sealed class LauncherUiAutomationService
         {
             var title = root.Current.Name;
             if (!string.IsNullOrWhiteSpace(title))
-                segments.Add(title);
+            {
+                segments.AddRange(title.Split(
+                    new[] { '\r', '\n' },
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
         }
         catch
         {
@@ -939,7 +943,11 @@ public sealed class LauncherUiAutomationService
                 {
                     var name = descendants[i].Current.Name;
                     if (!string.IsNullOrWhiteSpace(name) && name.Length <= 2_000)
-                        segments.Add(name.Trim());
+                    {
+                        segments.AddRange(name.Split(
+                            new[] { '\r', '\n' },
+                            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    }
                 }
                 catch
                 {
