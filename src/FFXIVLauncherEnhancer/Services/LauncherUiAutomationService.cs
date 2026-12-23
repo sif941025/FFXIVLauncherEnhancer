@@ -21,6 +21,9 @@ public sealed class LauncherUiAutomationService
     private static string F(string template, params object?[] args) =>
         LocalizationService.Format(template, LocalizationService.CurrentLanguage, args);
 
+    private const int MaximumAutomaticOtpLoginAttempts = 3;
+    private static readonly TimeSpan OtpAuthenticationResultTimeout = TimeSpan.FromSeconds(30);
+
     public async Task<LoginAutomationResult> ClickLoginAndHandleOtpAsync(
         Process launchedProcess,
         string? otpSecret,
@@ -28,9 +31,97 @@ public sealed class LauncherUiAutomationService
         IProgress<string>? status = null,
         CancellationToken cancellationToken = default)
     {
-        var processId = launchedProcess.Id;
-        status?.Report(L("Waiting for the XIVLauncher window launched by this session..."));
+        if (string.IsNullOrWhiteSpace(otpSecret))
+        {
+            return await ClickLoginAndHandleOtpOnceAsync(
+                launchedProcess, otpSecret, launchMode, status, cancellationToken);
+        }
 
+        var processId = launchedProcess.Id;
+
+        for (var attempt = 1; attempt <= MaximumAutomaticOtpLoginAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            status?.Report(F(
+                "Automatic OTP login attempt {0} of {1}...",
+                attempt, MaximumAutomaticOtpLoginAttempts));
+
+            var result = await ClickLoginAndHandleOtpOnceAsync(
+                launchedProcess, otpSecret, launchMode, status, cancellationToken);
+
+            // If the OTP dialog stayed open, XIVLauncher did not accept the
+            // submitted value (for example, it may be the last successful code).
+            // Keep the same dialog open and retry with the next time window.
+            if (!result.OtpSubmitted)
+            {
+                if (result.LoginFlowStarted &&
+                    FindOtpWindow(processId) != IntPtr.Zero &&
+                    attempt < MaximumAutomaticOtpLoginAttempts)
+                {
+                    status?.Report(L("XIVLauncher kept the OTP dialog open. Waiting for a fresh code before retrying..."));
+                    await WaitForNextOtpPeriodAsync(cancellationToken);
+                    continue;
+                }
+
+                if (result.LoginFlowStarted &&
+                    FindOtpWindow(processId) != IntPtr.Zero &&
+                    attempt == MaximumAutomaticOtpLoginAttempts)
+                {
+                    return new LoginAutomationResult(false, false, true,
+                        L("Automatic OTP entry failed after 3 attempts. The OTP dialog is still open; check the authenticator code and try again manually."));
+                }
+
+                return result;
+            }
+
+            // XIVLauncher closes the OTP dialog before it sends the credentials
+            // to Square Enix. Only an explicit OTP rejection in the resulting
+            // error dialog is treated as a retryable authentication failure.
+            var errorWindow = await WaitForOtpAuthenticationErrorWindowAsync(
+                processId, OtpAuthenticationResultTimeout, cancellationToken);
+
+            if (errorWindow == IntPtr.Zero)
+                return result;
+
+            if (attempt == MaximumAutomaticOtpLoginAttempts)
+            {
+                return new LoginAutomationResult(false, false, true,
+                    L("XIVLauncher rejected the OTP after 3 attempts. Automatic login was stopped. Check that your authenticator clock is synchronized and try again."));
+            }
+
+            status?.Report(L("XIVLauncher rejected the OTP. Reopening the login options and retrying with a fresh code..."));
+            DismissOtpAuthenticationErrorWindow(errorWindow);
+            await WaitForNextOtpPeriodAsync(cancellationToken);
+        }
+
+        return new LoginAutomationResult(false, false, true,
+            L("Automatic OTP login failed after 3 attempts. Please check your authenticator and try again."));
+    }
+
+    private async Task<LoginAutomationResult> ClickLoginAndHandleOtpOnceAsync(
+        Process launchedProcess,
+        string? otpSecret,
+        LaunchMode launchMode,
+        IProgress<string>? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var processId = launchedProcess.Id;
+
+        // A previous OTP submission can leave the modal open when XIVLauncher
+        // rejects the value locally (for example, a duplicate successful code).
+        // Check for it before waiting for the main window, which is disabled
+        // while the modal dialog is open.
+        if (!string.IsNullOrWhiteSpace(otpSecret))
+        {
+            var alreadyOpenOtp = FindOtpWindow(processId);
+            if (alreadyOpenOtp != IntPtr.Zero)
+            {
+                status?.Report(L("XIVLauncher is requesting OTP verification. Filling in the code..."));
+                return await FillOtpAsync(alreadyOpenOtp, otpSecret, cancellationToken);
+            }
+        }
+
+        status?.Report(L("Waiting for the XIVLauncher window launched by this session..."));
         var mainWindow = await WaitForMainWindowAsync(
             launchedProcess, TimeSpan.FromSeconds(LoginWindowTimeoutSeconds), status, cancellationToken);
 
@@ -40,8 +131,7 @@ public sealed class LauncherUiAutomationService
                 L("XIVLauncher did not finish its update check and display an interactive login form within 5 minutes. Check for update errors or confirmation dialogs. Enhancer did not click any unidentified buttons."));
         }
 
-        // --autologin can start the native login flow immediately. Check for an
-        // OTP dialog before trying to click the main login button.
+        // The OTP prompt may have appeared while the main window was loading.
         if (!string.IsNullOrWhiteSpace(otpSecret))
         {
             var preOpenedOtp = FindOtpWindow(processId);
@@ -720,38 +810,237 @@ public sealed class LauncherUiAutomationService
             var otpTextBox = FindOtpTextBox(otpRoot);
             if (otpTextBox is null)
                 return new LoginAutomationResult(true, false, true,
-                    L("The OTP window was found, but its input field could not be identified. Enter the code shown in Enhancer manually."));
+                    L("The OTP window was found, but its input field could not be identified."));
 
-            var valuePattern = (ValuePattern)otpTextBox.GetCurrentPattern(ValuePattern.Pattern);
-            var code = TotpGenerator.Generate(secret);
-
-            var remaining = 30 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30);
-            if (remaining <= 3)
+            var remainingMilliseconds =
+                30_000 - (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % 30_000);
+            if (remainingMilliseconds <= 3_500)
             {
-                await Task.Delay(TimeSpan.FromSeconds(remaining + 1), cancellationToken);
-                code = TotpGenerator.Generate(secret);
+                await Task.Delay(
+                    TimeSpan.FromMilliseconds(remainingMilliseconds + 500),
+                    cancellationToken);
             }
 
+            // Generate as late as possible so the code has enough validity time
+            // left for UI Automation and the launcher's confirmation animation.
+            var code = TotpGenerator.Generate(secret);
+            var valuePattern = (ValuePattern)otpTextBox.GetCurrentPattern(ValuePattern.Pattern);
             valuePattern.SetValue(code);
 
             var okButton = FindOtpConfirmButton(otpRoot);
             if (okButton is not null && ActivateControl(okButton, otpWindow, VirtualKeyEnter))
             {
-                return new LoginAutomationResult(true, true, false,
-                    L("OTP was entered and submitted automatically. XIVLauncher is logging in to the game."));
+                // The dialog should hide immediately when XIVLauncher accepts the
+                // six-digit value. If it remains visible, do not report success:
+                // its prompt may have rejected or ignored the current code.
+            }
+            else
+            {
+                SetForegroundWindow(otpWindow);
+                otpTextBox.SetFocus();
+                SendKeyPress(VirtualKeyEnter);
             }
 
-            SetForegroundWindow(otpWindow);
-            otpTextBox.SetFocus();
-            SendKeyPress(VirtualKeyEnter);
+            var dialogClosed = await WaitForWindowToCloseAsync(
+                otpWindow, TimeSpan.FromSeconds(2), cancellationToken);
+
+            if (!dialogClosed)
+            {
+                return new LoginAutomationResult(true, false, true,
+                    L("XIVLauncher kept the OTP dialog open after submission. A fresh code will be tried."));
+            }
+
             return new LoginAutomationResult(true, true, false,
-                L("OTP was entered automatically and the confirmation key was sent. XIVLauncher is logging in to the game."));
+                L("OTP was entered and submitted automatically. Waiting for XIVLauncher to verify the login."));
         }
         catch (Exception ex)
         {
             return new LoginAutomationResult(true, false, true,
-                F("Login was submitted, but automatic OTP entry failed: {0}", ex.Message));
+                F("Automatic OTP entry failed: {0}", ex.Message));
         }
+    }
+
+    private static async Task<bool> WaitForWindowToCloseAsync(
+        IntPtr window, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsWindowVisible(window))
+                return true;
+
+            await Task.Delay(100, cancellationToken);
+        }
+
+        return !IsWindowVisible(window);
+    }
+
+    private static async Task<IntPtr> WaitForOtpAuthenticationErrorWindowAsync(
+        int processId, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            foreach (var handle in GetTopLevelWindows(processId))
+            {
+                try
+                {
+                    var bounds = GetWindowBounds(handle);
+                    if (bounds.IsEmpty || (bounds.Width >= 750 && bounds.Height >= 300))
+                        continue;
+
+                    var root = AutomationElement.FromHandle(handle);
+                    var title = root.Current.Name ?? string.Empty;
+                    if (IsOtpWindowTitle(title))
+                        continue;
+
+                    if (IsOtpAuthenticationRejection(GetAccessibleTextSegments(root)))
+                        return handle;
+                }
+                catch
+                {
+                    // Ignore transient windows that close while being inspected.
+                }
+            }
+
+            await Task.Delay(250, cancellationToken);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private static IReadOnlyList<string> GetAccessibleTextSegments(AutomationElement root)
+    {
+        var segments = new List<string>();
+
+        try
+        {
+            var title = root.Current.Name;
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                segments.AddRange(title.Split(
+                    new[] { '\r', '\n' },
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+        }
+        catch
+        {
+            // The window may be closing.
+        }
+
+        try
+        {
+            var descendants = root.FindAll(
+                TreeScope.Descendants,
+                System.Windows.Automation.Condition.TrueCondition);
+
+            for (var i = 0; i < descendants.Count && segments.Count < 100; i++)
+            {
+                try
+                {
+                    var name = descendants[i].Current.Name;
+                    if (!string.IsNullOrWhiteSpace(name) && name.Length <= 2_000)
+                    {
+                        segments.AddRange(name.Split(
+                            new[] { '\r', '\n' },
+                            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    }
+                }
+                catch
+                {
+                    // Ignore inaccessible automation peers.
+                }
+            }
+        }
+        catch
+        {
+            // Keep any window title already collected.
+        }
+
+        return segments;
+    }
+
+    private static bool IsOtpAuthenticationRejection(IReadOnlyList<string> segments)
+    {
+        foreach (var segment in segments)
+        {
+            var text = segment.ToLowerInvariant();
+
+            var mentionsOtp =
+                text.Contains("otp", StringComparison.Ordinal) ||
+                text.Contains("one-time password", StringComparison.Ordinal) ||
+                text.Contains("one time password", StringComparison.Ordinal) ||
+                text.Contains("authenticator code", StringComparison.Ordinal) ||
+                text.Contains("verification code", StringComparison.Ordinal) ||
+                text.Contains("ワンタイムパスワード", StringComparison.Ordinal) ||
+                text.Contains("認証コード", StringComparison.Ordinal) ||
+                text.Contains("一次性密碼", StringComparison.Ordinal) ||
+                text.Contains("一次性密码", StringComparison.Ordinal) ||
+                text.Contains("驗證碼", StringComparison.Ordinal) ||
+                text.Contains("验证码", StringComparison.Ordinal) ||
+                text.Contains("動態密碼", StringComparison.Ordinal) ||
+                text.Contains("动态密码", StringComparison.Ordinal);
+
+            var indicatesRejection =
+                text.Contains("invalid", StringComparison.Ordinal) ||
+                text.Contains("incorrect", StringComparison.Ordinal) ||
+                text.Contains("wrong", StringComparison.Ordinal) ||
+                text.Contains("not valid", StringComparison.Ordinal) ||
+                text.Contains("does not match", StringComparison.Ordinal) ||
+                text.Contains("already used", StringComparison.Ordinal) ||
+                text.Contains("already been used", StringComparison.Ordinal) ||
+                text.Contains("expired", StringComparison.Ordinal) ||
+                text.Contains("不正確", StringComparison.Ordinal) ||
+                text.Contains("不正确", StringComparison.Ordinal) ||
+                text.Contains("錯誤", StringComparison.Ordinal) ||
+                text.Contains("错误", StringComparison.Ordinal) ||
+                text.Contains("無效", StringComparison.Ordinal) ||
+                text.Contains("无效", StringComparison.Ordinal) ||
+                text.Contains("已使用", StringComparison.Ordinal) ||
+                text.Contains("過期", StringComparison.Ordinal) ||
+                text.Contains("过期", StringComparison.Ordinal) ||
+                text.Contains("間違", StringComparison.Ordinal) ||
+                text.Contains("誤り", StringComparison.Ordinal);
+
+            // Match both terms in the same accessible text segment. XIVLauncher
+            // appends generic OTP clock advice to all OAuth errors, including
+            // incorrect passwords; that generic advice alone must not trigger
+            // retries or cause repeated authentication attempts.
+            if (mentionsOtp && indicatesRejection)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static void DismissOtpAuthenticationErrorWindow(IntPtr errorWindow)
+    {
+        try
+        {
+            var root = AutomationElement.FromHandle(errorWindow);
+            var okButton = FindOtpConfirmButton(root);
+            if (okButton is not null &&
+                ActivateControl(okButton, errorWindow, VirtualKeyEnter))
+                return;
+        }
+        catch
+        {
+            // Fall back to the dialog's default action.
+        }
+
+        SetForegroundWindow(errorWindow);
+        SendKeyPress(VirtualKeyEnter);
+    }
+
+    private static async Task WaitForNextOtpPeriodAsync(CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var nextBoundary = ((now / 30_000) + 1) * 30_000;
+        var delayMilliseconds = nextBoundary - now + 500;
+        await Task.Delay(TimeSpan.FromMilliseconds(delayMilliseconds), cancellationToken);
     }
 
     private static AutomationElement? FindOtpTextBox(AutomationElement root)
