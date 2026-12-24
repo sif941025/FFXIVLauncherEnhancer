@@ -89,6 +89,11 @@ var fallbackDiscoveryCases = new (string Name, GameProcessCandidate[] Candidates
         [new GameProcessCandidate(43002, started.AddMinutes(1), fallbackGamePath)], [], false),
     ("a process already assigned to another account is not reassigned",
         [new GameProcessCandidate(43003, fallbackStarted, fallbackGamePath)], [43003], false),
+    ("one untracked candidate is selected when another matching process is already tracked",
+        [
+            new GameProcessCandidate(43006, fallbackStarted, fallbackGamePath),
+            new GameProcessCandidate(43007, fallbackStarted.AddSeconds(1), fallbackGamePath)
+        ], [43006], true),
     ("multiple matching untracked game processes are rejected as ambiguous",
         [
             new GameProcessCandidate(43004, fallbackStarted, fallbackGamePath),
