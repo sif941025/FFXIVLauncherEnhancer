@@ -116,6 +116,9 @@ failures += quickLinkFailures;
 var otpFailures = RunOtpValidationTests();
 failures += otpFailures;
 
+var otpRejectionDetectorFailures = OtpAuthenticationRejectionDetectorTests.Run();
+failures += otpRejectionDetectorFailures;
+
 var otpMigrationFailures = RunOtpMigrationParserTests();
 failures += otpMigrationFailures;
 
