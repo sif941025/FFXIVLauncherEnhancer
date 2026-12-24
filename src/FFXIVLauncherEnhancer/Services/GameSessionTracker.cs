@@ -486,7 +486,7 @@ public sealed class GameSessionTracker
                     continue;
 
                 var startUtc = process.StartTime.ToUniversalTime();
-                if (startUtc < minimumGameStartUtc.AddSeconds(-2))
+                if (startUtc < minimumGameStartUtc)
                     continue;
 
                 var path = process.MainModule?.FileName;
