@@ -52,8 +52,20 @@ public sealed class LauncherUiAutomationService
             if (previousRejection != IntPtr.Zero)
             {
                 status?.Report(L("A previous sign-in rejection after OTP submission was found. Closing the message and preparing a fresh login attempt..."));
-                DismissOtpAuthenticationErrorWindow(previousRejection);
+                if (!await DismissOtpAuthenticationErrorWindowAsync(previousRejection, cancellationToken))
+                {
+                    return new LoginAutomationResult(false, false, true,
+                        L("XIVLauncher could not close the previous sign-in error dialog. Close it manually before retrying."));
+                }
+
                 await WaitForOtpRetryWindowAsync(cancellationToken);
+                status?.Report(L("Waiting for XIVLauncher to restore the Login button before the next OTP attempt..."));
+                if (!await WaitForLoginButtonEnabledAsync(
+                        processId, expectedUserName, TimeSpan.FromSeconds(45), status, cancellationToken))
+                {
+                    return new LoginAutomationResult(false, false, true,
+                        L("The sign-in error dialog was closed, but XIVLauncher did not restore an enabled Login button. Automatic OTP retry was stopped; return to the launcher and try again."));
+                }
             }
 
             status?.Report(F(
@@ -106,8 +118,20 @@ public sealed class LauncherUiAutomationService
             }
 
             status?.Report(L("XIVLauncher rejected the sign-in after OTP submission. Retrying with a fresh code..."));
-            DismissOtpAuthenticationErrorWindow(errorWindow);
+            if (!await DismissOtpAuthenticationErrorWindowAsync(errorWindow, cancellationToken))
+            {
+                return new LoginAutomationResult(false, false, true,
+                    L("XIVLauncher could not close the previous sign-in error dialog. Close it manually before retrying."));
+            }
+
             await WaitForOtpRetryWindowAsync(cancellationToken);
+            status?.Report(L("Waiting for XIVLauncher to restore the Login button before the next OTP attempt..."));
+            if (!await WaitForLoginButtonEnabledAsync(
+                    processId, expectedUserName, TimeSpan.FromSeconds(45), status, cancellationToken))
+            {
+                return new LoginAutomationResult(false, false, true,
+                    L("The sign-in error dialog was closed, but XIVLauncher did not restore an enabled Login button. Automatic OTP retry was stopped; return to the launcher and try again."));
+            }
         }
 
         return new LoginAutomationResult(false, false, true,
@@ -1008,23 +1032,97 @@ public sealed class LauncherUiAutomationService
     private static bool IsOtpAuthenticationRejection(IReadOnlyList<string> segments) =>
         OtpAuthenticationRejectionDetector.IsRetryableOAuthRejection(segments);
 
-    private static void DismissOtpAuthenticationErrorWindow(IntPtr errorWindow)
+    private static async Task<bool> DismissOtpAuthenticationErrorWindowAsync(
+        IntPtr errorWindow, CancellationToken cancellationToken)
     {
+        if (!IsWindowVisible(errorWindow))
+            return true;
+
+        var activated = false;
         try
         {
             var root = AutomationElement.FromHandle(errorWindow);
             var okButton = FindOtpConfirmButton(root);
-            if (okButton is not null &&
-                ActivateControl(okButton, errorWindow, VirtualKeyEnter))
-                return;
+            if (okButton is not null)
+                activated = ActivateControl(okButton, errorWindow, VirtualKeyEnter);
         }
         catch
         {
             // Fall back to the dialog's default action.
         }
 
-        SetForegroundWindow(errorWindow);
-        SendKeyPress(VirtualKeyEnter);
+        // An InvokePattern returning successfully only means the click was
+        // dispatched. Verify that the modal really closed before attempting
+        // another sign-in; otherwise the launcher remains disabled behind it.
+        if (activated &&
+            await WaitForWindowToCloseAsync(
+                errorWindow, TimeSpan.FromSeconds(3), cancellationToken))
+            return true;
+
+        try
+        {
+            SetForegroundWindow(errorWindow);
+            SendKeyPress(VirtualKeyEnter);
+        }
+        catch
+        {
+            // The window may have been destroyed between inspection and input.
+        }
+
+        return await WaitForWindowToCloseAsync(
+            errorWindow, TimeSpan.FromSeconds(5), cancellationToken);
+    }
+
+    private static async Task<bool> WaitForLoginButtonEnabledAsync(
+        int processId,
+        string? expectedUserName,
+        TimeSpan timeout,
+        IProgress<string>? status,
+        CancellationToken cancellationToken)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        var statusReported = false;
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            foreach (var handle in GetTopLevelWindows(processId))
+            {
+                try
+                {
+                    var bounds = GetWindowBounds(handle);
+                    if (bounds.IsEmpty || bounds.Width < 500 || bounds.Height < 300)
+                        continue;
+
+                    var root = AutomationElement.FromHandle(handle);
+                    if (!IsExpectedAccountSelected(root, expectedUserName, out _))
+                        return false;
+
+                    var loginButton = FindLoginButton(root);
+                    if (loginButton is null || !loginButton.Current.IsEnabled)
+                        continue;
+
+                    SetForegroundWindow(handle);
+                    return true;
+                }
+                catch
+                {
+                    // WPF controls may be temporarily unavailable during the
+                    // transition back from XIVLauncher's modal error dialog.
+                }
+            }
+
+            if (!statusReported)
+            {
+                status?.Report(L("Waiting for XIVLauncher to restore the Login button before the next OTP attempt..."));
+                statusReported = true;
+            }
+
+            await Task.Delay(350, cancellationToken);
+        }
+
+        return false;
     }
 
     private static async Task WaitForNextOtpPeriodAsync(CancellationToken cancellationToken)
