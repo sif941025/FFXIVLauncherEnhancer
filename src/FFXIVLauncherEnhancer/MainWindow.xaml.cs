@@ -1323,6 +1323,7 @@ public partial class MainWindow : Window
             var launcherProcessId = launcherProcess.Id;
             var launcherStartUtc = launcherProcess.StartTime.ToUniversalTime();
             var loginRequestedUtc = DateTime.UtcNow;
+            var expectedGameExecutablePath = _gamePathReader.ReadGameExecutablePath();
 
             if (reusedExistingLauncher && !resumePendingLogin)
                 StatusTextBlock.Text = F("Using the existing XIVLauncher window for {0}.", account.UserName);
@@ -1364,7 +1365,8 @@ public partial class MainWindow : Window
                 {
                     StartGameSessionTracking(
                         account, launchMode, launcherProcessId, launcherStartUtc,
-                        candidate.ExecutablePath, profileId, loginRequestedUtc);
+                        candidate.ExecutablePath, profileId, loginRequestedUtc,
+                        expectedGameExecutablePath);
                 }
                 return;
             }
@@ -1395,7 +1397,8 @@ public partial class MainWindow : Window
                 {
                     StartGameSessionTracking(
                         account, launchMode, launcherProcessId, launcherStartUtc,
-                        candidate.ExecutablePath, profileId, loginRequestedUtc);
+                        candidate.ExecutablePath, profileId, loginRequestedUtc,
+                        expectedGameExecutablePath);
                 }
             }
             else if (!resumePendingLogin)
@@ -1436,11 +1439,13 @@ public partial class MainWindow : Window
         DateTime launcherStartUtc,
         string launcherExecutablePath,
         string? dalamudProfileId,
-        DateTime gameStartNotBeforeUtc)
+        DateTime gameStartNotBeforeUtc,
+        string? expectedGameExecutablePath)
     {
         _ = TrackGameSessionAsync(
             account, launchMode, launcherProcessId, launcherStartUtc,
-            launcherExecutablePath, dalamudProfileId, gameStartNotBeforeUtc);
+            launcherExecutablePath, dalamudProfileId, gameStartNotBeforeUtc,
+            expectedGameExecutablePath);
     }
 
     private async Task TrackGameSessionAsync(
@@ -1450,7 +1455,8 @@ public partial class MainWindow : Window
         DateTime launcherStartUtc,
         string launcherExecutablePath,
         string? dalamudProfileId,
-        DateTime gameStartNotBeforeUtc)
+        DateTime gameStartNotBeforeUtc,
+        string? expectedGameExecutablePath)
     {
         try
         {
@@ -1470,7 +1476,8 @@ public partial class MainWindow : Window
                 dalamudProfileId,
                 TimeSpan.FromMinutes(15),
                 progress,
-                gameStartNotBeforeUtc: gameStartNotBeforeUtc);
+                gameStartNotBeforeUtc: gameStartNotBeforeUtc,
+                expectedGameExecutablePath: expectedGameExecutablePath);
 
             if (tracked.Count > 0)
             {
