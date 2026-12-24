@@ -134,7 +134,7 @@ public sealed class LauncherUiAutomationService
                 if (!IsExpectedAccountSelectedForProcess(processId, expectedUserName, out var actualUserName))
                 {
                     return new LoginAutomationResult(false, false, true,
-                        F("The open XIVLauncher window is set to account \\"{0}\\", not the selected account \\"{1}\\. No login action was taken.",
+                        F("The open XIVLauncher window is set to account \"{0}\", not the selected account \"{1}\". No login action was taken.",
                             actualUserName ?? "(unknown)", expectedUserName ?? "(unknown)"));
                 }
 
@@ -159,6 +159,13 @@ public sealed class LauncherUiAutomationService
             var preOpenedOtp = FindOtpWindow(processId);
             if (preOpenedOtp != IntPtr.Zero)
             {
+                if (!IsExpectedAccountSelectedForProcess(processId, expectedUserName, out var actualUserName))
+                {
+                    return new LoginAutomationResult(false, false, true,
+                        F("The open XIVLauncher window is set to account \\"{0}\\", not the selected account \\"{1}\\. No login action was taken.",
+                            actualUserName ?? "(unknown)", expectedUserName ?? "(unknown)"));
+                }
+
                 status?.Report(L("XIVLauncher is requesting OTP verification. Filling in the code..."));
                 return await FillOtpAsync(preOpenedOtp, otpSecret, cancellationToken);
             }
@@ -178,7 +185,7 @@ public sealed class LauncherUiAutomationService
         if (!IsExpectedAccountSelected(root, expectedUserName, out var displayedUserName))
         {
             return new LoginAutomationResult(false, false, true,
-                F("The open XIVLauncher window is set to account \\"{0}\\", not the selected account \\"{1}\\. No login action was taken.",
+                F("The open XIVLauncher window is set to account \"{0}\", not the selected account \"{1}\". No login action was taken.",
                     displayedUserName ?? "(unknown)", expectedUserName ?? "(unknown)"));
         }
 
