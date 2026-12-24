@@ -164,7 +164,7 @@ public sealed class LauncherUiAutomationService
                 if (!IsExpectedAccountSelectedForProcess(processId, expectedUserName, out var actualUserName))
                 {
                     return new LoginAutomationResult(false, false, true,
-                        F("The open XIVLauncher window is set to account \\"{0}\\", not the selected account \\"{1}\\. No login action was taken.",
+                        F("The open XIVLauncher window is set to account \"{0}\", not the selected account \"{1}\". No login action was taken.",
                             actualUserName ?? "(unknown)", expectedUserName ?? "(unknown)"));
                 }
 
