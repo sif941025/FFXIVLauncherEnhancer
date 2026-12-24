@@ -1481,6 +1481,11 @@ public partial class MainWindow : Window
 
             if (tracked.Count > 0)
             {
+                // Persisted session identity is already available at this point.
+                // Refresh immediately so the force-close/restart controls become
+                // available even while an isolated Dalamud profile is injecting.
+                await Dispatcher.InvokeAsync(RefreshAccountSessionStatuses);
+
                 var autoStartFailures = LaunchProgramsWithGameStart(account);
                 var injectionFailures = new List<int>();
                 var pids = string.Join(", ", tracked.Select(x => x.GameProcessId));
