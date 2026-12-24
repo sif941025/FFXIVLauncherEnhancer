@@ -1215,6 +1215,10 @@ public static class LocalizationService
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
+        ("XIVLauncher is still open for {0}. Retrying the login action in the existing window...", "XIVLauncher 已為帳號 {0} 開啟。正在既有視窗中重新執行登入..."),
+        ("Using the existing XIVLauncher window for {0}.", "正在使用帳號 {0} 已開啟的 XIVLauncher 視窗。"),
+        ("A previous OTP rejection was found. Closing the message and preparing a fresh login attempt...", "偵測到先前的 OTP 驗證失敗訊息。正在關閉提示並準備使用新驗證碼重新登入..."),
+        ("The open XIVLauncher window is set to account \"{0}\", not the selected account \"{1}\". No login action was taken.", "目前開啟的 XIVLauncher 是帳號「{0}」，不是所選帳號「{1}」。為避免登入錯誤帳號，未執行登入。"),
         ("Settings", "設定"),
         ("XIVLauncher", "XIVLauncher"),
         ("Executable Path", "執行檔路徑"),
