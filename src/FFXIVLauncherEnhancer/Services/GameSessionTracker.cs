@@ -220,15 +220,17 @@ public sealed class GameSessionTracker
         string? dalamudProfileId,
         TimeSpan timeout,
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DateTime? gameStartNotBeforeUtc = null)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
+        var gameStartThresholdUtc = gameStartNotBeforeUtc ?? launcherStartUtc;
 
         while (DateTimeOffset.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var gameProcesses = FindGameProcessesInTree(launcherProcessId, launcherStartUtc);
+            var gameProcesses = FindGameProcessesInTree(launcherProcessId, gameStartThresholdUtc);
             if (gameProcesses.Count > 0)
             {
                 var tracked = new List<TrackedGameSession>();
@@ -443,7 +445,7 @@ public sealed class GameSessionTracker
     }
 
     private static IReadOnlyList<DiscoveredGameProcess> FindGameProcessesInTree(
-        int launcherProcessId, DateTime launcherStartUtc)
+        int launcherProcessId, DateTime minimumGameStartUtc)
     {
         var snapshot = GetProcessSnapshot();
         var children = snapshot
@@ -484,7 +486,7 @@ public sealed class GameSessionTracker
                     continue;
 
                 var startUtc = process.StartTime.ToUniversalTime();
-                if (startUtc < launcherStartUtc.AddSeconds(-2))
+                if (startUtc < minimumGameStartUtc)
                     continue;
 
                 var path = process.MainModule?.FileName;

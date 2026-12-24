@@ -24,7 +24,7 @@ XIVLauncher's own account data, passwords, and credential vault are not copied o
 
 ## Release versioning
 
-Stable is being promoted to `v1.2.1` with the OTP login retry fix. Beta prereleases continue to use `beta-1.2.0.<run-number>`; each Beta build keeps the `1.2.0` feature version and uses the GitHub Actions run number as its fourth version component. Beta installs side-by-side with Stable.
+Stable is being promoted to `v1.2.2` with the OTP login retry detection fix and existing-XIVLauncher reuse. A repeated launch click now resumes the same login window instead of returning while authentication is pending. Beta prereleases continue to use `beta-1.2.0.<run-number>`; each Beta build keeps the `1.2.0` feature version and uses the GitHub Actions run number as its fourth version component. Beta installs side-by-side with Stable.
 
 ## TexTools-backed Font Manager Beta test
 
