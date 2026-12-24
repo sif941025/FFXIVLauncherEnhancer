@@ -89,8 +89,10 @@ public sealed class LauncherUiAutomationService
             }
 
             // XIVLauncher closes the OTP dialog before it sends the credentials
-            // to Square Enix. Only an explicit OTP rejection in the resulting
-            // error dialog is treated as a retryable authentication failure.
+            // to Square Enix. When the OAuth sign-in is rejected after OTP submission,
+            // XIVLauncher appends OTP clock guidance even when the saved password is
+            // wrong. The dialog cannot distinguish those causes, so retry this
+            // specific credential-error + OTP-guidance combination with a fresh code.
             var errorWindow = await WaitForOtpAuthenticationErrorWindowAsync(
                 processId, OtpAuthenticationResultTimeout, cancellationToken);
 
@@ -100,10 +102,10 @@ public sealed class LauncherUiAutomationService
             if (attempt == MaximumAutomaticOtpLoginAttempts)
             {
                 return new LoginAutomationResult(false, false, true,
-                    L("XIVLauncher rejected the OTP after 3 attempts. Automatic login was stopped. Check that your authenticator clock is synchronized and try again."));
+                    L("XIVLauncher rejected the sign-in after 3 OTP attempts. Automatic login was stopped. Check the saved password and authenticator clock, then try again."));
             }
 
-            status?.Report(L("XIVLauncher rejected the OTP. Reopening the login options and retrying with a fresh code..."));
+            status?.Report(L("XIVLauncher rejected the sign-in after OTP submission. Retrying with a fresh code..."));
             DismissOtpAuthenticationErrorWindow(errorWindow);
             await WaitForOtpRetryWindowAsync(cancellationToken);
         }
@@ -1004,7 +1006,7 @@ public sealed class LauncherUiAutomationService
     }
 
     private static bool IsOtpAuthenticationRejection(IReadOnlyList<string> segments) =>
-        OtpAuthenticationRejectionDetector.IsRejection(segments);
+        OtpAuthenticationRejectionDetector.IsRetryableOAuthRejection(segments);
 
     private static void DismissOtpAuthenticationErrorWindow(IntPtr errorWindow)
     {
