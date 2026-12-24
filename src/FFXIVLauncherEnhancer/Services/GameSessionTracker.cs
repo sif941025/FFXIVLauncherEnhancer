@@ -20,6 +20,15 @@ public sealed record TrackedGameSession(
     string LauncherExecutablePath = "",
     string DalamudProfileId = "");
 
+/// <summary>
+/// A recent FFXIV process candidate found by exact game executable path. This
+/// is used only when the launcher-parent process chain has disappeared.
+/// </summary>
+public sealed record GameProcessCandidate(
+    int ProcessId,
+    DateTime StartUtc,
+    string ExecutablePath);
+
 public sealed class GameSessionTracker
 {
     private static readonly HashSet<string> GameExecutableNames =
@@ -221,16 +230,55 @@ public sealed class GameSessionTracker
         TimeSpan timeout,
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default,
-        DateTime? gameStartNotBeforeUtc = null)
+        DateTime? gameStartNotBeforeUtc = null,
+        string? expectedGameExecutablePath = null)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
         var gameStartThresholdUtc = gameStartNotBeforeUtc ?? launcherStartUtc;
+        var normalizedExpectedGamePath = NormalizeExpectedGamePath(expectedGameExecutablePath);
 
         while (DateTimeOffset.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var gameProcesses = FindGameProcessesInTree(launcherProcessId, gameStartThresholdUtc);
+            var gameProcesses = FindGameProcessesInTree(
+                launcherProcessId, gameStartThresholdUtc, normalizedExpectedGamePath);
+
+            if (gameProcesses.Count == 0 && normalizedExpectedGamePath is not null)
+            {
+                // The launcher may spawn a short-lived bootstrap process that
+                // exits before the snapshot. In that case the game process is
+                // no longer a descendant in the current process tree. Fall back
+                // only to one unambiguous, newly started process at the exact
+                // GamePath configured in XIVLauncher.
+                var recentCandidates = FindRecentGameProcessesByPath(
+                    normalizedExpectedGamePath, gameStartThresholdUtc);
+                var trackedPids = GetActiveSessions()
+                    .Select(session => session.GameProcessId)
+                    .ToHashSet();
+                var fallback = SelectUnambiguousFallbackCandidate(
+                    recentCandidates,
+                    normalizedExpectedGamePath,
+                    gameStartThresholdUtc,
+                    trackedPids);
+
+                if (fallback is not null)
+                {
+                    gameProcesses =
+                    [
+                        new DiscoveredGameProcess(
+                            fallback.ProcessId, fallback.StartUtc, fallback.ExecutablePath)
+                    ];
+                    progress?.Report(
+                        $"Found {accountName}'s FFXIV process by exact game path and start time after the launcher process chain disappeared.");
+                }
+                else if (recentCandidates.Count(candidate => !trackedPids.Contains(candidate.ProcessId)) > 1)
+                {
+                    progress?.Report(
+                        $"More than one untracked FFXIV process from the configured game installation was found for {accountName}. Waiting to avoid assigning the wrong game process.");
+                }
+            }
+
             if (gameProcesses.Count > 0)
             {
                 var tracked = new List<TrackedGameSession>();
@@ -444,8 +492,118 @@ public sealed class GameSessionTracker
         }
     }
 
+    /// <summary>
+    /// Selects a fallback game process only if exactly one untracked candidate
+    /// matches the configured FFXIV executable path and was started after login.
+    /// An ambiguous result is deliberately rejected to avoid cross-account tracking.
+    /// </summary>
+    public static GameProcessCandidate? SelectUnambiguousFallbackCandidate(
+        IEnumerable<GameProcessCandidate> candidates,
+        string expectedGameExecutablePath,
+        DateTime minimumGameStartUtc,
+        IEnumerable<int>? alreadyTrackedProcessIds = null)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedGameExecutablePath);
+
+        var expectedPath = NormalizeExpectedGamePath(expectedGameExecutablePath);
+        if (expectedPath is null)
+            return null;
+
+        var trackedPids = alreadyTrackedProcessIds?.ToHashSet() ?? [];
+        var matching = candidates
+            .Where(candidate =>
+                candidate.ProcessId > 0 &&
+                !trackedPids.Contains(candidate.ProcessId) &&
+                candidate.StartUtc.ToUniversalTime() >= minimumGameStartUtc.ToUniversalTime() &&
+                IsSamePath(candidate.ExecutablePath, expectedPath))
+            .GroupBy(candidate => candidate.ProcessId)
+            .Select(group => group.OrderByDescending(candidate => candidate.StartUtc).First())
+            .ToList();
+
+        return matching.Count == 1 ? matching[0] : null;
+    }
+
+    private static string? NormalizeExpectedGamePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+
+        try
+        {
+            var fullPath = Path.GetFullPath(path);
+            var fileName = Path.GetFileName(fullPath);
+            return GameExecutableNames.Contains(fileName) ? fullPath : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool IsSamePath(string first, string second)
+    {
+        try
+        {
+            return string.Equals(
+                Path.GetFullPath(first),
+                Path.GetFullPath(second),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static IReadOnlyList<GameProcessCandidate> FindRecentGameProcessesByPath(
+        string expectedGameExecutablePath, DateTime minimumGameStartUtc)
+    {
+        var processName = Path.GetFileNameWithoutExtension(expectedGameExecutablePath);
+        var candidates = new List<GameProcessCandidate>();
+        Process[] processes;
+        try
+        {
+            processes = Process.GetProcessesByName(processName);
+        }
+        catch
+        {
+            return candidates;
+        }
+
+        foreach (var process in processes)
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.HasExited)
+                        continue;
+
+                    var startUtc = process.StartTime.ToUniversalTime();
+                    if (startUtc < minimumGameStartUtc)
+                        continue;
+
+                    var actualPath = process.MainModule?.FileName;
+                    if (string.IsNullOrWhiteSpace(actualPath) ||
+                        !IsSamePath(actualPath, expectedGameExecutablePath))
+                        continue;
+
+                    candidates.Add(new GameProcessCandidate(
+                        process.Id, startUtc, actualPath));
+                }
+                catch
+                {
+                    // A process can exit or deny inspection while the snapshot is read.
+                }
+            }
+        }
+
+        return candidates;
+    }
+
     private static IReadOnlyList<DiscoveredGameProcess> FindGameProcessesInTree(
-        int launcherProcessId, DateTime minimumGameStartUtc)
+        int launcherProcessId, DateTime minimumGameStartUtc, string? expectedGameExecutablePath)
     {
         var snapshot = GetProcessSnapshot();
         var children = snapshot
@@ -490,8 +648,14 @@ public sealed class GameSessionTracker
                     continue;
 
                 var path = process.MainModule?.FileName;
-                if (!string.IsNullOrWhiteSpace(path))
-                    found.Add(new DiscoveredGameProcess(pid, startUtc, path));
+                if (string.IsNullOrWhiteSpace(path))
+                    continue;
+
+                if (expectedGameExecutablePath is not null &&
+                    !IsSamePath(path, expectedGameExecutablePath))
+                    continue;
+
+                found.Add(new DiscoveredGameProcess(pid, startUtc, path));
             }
             catch
             {

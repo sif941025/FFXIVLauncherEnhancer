@@ -1215,6 +1215,9 @@ public static class LocalizationService
     );
 
     private static readonly Dictionary<string, string> TraditionalChineseText = CreateMap(
+        ("XIVLauncher could not close the previous sign-in error dialog. Close it manually before retrying.", "XIVLauncher 無法關閉先前的登入錯誤視窗。請手動關閉後再重新嘗試。"),
+        ("Waiting for XIVLauncher to restore the Login button before the next OTP attempt...", "正在等待 XIVLauncher 恢復可用的登入按鈕，準備進行下一次 OTP 嘗試..."),
+        ("The sign-in error dialog was closed, but XIVLauncher did not restore an enabled Login button. Automatic OTP retry was stopped; return to the launcher and try again.", "登入錯誤視窗已關閉，但 XIVLauncher 沒有恢復可用的登入按鈕，已停止自動 OTP 重試。請回到啟動器確認狀態後再試。"),
         ("XIVLauncher is still open for {0}. Retrying the login action in the existing window...", "XIVLauncher 已為帳號 {0} 開啟。正在既有視窗中重新執行登入..."),
         ("Using the existing XIVLauncher window for {0}.", "正在使用帳號 {0} 已開啟的 XIVLauncher 視窗。"),
         ("A previous sign-in rejection after OTP submission was found. Closing the message and preparing a fresh login attempt...", "偵測到先前送出 OTP 後登入遭拒的提示。正在關閉視窗並準備重新登入..."),
