@@ -7,7 +7,7 @@ namespace FFXIVLauncherEnhancer.Services;
 /// </summary>
 public static class OtpAuthenticationRejectionDetector
 {
-    public static bool IsRejection(IReadOnlyList<string> segments)
+    public static bool IsRetryableOAuthRejection(IReadOnlyList<string> segments)
     {
         ArgumentNullException.ThrowIfNull(segments);
 
@@ -61,9 +61,12 @@ public static class OtpAuthenticationRejectionDetector
                 return true;
         }
 
-        // Current XIVLauncher builds may put the generic English authentication
-        // error in one TextBlock and OTP-device/time guidance in another. This
-        // combination is only considered after Enhancer has submitted an OTP.
+        // XIVLauncher appends the OTP clock / 30-second guidance to every
+        // OauthLoginException whenever an OTP value was submitted. Therefore this
+        // dialog proves that the sign-in was rejected after OTP submission, but it
+        // cannot distinguish a stale OTP from an incorrect saved password. Keep
+        // this retryable only when both the invalid-credentials text and the
+        // separate OTP-specific timing guidance are present.
         var dialogText = string.Join(" ", normalized);
         var hasOtpAndTimeReference =
             (dialogText.Contains("otp", StringComparison.Ordinal) &&
