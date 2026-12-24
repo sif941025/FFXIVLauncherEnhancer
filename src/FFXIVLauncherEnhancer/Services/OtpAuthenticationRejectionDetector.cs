@@ -65,25 +65,29 @@ public static class OtpAuthenticationRejectionDetector
         // error in one TextBlock and OTP-device/time guidance in another. This
         // combination is only considered after Enhancer has submitted an OTP.
         var dialogText = string.Join(" ", normalized);
-        var hasOtpTimingGuidance =
-            ((dialogText.Contains("otp", StringComparison.Ordinal) &&
-              (dialogText.Contains("time", StringComparison.Ordinal) ||
-               dialogText.Contains("clock", StringComparison.Ordinal) ||
-               dialogText.Contains("時間", StringComparison.Ordinal) ||
-               dialogText.Contains("時鐘", StringComparison.Ordinal) ||
-               dialogText.Contains("设备", StringComparison.Ordinal) ||
-               dialogText.Contains("設備", StringComparison.Ordinal))) ||
-             (dialogText.Contains("authenticator", StringComparison.Ordinal) &&
-              (dialogText.Contains("time", StringComparison.Ordinal) ||
-               dialogText.Contains("clock", StringComparison.Ordinal) ||
-               dialogText.Contains("時間", StringComparison.Ordinal) ||
-               dialogText.Contains("時鐘", StringComparison.Ordinal))) &&
-            (dialogText.Contains("30 seconds", StringComparison.Ordinal) ||
-             dialogText.Contains("30 second", StringComparison.Ordinal) ||
-             dialogText.Contains("30 秒", StringComparison.Ordinal) ||
-             dialogText.Contains("30秒", StringComparison.Ordinal) ||
-             dialogText.Contains("等待", StringComparison.Ordinal) ||
-             dialogText.Contains("wait", StringComparison.Ordinal));
+        var hasOtpAndTimeReference =
+            (dialogText.Contains("otp", StringComparison.Ordinal) &&
+             (dialogText.Contains("time", StringComparison.Ordinal) ||
+              dialogText.Contains("clock", StringComparison.Ordinal) ||
+              dialogText.Contains("時間", StringComparison.Ordinal) ||
+              dialogText.Contains("時鐘", StringComparison.Ordinal) ||
+              dialogText.Contains("设备", StringComparison.Ordinal) ||
+              dialogText.Contains("設備", StringComparison.Ordinal))) ||
+            (dialogText.Contains("authenticator", StringComparison.Ordinal) &&
+             (dialogText.Contains("time", StringComparison.Ordinal) ||
+              dialogText.Contains("clock", StringComparison.Ordinal) ||
+              dialogText.Contains("時間", StringComparison.Ordinal) ||
+              dialogText.Contains("時鐘", StringComparison.Ordinal)));
+
+        var hasWaitGuidance =
+            dialogText.Contains("30 seconds", StringComparison.Ordinal) ||
+            dialogText.Contains("30 second", StringComparison.Ordinal) ||
+            dialogText.Contains("30 秒", StringComparison.Ordinal) ||
+            dialogText.Contains("30秒", StringComparison.Ordinal) ||
+            dialogText.Contains("等待", StringComparison.Ordinal) ||
+            dialogText.Contains("wait", StringComparison.Ordinal);
+
+        var hasOtpTimingGuidance = hasOtpAndTimeReference && hasWaitGuidance;
 
         var indicatesInvalidPassword =
             dialogText.Contains("password entered is invalid", StringComparison.Ordinal) ||
