@@ -51,7 +51,7 @@ public sealed class LauncherUiAutomationService
                 processId, TimeSpan.FromMilliseconds(350), cancellationToken);
             if (previousRejection != IntPtr.Zero)
             {
-                status?.Report(L("A previous OTP rejection was found. Closing the message and preparing a fresh login attempt..."));
+                status?.Report(L("A previous sign-in rejection after OTP submission was found. Closing the message and preparing a fresh login attempt..."));
                 DismissOtpAuthenticationErrorWindow(previousRejection);
                 await WaitForOtpRetryWindowAsync(cancellationToken);
             }
