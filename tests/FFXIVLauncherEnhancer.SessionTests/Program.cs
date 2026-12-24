@@ -77,6 +77,38 @@ foreach (var test in fallbackCases)
 Console.WriteLine();
 Console.WriteLine($"{cases.Length + fallbackCases.Length - failures}/{cases.Length + fallbackCases.Length} process identity tests passed.");
 
+var fallbackGamePath = @"C:\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe";
+var fallbackStarted = started.AddMinutes(2);
+var fallbackDiscoveryCases = new (string Name, GameProcessCandidate[] Candidates, int[] TrackedPids, bool Expected)[]
+{
+    ("one new process at the configured game path is accepted after launcher ancestry is lost",
+        [new GameProcessCandidate(43000, fallbackStarted, fallbackGamePath)], [], true),
+    ("a process from a different FFXIV installation is rejected",
+        [new GameProcessCandidate(43001, fallbackStarted, @"D:\Other FFXIV\game\ffxiv_dx11.exe")], [], false),
+    ("a game process started before the current login click is rejected",
+        [new GameProcessCandidate(43002, started.AddMinutes(1), fallbackGamePath)], [], false),
+    ("a process already assigned to another account is not reassigned",
+        [new GameProcessCandidate(43003, fallbackStarted, fallbackGamePath)], [43003], false),
+    ("multiple matching untracked game processes are rejected as ambiguous",
+        [
+            new GameProcessCandidate(43004, fallbackStarted, fallbackGamePath),
+            new GameProcessCandidate(43005, fallbackStarted.AddSeconds(1), fallbackGamePath)
+        ], [], false)
+};
+
+foreach (var test in fallbackDiscoveryCases)
+{
+    var selected = GameSessionTracker.SelectUnambiguousFallbackCandidate(
+        test.Candidates, fallbackGamePath, fallbackStarted.AddSeconds(-1), test.TrackedPids);
+    var passed = (selected is not null) == test.Expected;
+    Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {test.Name} (expected={test.Expected}, actual={selected is not null})");
+    if (!passed)
+        failures++;
+}
+Console.WriteLine($"Fallback process discovery checks: {fallbackDiscoveryCases.Length - fallbackDiscoveryCases.Count(test =>
+    (GameSessionTracker.SelectUnambiguousFallbackCandidate(
+        test.Candidates, fallbackGamePath, fallbackStarted.AddSeconds(-1), test.TrackedPids) is not null) != test.Expected)}/{fallbackDiscoveryCases.Length} passed.");
+
 var restartDecisionSessions = new[]
 {
     expected,
