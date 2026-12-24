@@ -14,6 +14,8 @@
     <Compile Include="../../src/FFXIVLauncherEnhancer/Models/AppSettings.cs" Link="Models/AppSettings.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/AppDataBackupService.cs" Link="Services/AppDataBackupService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/TotpGenerator.cs" Link="Services/TotpGenerator.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/OtpAuthenticationRejectionDetector.cs" Link="Services/OtpAuthenticationRejectionDetector.cs" />
+    <Compile Include="OtpAuthenticationRejectionDetectorTests.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/OtpMigrationParser.cs" Link="Services/OtpMigrationParser.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs" Link="Services/GameSessionTracker.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
