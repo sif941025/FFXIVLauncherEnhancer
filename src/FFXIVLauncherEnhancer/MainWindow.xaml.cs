@@ -1050,6 +1050,8 @@ public partial class MainWindow : Window
         var account = _selectedAccount;
         var candidate = _selectedCandidate;
         var launchMode = GetSelectedLaunchMode();
+        var resumePendingLogin = false;
+        int? preferredLauncherProcessId = null;
 
         if (account is null || candidate is null)
         {
@@ -1116,8 +1118,19 @@ public partial class MainWindow : Window
         if (_pendingTrackingAccounts.Contains(account.Id))
         {
             if (_pendingLaunchProcesses.TryGetValue(account.Id, out var pending) &&
-                !GameSessionTracker.IsExpectedLauncherProcessRunning(
+                GameSessionTracker.IsExpectedLauncherProcessRunning(
                     pending.ProcessId, pending.StartUtc, pending.ExecutablePath))
+            {
+                // Keep using the exact launcher process already associated with
+                // this account. A second click must retry the login action instead
+                // of returning while a rejected password/OTP dialog is still open.
+                resumePendingLogin = true;
+                preferredLauncherProcessId = pending.ProcessId;
+                StatusTextBlock.Text = F(
+                    "XIVLauncher is still open for {0}. Retrying the login action in the existing window...",
+                    account.UserName);
+            }
+            else
             {
                 // The user may close XIVLauncher while OTP is pending. Do not
                 // leave this account locked in a phantom "login in progress" state.
@@ -1126,14 +1139,10 @@ public partial class MainWindow : Window
                 StatusTextBlock.Text = L("The previous XIVLauncher instance has closed. The wait state has been cleared; preparing to relaunch...");
                 RefreshAccountSessionStatuses();
             }
-            else
-            {
-                StatusTextBlock.Text = F("Account {0}'s login process is still in progress. Waiting for the game process to start.", account.UserName);
-                return;
-            }
         }
 
-        await LaunchAccountAsync(account, candidate, launchMode);
+        await LaunchAccountAsync(account, candidate, launchMode,
+            resumePendingLogin, preferredLauncherProcessId);
     }
 
     private bool TryApplyAutomaticCharacterSync()
@@ -1217,10 +1226,12 @@ public partial class MainWindow : Window
         }
     }
 
-        private async Task LaunchAccountAsync(
+    private async Task LaunchAccountAsync(
         XivLauncherAccount account,
         LauncherCandidate candidate,
-        LaunchMode launchMode)
+        LaunchMode launchMode,
+        bool resumePendingLogin,
+        int? preferredLauncherProcessId)
     {
         if (!TryApplyAutomaticCharacterSync())
             return;
@@ -1307,7 +1318,8 @@ public partial class MainWindow : Window
         LoginSelectedAccountButton.IsEnabled = false;
         try
         {
-            using var launcherProcess = _loginService.StartSelectedAccount(candidate.ExecutablePath, account);
+            using var launcherProcess = _loginService.StartSelectedAccount(
+                candidate.ExecutablePath, account, out var reusedExistingLauncher, preferredLauncherProcessId);
             var launcherProcessId = launcherProcess.Id;
             var launcherStartUtc = launcherProcess.StartTime.ToUniversalTime();
 
@@ -1325,7 +1337,8 @@ public partial class MainWindow : Window
                     });
 
                     var prepared = await _launcherUiAutomationService.SelectLaunchModeAsync(
-                        launcherProcess, launcherUiMode, prepareProgress);
+                        launcherProcess, launcherUiMode, prepareProgress,
+                        expectedUserName: account.UserName);
 
                     if (!prepared)
                     {
@@ -1343,9 +1356,12 @@ public partial class MainWindow : Window
                     ? F("Opened {0} with \"Disable Dalamud\" preselected. Enter your password and log in; Enhancer will load the isolated profile \"{1}\" after the game starts.", account.UserName, profile!.Name)
                     : F("Opened {0} and prepared \"{1}\". Enter your password and log in through XIVLauncher.", account.UserName, L(launcherUiMode.ToDisplayName())); 
 
-                StartGameSessionTracking(
-                    account, launchMode, launcherProcessId, launcherStartUtc,
-                    candidate.ExecutablePath, profileId);
+                if (!resumePendingLogin)
+                {
+                    StartGameSessionTracking(
+                        account, launchMode, launcherProcessId, launcherStartUtc,
+                        candidate.ExecutablePath, profileId);
+                }
                 return;
             }
 
@@ -1360,18 +1376,25 @@ public partial class MainWindow : Window
             });
 
             var result = await _launcherUiAutomationService.ClickLoginAndHandleOtpAsync(
-                launcherProcess, otpSecret, launcherUiMode, progress);
+                launcherProcess, otpSecret, launcherUiMode, progress,
+                expectedUserName: account.UserName);
 
             if (_selectedAccount?.Id == account.Id)
                 StatusTextBlock.Text = L(result.Message);
 
             if (result.LoginFlowStarted)
             {
-                StartGameSessionTracking(
-                    account, launchMode, launcherProcessId, launcherStartUtc,
-                    candidate.ExecutablePath, profileId);
+                // A previous login attempt may already have a tracker waiting on
+                // this same launcher. Re-triggering Login must not create a second
+                // background tracker for the same account/process pair.
+                if (!resumePendingLogin)
+                {
+                    StartGameSessionTracking(
+                        account, launchMode, launcherProcessId, launcherStartUtc,
+                        candidate.ExecutablePath, profileId);
+                }
             }
-            else
+            else if (!resumePendingLogin)
             {
                 _pendingTrackingAccounts.Remove(account.Id);
                 _pendingLaunchProcesses.Remove(account.Id);
@@ -1386,8 +1409,11 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _pendingTrackingAccounts.Remove(account.Id);
-            _pendingLaunchProcesses.Remove(account.Id);
+            if (!resumePendingLogin)
+            {
+                _pendingTrackingAccounts.Remove(account.Id);
+                _pendingLaunchProcesses.Remove(account.Id);
+            }
             StatusTextBlock.Text = F("Launch failed: {0}", ex.Message);
             MessageBox.Show(this, F("Launch failed: {0}", ex.Message), L("Unable to launch game"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
