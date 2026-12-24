@@ -272,7 +272,7 @@ public sealed class GameSessionTracker
                     progress?.Report(
                         $"Found {accountName}'s FFXIV process by exact game path and start time after the launcher process chain disappeared.");
                 }
-                else if (recentCandidates.Count > 1)
+                else if (recentCandidates.Count(candidate => !trackedPids.Contains(candidate.ProcessId)) > 1)
                 {
                     progress?.Report(
                         $"More than one untracked FFXIV process from the configured game installation was found for {accountName}. Waiting to avoid assigning the wrong game process.");
@@ -561,8 +561,17 @@ public sealed class GameSessionTracker
     {
         var processName = Path.GetFileNameWithoutExtension(expectedGameExecutablePath);
         var candidates = new List<GameProcessCandidate>();
+        Process[] processes;
+        try
+        {
+            processes = Process.GetProcessesByName(processName);
+        }
+        catch
+        {
+            return candidates;
+        }
 
-        foreach (var process in Process.GetProcessesByName(processName))
+        foreach (var process in processes)
         {
             using (process)
             {
