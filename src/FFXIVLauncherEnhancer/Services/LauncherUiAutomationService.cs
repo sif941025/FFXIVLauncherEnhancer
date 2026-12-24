@@ -29,12 +29,13 @@ public sealed class LauncherUiAutomationService
         string? otpSecret,
         LaunchMode launchMode,
         IProgress<string>? status = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? expectedUserName = null)
     {
         if (string.IsNullOrWhiteSpace(otpSecret))
         {
             return await ClickLoginAndHandleOtpOnceAsync(
-                launchedProcess, otpSecret, launchMode, status, cancellationToken);
+                launchedProcess, otpSecret, launchMode, status, cancellationToken, expectedUserName);
         }
 
         var processId = launchedProcess.Id;
@@ -42,12 +43,25 @@ public sealed class LauncherUiAutomationService
         for (var attempt = 1; attempt <= MaximumAutomaticOtpLoginAttempts; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            // A previous Enhancer run may have left an OTP rejection dialog open.
+            // Dismiss it before looking for the login form, otherwise the modal can
+            // keep the main window disabled and a second launch request appears inert.
+            var previousRejection = await WaitForOtpAuthenticationErrorWindowAsync(
+                processId, TimeSpan.FromMilliseconds(350), cancellationToken);
+            if (previousRejection != IntPtr.Zero)
+            {
+                status?.Report(L("A previous OTP rejection was found. Closing the message and preparing a fresh login attempt..."));
+                DismissOtpAuthenticationErrorWindow(previousRejection);
+                await WaitForOtpRetryWindowAsync(cancellationToken);
+            }
+
             status?.Report(F(
                 "Automatic OTP login attempt {0} of {1}...",
                 attempt, MaximumAutomaticOtpLoginAttempts));
 
             var result = await ClickLoginAndHandleOtpOnceAsync(
-                launchedProcess, otpSecret, launchMode, status, cancellationToken);
+                launchedProcess, otpSecret, launchMode, status, cancellationToken, expectedUserName);
 
             // If the OTP dialog stayed open, XIVLauncher did not accept the
             // submitted value (for example, it may be the last successful code).
@@ -91,7 +105,7 @@ public sealed class LauncherUiAutomationService
 
             status?.Report(L("XIVLauncher rejected the OTP. Reopening the login options and retrying with a fresh code..."));
             DismissOtpAuthenticationErrorWindow(errorWindow);
-            await WaitForNextOtpPeriodAsync(cancellationToken);
+            await WaitForOtpRetryWindowAsync(cancellationToken);
         }
 
         return new LoginAutomationResult(false, false, true,
@@ -103,7 +117,8 @@ public sealed class LauncherUiAutomationService
         string? otpSecret,
         LaunchMode launchMode,
         IProgress<string>? status = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? expectedUserName = null)
     {
         var processId = launchedProcess.Id;
 
@@ -116,6 +131,13 @@ public sealed class LauncherUiAutomationService
             var alreadyOpenOtp = FindOtpWindow(processId);
             if (alreadyOpenOtp != IntPtr.Zero)
             {
+                if (!IsExpectedAccountSelectedForProcess(processId, expectedUserName, out var actualUserName))
+                {
+                    return new LoginAutomationResult(false, false, true,
+                        F("The open XIVLauncher window is set to account \\"{0}\\", not the selected account \\"{1}\\. No login action was taken.",
+                            actualUserName ?? "(unknown)", expectedUserName ?? "(unknown)"));
+                }
+
                 status?.Report(L("XIVLauncher is requesting OTP verification. Filling in the code..."));
                 return await FillOtpAsync(alreadyOpenOtp, otpSecret, cancellationToken);
             }
@@ -151,6 +173,13 @@ public sealed class LauncherUiAutomationService
         {
             return new LoginAutomationResult(false, false, true,
                 F("Unable to read XIVLauncher window controls: {0}", ex.Message));
+        }
+
+        if (!IsExpectedAccountSelected(root, expectedUserName, out var displayedUserName))
+        {
+            return new LoginAutomationResult(false, false, true,
+                F("The open XIVLauncher window is set to account \\"{0}\\", not the selected account \\"{1}\\. No login action was taken.",
+                    displayedUserName ?? "(unknown)", expectedUserName ?? "(unknown)"));
         }
 
         status?.Report(L("Locating the XIVLauncher Login button..."));
@@ -229,7 +258,8 @@ public sealed class LauncherUiAutomationService
         Process launchedProcess,
         LaunchMode launchMode,
         IProgress<string>? status = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? expectedUserName = null)
     {
         if (launchMode == LaunchMode.Normal)
             return true;
@@ -250,6 +280,9 @@ public sealed class LauncherUiAutomationService
         {
             return false;
         }
+
+        if (!IsExpectedAccountSelected(root, expectedUserName, out _))
+            return false;
 
         var loginButton = FindLoginButton(root);
         if (loginButton is null)
@@ -963,58 +996,8 @@ public sealed class LauncherUiAutomationService
         return segments;
     }
 
-    private static bool IsOtpAuthenticationRejection(IReadOnlyList<string> segments)
-    {
-        foreach (var segment in segments)
-        {
-            var text = segment.ToLowerInvariant();
-
-            var mentionsOtp =
-                text.Contains("otp", StringComparison.Ordinal) ||
-                text.Contains("one-time password", StringComparison.Ordinal) ||
-                text.Contains("one time password", StringComparison.Ordinal) ||
-                text.Contains("authenticator code", StringComparison.Ordinal) ||
-                text.Contains("verification code", StringComparison.Ordinal) ||
-                text.Contains("ワンタイムパスワード", StringComparison.Ordinal) ||
-                text.Contains("認証コード", StringComparison.Ordinal) ||
-                text.Contains("一次性密碼", StringComparison.Ordinal) ||
-                text.Contains("一次性密码", StringComparison.Ordinal) ||
-                text.Contains("驗證碼", StringComparison.Ordinal) ||
-                text.Contains("验证码", StringComparison.Ordinal) ||
-                text.Contains("動態密碼", StringComparison.Ordinal) ||
-                text.Contains("动态密码", StringComparison.Ordinal);
-
-            var indicatesRejection =
-                text.Contains("invalid", StringComparison.Ordinal) ||
-                text.Contains("incorrect", StringComparison.Ordinal) ||
-                text.Contains("wrong", StringComparison.Ordinal) ||
-                text.Contains("not valid", StringComparison.Ordinal) ||
-                text.Contains("does not match", StringComparison.Ordinal) ||
-                text.Contains("already used", StringComparison.Ordinal) ||
-                text.Contains("already been used", StringComparison.Ordinal) ||
-                text.Contains("expired", StringComparison.Ordinal) ||
-                text.Contains("不正確", StringComparison.Ordinal) ||
-                text.Contains("不正确", StringComparison.Ordinal) ||
-                text.Contains("錯誤", StringComparison.Ordinal) ||
-                text.Contains("错误", StringComparison.Ordinal) ||
-                text.Contains("無效", StringComparison.Ordinal) ||
-                text.Contains("无效", StringComparison.Ordinal) ||
-                text.Contains("已使用", StringComparison.Ordinal) ||
-                text.Contains("過期", StringComparison.Ordinal) ||
-                text.Contains("过期", StringComparison.Ordinal) ||
-                text.Contains("間違", StringComparison.Ordinal) ||
-                text.Contains("誤り", StringComparison.Ordinal);
-
-            // Match both terms in the same accessible text segment. XIVLauncher
-            // appends generic OTP clock advice to all OAuth errors, including
-            // incorrect passwords; that generic advice alone must not trigger
-            // retries or cause repeated authentication attempts.
-            if (mentionsOtp && indicatesRejection)
-                return true;
-        }
-
-        return false;
-    }
+    private static bool IsOtpAuthenticationRejection(IReadOnlyList<string> segments) =>
+        OtpAuthenticationRejectionDetector.IsRejection(segments);
 
     private static void DismissOtpAuthenticationErrorWindow(IntPtr errorWindow)
     {
@@ -1041,6 +1024,87 @@ public sealed class LauncherUiAutomationService
         var nextBoundary = ((now / 30_000) + 1) * 30_000;
         var delayMilliseconds = nextBoundary - now + 500;
         await Task.Delay(TimeSpan.FromMilliseconds(delayMilliseconds), cancellationToken);
+    }
+
+    private static bool IsExpectedAccountSelectedForProcess(
+        int processId, string? expectedUserName, out string? actualUserName)
+    {
+        actualUserName = null;
+        if (string.IsNullOrWhiteSpace(expectedUserName))
+            return true;
+
+        foreach (var handle in GetTopLevelWindows(processId))
+        {
+            try
+            {
+                var bounds = GetWindowBounds(handle);
+                if (bounds.IsEmpty || bounds.Width < 500 || bounds.Height < 300)
+                    continue;
+
+                var root = AutomationElement.FromHandle(handle);
+                return IsExpectedAccountSelected(root, expectedUserName, out actualUserName);
+            }
+            catch
+            {
+                // A window may close or be replaced while it is inspected.
+            }
+        }
+
+        // No main window has been exposed yet. The normal window wait will provide
+        // another opportunity to validate the account before clicking Login.
+        return true;
+    }
+
+    private static bool IsExpectedAccountSelected(
+        AutomationElement root, string? expectedUserName, out string? actualUserName)
+    {
+        actualUserName = null;
+        if (string.IsNullOrWhiteSpace(expectedUserName))
+            return true;
+
+        try
+        {
+            // This is the actual AutomationId used by XIVLauncher's LoginUsername
+            // TextBox (x:Name in the upstream MainWindow.xaml).
+            var usernameField = root.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.AutomationIdProperty, "LoginUsername"));
+            if (usernameField is null)
+                return true;
+
+            if (usernameField.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) &&
+                pattern is ValuePattern valuePattern)
+            {
+                actualUserName = valuePattern.Current.Value?.Trim();
+                if (string.IsNullOrWhiteSpace(actualUserName))
+                    return true;
+
+                return string.Equals(
+                    actualUserName, expectedUserName.Trim(),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch
+        {
+            // Customized launcher builds may not expose ValuePattern.
+        }
+
+        return true;
+    }
+
+    private static async Task WaitForOtpRetryWindowAsync(CancellationToken cancellationToken)
+    {
+        // XIVLauncher asks users to wait 30 seconds after a rejected sign-in.
+        // Also align the next submission just after a TOTP boundary so the retry
+        // never reuses the code that was just rejected.
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var minimumRetryTime = now + 30_000;
+        var nextBoundary = ((now / 30_000) + 1) * 30_000;
+        while (nextBoundary < minimumRetryTime)
+            nextBoundary += 30_000;
+
+        await Task.Delay(
+            TimeSpan.FromMilliseconds(nextBoundary - now + 500),
+            cancellationToken);
     }
 
     private static AutomationElement? FindOtpTextBox(AutomationElement root)
