@@ -43,30 +43,33 @@ public sealed class LauncherLoginService
         string executablePath,
         XivLauncherAccount account,
         out bool reusedExistingInstance,
-        int? preferredProcessId = null)
+        int? preferredProcessId = null,
+        DateTime? preferredProcessStartUtc = null)
     {
         if (!File.Exists(executablePath))
             throw new FileNotFoundException("XIVLauncher.exe could not be found.", executablePath);
 
-        // XIVLauncher is single-instance. Starting it again while its UI is already
-        // open can return a short-lived forwarding process, not the process that
-        // actually owns the window. Attach to the existing matching installation
-        // so UI Automation targets the real login form and its OTP dialogs.
-        var existing = FindExistingLauncherProcess(executablePath, preferredProcessId);
-        if (existing is not null)
+        // Only attach to an existing process when resuming this account's own
+        // pending login. A different account always gets a fresh XIVLauncher
+        // process so the --account argument is applied to the correct instance.
+        if (LauncherInstancePolicy.ShouldReuseExistingInstance(preferredProcessId))
         {
-            reusedExistingInstance = true;
-            return existing;
+            var existing = FindExistingLauncherProcess(
+                executablePath, preferredProcessId!.Value, preferredProcessStartUtc);
+            if (existing is not null)
+            {
+                reusedExistingInstance = true;
+                return existing;
+            }
         }
 
         reusedExistingInstance = false;
         var workingDirectory = Path.GetDirectoryName(executablePath)
             ?? Environment.CurrentDirectory;
 
-        // Always suppress XIVLauncher's automatic default-mode login. Enhancer
-        // must first choose the user's requested native action (Normal / no Dalamud /
-        // no plugins) from the launcher dropdown. Saved passwords remain in XL's
-        // Credential Manager and are still prefilled into its login form.
+        // Keep each account launch isolated in its own launcher process. This
+        // lets XIVLauncher apply --account to the new instance even while another
+        // account's game and launcher remain open.
         var startInfo = new ProcessStartInfo
         {
             FileName = executablePath,
@@ -85,77 +88,56 @@ public sealed class LauncherLoginService
     }
 
     private static Process? FindExistingLauncherProcess(
-        string executablePath, int? preferredProcessId)
+        string executablePath,
+        int preferredProcessId,
+        DateTime? preferredProcessStartUtc)
     {
-        string expectedPath;
+        Process process;
         try
         {
-            expectedPath = Path.GetFullPath(executablePath);
+            process = Process.GetProcessById(preferredProcessId);
         }
         catch
         {
             return null;
         }
 
-        var candidates = new List<(Process Process, bool HasMainWindow, DateTime StartTime)>();
         try
         {
-            foreach (var process in Process.GetProcessesByName("XIVLauncher"))
+            if (process.HasExited ||
+                !string.Equals(process.ProcessName, "XIVLauncher", StringComparison.OrdinalIgnoreCase))
             {
-                try
-                {
-                    if (process.HasExited)
-                    {
-                        process.Dispose();
-                        continue;
-                    }
-
-                    var actualPath = process.MainModule?.FileName;
-                    if (string.IsNullOrWhiteSpace(actualPath) ||
-                        !string.Equals(
-                            Path.GetFullPath(actualPath),
-                            expectedPath,
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        process.Dispose();
-                        continue;
-                    }
-
-                    var startTime = process.StartTime.ToUniversalTime();
-                    var hasMainWindow = process.MainWindowHandle != IntPtr.Zero;
-                    candidates.Add((process, hasMainWindow, startTime));
-                }
-                catch
-                {
-                    process.Dispose();
-                }
+                process.Dispose();
+                return null;
             }
+
+            var actualPath = process.MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(actualPath) ||
+                !string.Equals(
+                    Path.GetFullPath(actualPath),
+                    Path.GetFullPath(executablePath),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                process.Dispose();
+                return null;
+            }
+
+            var actualStartUtc = process.StartTime.ToUniversalTime();
+            if (preferredProcessStartUtc.HasValue &&
+                Math.Abs((actualStartUtc - preferredProcessStartUtc.Value.ToUniversalTime()).TotalSeconds) > 2)
+            {
+                // The PID was reused. Never attach a pending login to another process.
+                process.Dispose();
+                return null;
+            }
+
+            return process;
         }
         catch
         {
-            // Process enumeration is best-effort. Fall back to starting a new request.
-        }
-
-        if (candidates.Count == 0)
+            process.Dispose();
             return null;
-
-        var selected = preferredProcessId.HasValue
-            ? candidates.FirstOrDefault(candidate => candidate.Process.Id == preferredProcessId.Value).Process
-            : null;
-
-        selected ??= candidates
-            .OrderByDescending(candidate => candidate.HasMainWindow)
-            .ThenBy(candidate => candidate.StartTime)
-            .Select(candidate => candidate.Process)
-            .FirstOrDefault();
-
-        foreach (var candidate in candidates)
-        {
-            if (!ReferenceEquals(candidate.Process, selected))
-                candidate.Process.Dispose();
         }
-
-        return selected;
     }
 
     public async Task<bool> SendOtpWhenPromptIsReadyAsync(

@@ -1052,6 +1052,7 @@ public partial class MainWindow : Window
         var launchMode = GetSelectedLaunchMode();
         var resumePendingLogin = false;
         int? preferredLauncherProcessId = null;
+        DateTime? preferredLauncherProcessStartUtc = null;
 
         if (account is null || candidate is null)
         {
@@ -1126,6 +1127,7 @@ public partial class MainWindow : Window
                 // of returning while a rejected password/OTP dialog is still open.
                 resumePendingLogin = true;
                 preferredLauncherProcessId = pending.ProcessId;
+                preferredLauncherProcessStartUtc = pending.StartUtc;
                 StatusTextBlock.Text = F(
                     "XIVLauncher is still open for {0}. Retrying the login action in the existing window...",
                     account.UserName);
@@ -1142,7 +1144,7 @@ public partial class MainWindow : Window
         }
 
         await LaunchAccountAsync(account, candidate, launchMode,
-            resumePendingLogin, preferredLauncherProcessId);
+            resumePendingLogin, preferredLauncherProcessId, preferredLauncherProcessStartUtc);
     }
 
     private bool TryApplyAutomaticCharacterSync()
@@ -1231,7 +1233,8 @@ public partial class MainWindow : Window
         LauncherCandidate candidate,
         LaunchMode launchMode,
         bool resumePendingLogin,
-        int? preferredLauncherProcessId)
+        int? preferredLauncherProcessId,
+        DateTime? preferredLauncherProcessStartUtc)
     {
         if (!TryApplyAutomaticCharacterSync())
             return;
@@ -1319,7 +1322,19 @@ public partial class MainWindow : Window
         try
         {
             using var launcherProcess = _loginService.StartSelectedAccount(
-                candidate.ExecutablePath, account, out var reusedExistingLauncher, preferredLauncherProcessId);
+                candidate.ExecutablePath, account, out var reusedExistingLauncher,
+                preferredLauncherProcessId, preferredLauncherProcessStartUtc);
+
+            // If the preferred pending process disappeared between the status
+            // check and attachment, the login service starts a dedicated process.
+            // Reset the old wait state and track the newly started process normally.
+            if (resumePendingLogin && !reusedExistingLauncher)
+            {
+                resumePendingLogin = false;
+                _pendingTrackingAccounts.Remove(account.Id);
+                _pendingLaunchProcesses.Remove(account.Id);
+            }
+
             var launcherProcessId = launcherProcess.Id;
             var launcherStartUtc = launcherProcess.StartTime.ToUniversalTime();
             var loginRequestedUtc = DateTime.UtcNow;
