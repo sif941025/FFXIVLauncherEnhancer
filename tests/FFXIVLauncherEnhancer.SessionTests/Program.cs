@@ -35,6 +35,27 @@ var cases = new (string Name, int Pid, DateTime Start, string Path, bool Expecte
 };
 
 var failures = 0;
+
+var launcherReuseCases = new (string Name, int? PreferredProcessId, bool Expected)[]
+{
+    ("a new account launch starts a dedicated launcher even when another launcher may be running",
+        null, false),
+    ("a pending login resumes only through its explicit launcher PID",
+        41000, true),
+    ("an invalid zero PID never authorizes launcher reuse",
+        0, false)
+};
+
+foreach (var test in launcherReuseCases)
+{
+    var actual = LauncherInstancePolicy.ShouldReuseExistingInstance(test.PreferredProcessId);
+    var passed = actual == test.Expected;
+    Console.WriteLine($"{(passed ? "PASS" : "FAIL")}  {test.Name} (expected={test.Expected}, actual={actual})");
+    if (!passed)
+        failures++;
+}
+Console.WriteLine($"Per-account launcher instance policy: {launcherReuseCases.Length - failures}/{launcherReuseCases.Length} passed.");
+
 foreach (var test in cases)
 {
     var actual = GameSessionTracker.MatchesTrackedProcessIdentity(
