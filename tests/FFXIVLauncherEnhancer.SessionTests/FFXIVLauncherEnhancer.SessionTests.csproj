@@ -18,6 +18,7 @@
 
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/OtpMigrationParser.cs" Link="Services/OtpMigrationParser.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/GameSessionTracker.cs" Link="Services/GameSessionTracker.cs" />
+    <Compile Include="../../src/FFXIVLauncherEnhancer/Services/LauncherInstancePolicy.cs" Link="Services/LauncherInstancePolicy.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudProfileService.cs" Link="Services/DalamudProfileService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/FontGeneratorInstallerService.cs" Link="Services/FontGeneratorInstallerService.cs" />
     <Compile Include="../../src/FFXIVLauncherEnhancer/Services/DalamudFakeLaunchCommand.cs" Link="Services/DalamudFakeLaunchCommand.cs" />
